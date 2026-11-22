@@ -35,7 +35,7 @@ docker run --rm -v "$PWD":/src spike-build scripts/package.sh             # buil
 
 Built only on GitHub's Apple Silicon runners (`.github/workflows/build-macos.yml`, reusable with `workflow_call`; artifact `spike-macos-arm64` holds `spike-macos-arm64.zip` and its `.sha256`). `scripts/build-macos.sh` builds NEST (static, same pinned commit, read out of `scripts/build-nest.sh`), the NESTML sources, godot-cpp and the release extension `libspike_gd_release.dylib` plus `spike-run`, with Homebrew for cmake, ninja, GSL (static `libgsl.a`) and Python. The NEST tree is cached by `actions/cache`, keyed on the OS image, the NEST pin and the hash of that script. `scripts/package-macos.sh` exports the "macOS" preset with the Godot 4.7.2 editor and macOS template, puts the extension and `spike-run` in `Spike.app/Contents/Frameworks` and `circuits/`, `catalog/`, `README.md` in `Contents/Resources`, ad-hoc signs the bundle, zips it with `ditto`, and runs the same smoke test as the Linux package (extracted zip, scrubbed environment, `otool -L` showing only system libraries).
 
-The app is ad-hoc signed and not notarized (no Apple developer account), so macOS blocks the first launch of a downloaded copy: right-click `Spike.app`, choose Open, then Open again; or run `xattr -dr com.apple.quarantine Spike.app` once in a terminal.
+The app is ad-hoc signed and not notarized (no Apple developer account), so macOS blocks the first launch of a downloaded copy: open System Settings, Privacy & Security, and choose Open Anyway (on macOS 14 and older: right-click `Spike.app`, Open); or run `xattr -dr com.apple.quarantine Spike.app` once in a terminal.
 
 ### Windows
 
