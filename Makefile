@@ -16,7 +16,7 @@ DOCKER   := docker run --rm --cpuset-cpus $(CPUSET) -v "$(CURDIR)":/src -w /src 
 .PHONY: help play play-all play-fresh build test clean
 
 help:
-	@echo "make play        build what changed, then start the game from source"
+	@echo "make play        start the game from source (builds first only if nothing is built; after code changes run make build)"
 	@echo "make play-all    the same, with every level and part unlocked (your saves are not changed by the unlock)"
 	@echo "make play-fresh  the same, with an empty, throw-away save (your real save is untouched)"
 	@echo "make build       build the extension and spike-run in the toolchain container (incremental)"
@@ -24,15 +24,19 @@ help:
 	@echo "CPUSET=0-11 sets the cores the container may use (default: half the machine)"
 
 build:
-	$(DOCKER) scripts/build-all.sh
+	$(DOCKER) scripts/build-all.sh --debug
 
-play: build
-	cd godot && godot --path .
+LIB := godot/bin/libspike_gd_debug.so
+$(LIB):
+	@$(MAKE) --no-print-directory build
 
-play-all: build
+play: $(LIB)
+	@cd godot && godot --headless --path . --import >/dev/null 2>&1; godot --path .
+
+play-all: $(LIB)
 	cd godot && SP_UNLOCK_ALL=1 godot --path .
 
-play-fresh: build
+play-fresh: $(LIB)
 	@d=$$(mktemp -d); echo "Throw-away save in $$d"; cd godot && XDG_DATA_HOME=$$d/data XDG_CONFIG_HOME=$$d/config godot --path .
 
 test:
