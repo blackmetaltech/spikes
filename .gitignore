@@ -32,3 +32,4 @@ godot/build_id.txt
 
 # results of tools run by the research workflow
 /out/
+.claude/

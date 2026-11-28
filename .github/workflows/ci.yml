@@ -3,20 +3,8 @@ name: ci
 # are already in it), so a run only compiles the engine, extension and tests: ~15-25 min. If the image for the current pins does not exist yet, the job
 # fails at once with instructions (run the toolchain workflow, then re-run) rather than silently spending ~1.5 h building it.
 # Budget: docs-only and website-only pushes do not run; one run per ref (newer pushes cancel older ones); push runs on master only, other branches run via their pull request.
+# Manual only (owner's rule, 2026-11-28): tests run on the owner's machine (scripts/ci-local.sh, `make test`); GitHub Actions build releases.
 on:
-  push:
-    branches: [master]
-    paths-ignore: &ignore
-      - 'docs/**'
-      - 'research/**'
-      - '**.md'
-      - 'site/**'                       # the website: pages.yml builds and deploys it
-      - 'tools/site/**'
-      - 'scripts/site-media.sh'
-      - '.github/workflows/pages.yml'
-      - '.github/workflows/release.yml'   # the release build runs on tags, not here
-  pull_request:
-    paths-ignore: *ignore
   workflow_dispatch:
 
 concurrency:

@@ -14,7 +14,8 @@ if ! docker image inspect "$img" >/dev/null 2>&1; then
     || docker build -t "$img" "$here" || { echo "STEP image FAILED"; exit 10; }
 fi
 cd "$dir"
-R=(docker run --rm -v "$PWD":/src -w /src "$img")
+# Half the machine at most (games bible, machine safety): the container sees only these cores, so nproc inside it gives the capped count.
+R=(docker run --rm --cpuset-cpus "${SPIKE_CPUSET:-0-11}" -v "$PWD":/src -w /src "$img")
 bad=0
 step() { local n=$1; shift; echo "=== $n"; "$@" || { echo "STEP $n FAILED"; bad=1; }; }
 step build  "${R[@]}" scripts/build-all.sh --tests --debug --pynest
