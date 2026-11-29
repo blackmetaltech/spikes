@@ -107,7 +107,7 @@ func _ready() -> void:
 	clip_contents = true; mouse_filter = Control.MOUSE_FILTER_STOP; focus_mode = Control.FOCUS_ALL
 	_paper = Control.new(); _paper.name = "Paper"; _paper.mouse_filter = Control.MOUSE_FILTER_IGNORE; _paper.show_behind_parent = true
 	_paper.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(_paper, false, Node.INTERNAL_MODE_FRONT)
-	_paper.draw.connect(func(): Gfx.graph_paper(_paper, Rect2(Vector2.ZERO, size), clampf(22.0 * view_scale, 12.0, 40.0), Gfx.SHEET, view_off))
+	_paper.draw.connect(func(): Gfx.graph_paper(_paper, Rect2(Vector2.ZERO, size), clampf(22.0 * view_scale, 12.0, 40.0), Gfx.SHEET, view_off); Gfx.aged_sheet(_paper, Rect2(Vector2.ZERO, size)))
 	_ink = Control.new(); _ink.name = "Ink"; _ink.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ink.show_behind_parent = true
 	add_child(_ink, false, Node.INTERNAL_MODE_FRONT); _ink.draw.connect(_draw_ink)
 	resized.connect(func(): if not _view_user: _fit_pending = true)   # the bench changed size: a view the player chose is kept as it is
@@ -881,7 +881,7 @@ func _draw_ink() -> void:
 		if bool(ax.get("locked", false)):   # given wiring: engraved, a quieter stroke than the inked axons (docs/IDENTITY.md)
 			Gfx.engraved(ci, pts, col, width); Gfx.engraved_head(ci, cp[3], cp[3] - cp[2], col, 10.0 * clampf(view_scale, 0.9, 1.2), w < 0.0)
 		else:
-			ci.draw_polyline(pts, Color(col, 0.86), width, true)
+			Gfx.pen_stroke(ci, pts, Color(col, 0.86), width)
 			if w < 0.0: Gfx.bar_head(ci, cp[3], cp[3] - cp[2], Color(col, 0.95), 11.0 * clampf(view_scale, 0.9, 1.2), width)
 			else: Gfx.arrow_head(ci, cp[3], cp[3] - cp[2], Color(col, 0.95), 11.0 * clampf(view_scale, 0.9, 1.2))
 		if lesions.has("proj:%d" % pj):   # a cut axon: dashed red with an X at its middle
@@ -952,7 +952,7 @@ func _draw() -> void:
 		if bool(ax.get("locked", false)):   # an engraved axon stays engraved when selected: the highlighter shows it, the cut does not turn into ink
 			Gfx.engraved(self, pts, col, width + (0.8 if isel else 0.0)); Gfx.engraved_head(self, cp[3], cp[3] - cp[2], col, 10.0 * clampf(view_scale, 0.9, 1.2), w < 0.0)
 			continue
-		draw_polyline(pts, Color(col.darkened(0.15 if isel else 0.0), 0.95), width + (0.8 if isel else 0.0), true)
+		Gfx.pen_stroke(self, pts, Color(col.darkened(0.15 if isel else 0.0), 0.95), width + (0.8 if isel else 0.0))
 		if w < 0.0: Gfx.bar_head(self, cp[3], cp[3] - cp[2], Color(col, 0.95), 11.0 * clampf(view_scale, 0.9, 1.2), width)
 		else: Gfx.arrow_head(self, cp[3], cp[3] - cp[2], Color(col, 0.95), 11.0 * clampf(view_scale, 0.9, 1.2))
 	# --- pulses

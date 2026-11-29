@@ -515,7 +515,7 @@ func fit_inspector() -> void:
 	if not lab.is_inside_tree() or lab.insp_scroll == null or lab.insp_body == null: return
 	var want := lab.insp_body.get_combined_minimum_size().y
 	var big := lab.lesion_on or (lab._is_dx() and (lab.editor.sel.is_empty() or not Layout.phone))   # the lesion table and the case card need more room than a neuron's inspector
-	var cap := lab.size.y * ((0.62 if big else 0.46) if Layout.phone else (0.6 if lab.lesion_on else (0.5 if big else 0.36)))
+	var cap := lab.size.y * ((0.62 if big else 0.46) if Layout.phone else (0.6 if lab.lesion_on else (0.5 if big else 0.29)))
 	if Layout.phone: lab.insp_scroll.custom_minimum_size.y = minf(want, cap)
 	else:   # a fixed height for the layout: what is selected, said or run never changes the size of the bench above it (the content scrolls inside)
 		lab.insp_scroll.custom_minimum_size.y = 0.0; lab.inspector.custom_minimum_size.y = cap

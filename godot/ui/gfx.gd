@@ -136,6 +136,29 @@ static func tube(ci: CanvasItem, pts: PackedVector2Array, half_w: Callable, col:
 			ci.draw_line(pts[i] + nrm * side * w * 0.5, pts[i + 1] + nrm2 * side * w * 0.5, col, w, true)
 	if side == 0.0: ci.draw_circle(pts[n - 1], float(half_w.call(1.0)), col)
 
+## An inked axon as a pen stroke: pressed at the cell (wider, with the small cone of the axon hillock) and lifting toward the ending (narrower). `w` is the
+## full width of the plain stroke it replaces; the colour is mixed with the sheet, not made transparent, so the overlapping segments do not blot.
+static func pen_stroke(ci: CanvasItem, pts: PackedVector2Array, col: Color, w: float) -> void:
+	if pts.size() < 2: return
+	var c := Color(col.lerp(SHEET, 1.0 - col.a), 1.0)
+	tube(ci, pts, func(u: float) -> float: return w * lerpf(0.62, 0.40, u), c)
+	var d := (pts[mini(2, pts.size() - 1)] - pts[0]).normalized(); var n := d.orthogonal()
+	ci.draw_colored_polygon(PackedVector2Array([pts[0] - n * w * 1.15, pts[0] + n * w * 1.15, pts[0] + d * w * 3.4]), c)
+
+## An old sheet: the edges toned a little darker and a few foxing specks, fixed to the sheet (they do not pan with the drawing). Pigment only, no light.
+static func aged_sheet(ci: CanvasItem, r: Rect2, seed := 7) -> void:
+	var tone := Color("#8A6A3A"); var d := minf(72.0, minf(r.size.x, r.size.y) * 0.18)
+	var a := Color(tone, 0.085); var z := Color(tone, 0.0)
+	var p0 := r.position; var p1 := Vector2(r.end.x, r.position.y); var p2 := r.end; var p3 := Vector2(r.position.x, r.end.y)
+	var q0 := p0 + Vector2(d, d); var q1 := p1 + Vector2(-d, d); var q2 := p2 - Vector2(d, d); var q3 := p3 + Vector2(d, -d)
+	for quad in [[p0, p1, q1, q0], [p1, p2, q2, q1], [p2, p3, q3, q2], [p3, p0, q0, q3]]:
+		ci.draw_polygon(PackedVector2Array(quad), PackedColorArray([a, a, z, z]))
+	var n := clampi(int(r.get_area() / 42000.0), 6, 34)
+	for i in n:
+		var q := r.position + Vector2(h01(seed, i * 3), h01(seed, i * 3 + 1)) * r.size
+		var rr := 1.2 + 3.2 * h01(seed, i * 3 + 2) * h01(seed + 1, i)
+		ci.draw_circle(q, rr * 1.9, Color(tone, 0.035)); ci.draw_circle(q, rr, Color(tone, 0.07))
+
 ## A tube with a bright rim: the rim colour first (wider), then the fill colour.
 static func tube_rim(ci: CanvasItem, pts: PackedVector2Array, half_w: Callable, fill: Color, rim: Color, rim_w := 2.0) -> void:
 	tube(ci, pts, func(u): return float(half_w.call(u)) + rim_w, rim)
