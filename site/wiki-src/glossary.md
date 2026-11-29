@@ -193,7 +193,7 @@ Every term the game and this wiki use, in alphabetical order. Concept entries na
 
 ## R
 
-**Raster.** The scrolling chart of spikes, one row per neuron.
+**Raster.** The chart of spikes over the whole run, one row per neuron.
 
 **Rate unit.** A model that has a firing rate instead of spikes. Used in the Theory wing.
 

@@ -51,7 +51,7 @@ A score means the circuit does the job. The scorer refuses these:
 
 ## 3. Run
 
-**Run** simulates the circuit live, 1 ms at a time. The world panel shows the body. The raster, traces and gauges show what the cells do. The run lasts one episode: a few seconds for a micro-puzzle, tens of seconds for a task. The campaign card shows it as "N s episode". At the end you get the end card with the score.
+**Run** simulates the circuit live, 1 ms at a time. The world panel shows the body. The raster, traces and gauges show what the cells do. The run lasts one episode: a few seconds for a micro-puzzle, tens of seconds for a task. The campaign card shows it as "N s episode". The run starts only when you press Run (or Space, or Start on a pad). Opening a level never starts one, and an edit during a run stops it. The score card on the right shows the result: PASSED or NOT PASSED, the score and the stars. No card pops up.
 
 Use More to change the speed (0.25x to 50x). **Skip** jumps to the next scripted event.
 
@@ -114,16 +114,16 @@ In Guided mode the **Hint** button is open from the start. In Standard it opens 
 - **Diagnosis cases:** 1 star for naming the cause, 2 for naming it with no wrong answer, 3 for the first try after at least one probe that tells the candidates apart, with few probes. A revealed answer caps the case at one star.
 - Challenge variants give no stars.
 
-The end card says what blocked a third star, for example "20 neurons, par is 16". Stars are kept per mode and the best counts. See [stars, par and hints](stars-and-hints.html).
+The score card says what blocked a third star, for example "20 neurons, par is 16". Stars are kept per mode and the best counts. See [stars, par and hints](stars-and-hints.html).
 
 ## 8. After the pass
 
-- **First pass.** A FIRST PASS stamp runs, a trail lights the critical path through your circuit (sensor to motor), and a toast says a notebook entry has unlocked. See [the notebook](notebook.html).
-- **End card.** The score stamp ("N of 100"), your stars and best score, what the next star needs, and buttons: Next level (the main one after a pass), Run again, Test x5, Results, Lesion lab, Analysis and Close.
+- **First pass.** A FIRST PASS stamp runs, a trail lights the critical path through your circuit (sensor to motor), a toast says a notebook entry has unlocked, and the run is not slowed. See [the notebook](notebook.html).
+- **Score card.** On the right of the lab. It shows PASSED or NOT PASSED, the score ("N of 100"), your stars and best score, and what the next star needs. After a pass it carries the buttons Next level, Results, Lesion lab and Analysis. The result of Check is written on it too. The Test x5 result still opens as its own card.
 - **Results.** A card compares your circuit with generated variants on neurons, energy and quality. The variants are random edits of the reference circuit, kept if they pass. They are not other players.
 - **Lesion lab.** Cut parts and re-run on several seeds. See [the lesion lab](lesion-lab-and-analysis.html).
 - **Analysis.** Motifs, bursts, phase response, energy, reverse correlation. From the second chapter on.
-- **Reference.** Load the level's reference circuit to compare. It earns no stars and the end card says so.
+- **Reference.** Load the level's reference circuit to compare. It earns no stars and the score card says so.
 - **Variants.** Challenge variants (half the neurons, double noise, and so on) are optional. They give no stars and never unlock anything.
 
 ## The reference circuit and stars

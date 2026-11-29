@@ -57,15 +57,15 @@ The brief's legend chips (EXCITATORY, INHIBITORY, SENSOR, MOTOR) explain the col
 | Select | Click a disc, a line or a card. |
 | Delete | Select it, then press Delete or Backspace, or the Delete button in the inspector. Right-clicking a part also deletes it. Undo brings it back. |
 | Fit the view | Press F, click the zoom readout, or More, then **Fit**. |
-| Zoom and pan | The wheel (or a pinch) zooms about the pointer, from 15% to 300%. Middle-drag, Space-drag or a finger drag on the empty bench pans. |
-| Select several | Shift+click groups, or drag a box over the empty bench. Drag one of them to move them all; Delete deletes them all. |
+| Zoom and pan | The wheel (or a pinch) zooms about the pointer, from 15% to 300%. Middle-drag, Space-drag or a finger drag on the empty bench pans. The view stays yours: clicking, selecting, editing, adding a group or running does not refit it. The bench refits when a level opens, when a circuit is replaced (Load, Reference, Empty bench) and on Fit. |
+| Select several | Shift+click groups, or drag a box over the empty bench. Drag one of them to move them all; Delete deletes them all. Moving one group moves only that group. |
 | Copy and paste | Ctrl+C copies the selected groups with the connections between them; Ctrl+V pastes them where the pointer is, selected, as one Undo step; Ctrl+D duplicates. Links to sensor and motor cards are not copied (Import from a passed level brings them). |
 | Undo a change | **Undo** on the play bar or Ctrl+Z; **Redo** or Ctrl+Shift+Z. Each add, wire, delete, slider change, drag, paste or loaded circuit is one step, up to 100. |
 | Work without a mouse | Click the bench (or Tab onto it): a double-ring cursor walks the cards, groups and connections with Tab or the arrow keys (the D-pad on a gamepad). Enter (A) selects, W (X) starts a wire, Enter (A) on the target finishes it, Esc (B) cancels it, I (Y) opens the inspector, Shift+arrows nudge a group, and Delete removes the selection. See [keyboard and controls](controls.html). |
 
 A big circuit opens fitted, showing every group and its name. If the window is too small for the circuit and its cards, the groups stay in view and the cards may be a pan away.
 
-On a level, you cannot delete the task's sensor and motor cards. Cards you add can be deleted. (+ Noise exists in the sandbox only: a level is scored on its own sensors, so a free input would keep the circuit from passing.) On a diagnosis case the bench is read-only.
+On a level, you cannot delete the task's sensor and motor cards. Cards you add can be deleted. Sensor and motor cards can be dragged anywhere on the bench (mouse, touch, or Shift and an arrow key). A link from a sensor to a cell, or from a cell to a motor, can be selected and removed with Delete or the inspector's Disconnect. (+ Noise exists in the sandbox only: a level is scored on its own sensors, so a free input would keep the circuit from passing.) On a diagnosis case the bench is read-only.
 
 ## The inspector
 
@@ -113,7 +113,7 @@ The bar across the top has these buttons.
 | Button | Meaning |
 |---|---|
 | Back | Leaves the lab. Your circuit is saved automatically for the level. |
-| **Run / Pause** | Starts and stops the simulation, at the speed set in More. The lab starts running when it opens. When an episode has finished, Run plays it again. |
+| **Run / Pause** | Starts and stops the simulation, at the speed set in More. A level never runs by itself: it opens at time 0, paused, and runs only when you press Run, press Space, or press Start on a pad. When a run has finished, Run plays it again. **Reset** goes back to the start and waits. If you change the circuit during a run, the run stops and goes back to the start. The Run button turns amber while the bench differs from the last run. |
 | **Reset** | Restarts the episode with the circuit you have. |
 | **Undo / Redo** | Takes back the last change to the circuit, or puts it back (Ctrl+Z, Ctrl+Shift+Z). Grey when there is nothing to undo. On a phone they sit on the palette row. |
 | **Check** | Scores the circuit headless on five random worlds (seeds 101 to 105), in the background, using the level's quick episode. It does not need the live run to finish, and its button reads "Checking..." meanwhile. Not on a diagnosis case. See [the core loop](core-loop.html). |
@@ -142,7 +142,7 @@ The bar across the top has these buttons.
 
 On a level, the More menu ends with a line about what opens later ("More tools open as the campaign needs them: ..."). Load, Save, the JSON copy and paste, Import and Analysis open at the Spinal cord chapter. Inhibitory neurons and the parts bin open at the first level whose reference needs them. The [sandbox](sandbox.html) has everything.
 
-> **Note:** A copy of a level's reference circuit earns no stars and unlocks nothing. The end card says so. Press Empty bench and build your own.
+> **Note:** A copy of a level's reference circuit earns no stars and unlocks nothing. The score card says so. Press Empty bench and build your own.
 
 ### Undo, redo and the bench history
 
@@ -182,11 +182,11 @@ The score card sits under the world and reads like a rubber stamp.
 - **Criteria rows** below: first the verdict sentence, then one row for each judged trace ("inside the green band" or "outside"), then each pass flag, then "Conditions met: n of m" where the level counts them. A tick means met, a cross means not met, a dot means still being measured. If there are more rows than fit, it says "+N more".
 - **Details** (top right of the card) swaps the rows for the raw score parts, each with a human label and its unit, plus the neuron count against the par and the spike rate of the run. **Hide details** swaps back. The part the failed verdict is about has a red outline.
 
-## The end card
+## The score card after a run
 
-At the end of an episode a card appears. It shows a stamp with your score, "of 100" and PASSED or NOT PASSED (or "n of 5 worlds passed" after Test x5), your stars and best score, a sentence on what to do next, and buttons: **Next level** (the main button after a pass), Run again, Test x5, Results, a Hint button (when the run did not pass), Lesion lab, Analysis and Close. The energy cost lives in Results. A reference circuit shows "Reference circuit: practice only" instead of stars. The first pass of a level also shows the FIRST PASS stamp and a toast for the notebook entry.
+Nothing pops up when a run ends. The result stays on the score card on the right of the lab. It shows PASSED or NOT PASSED (or "n of 5 worlds passed" after Check), the score out of 100, your stars and best score, and a sentence on what to do next. After a pass it carries the buttons **Next level**, **Results**, **Lesion lab** and **Analysis**. The result of **Check** is written on the card too. The energy cost lives in Results. A reference circuit shows "Reference circuit: practice only" instead of stars. The first pass of a level lights a glow along the path and shows a toast for the notebook entry. It does not slow the run. The Test x5 result opens as its own card.
 
-![The end card after a pass, with stars and the next step](img/end-card.png)
+![The score card after a pass, with stars and the next step](img/score-card.png)
 
 ## When the lab refuses a circuit
 

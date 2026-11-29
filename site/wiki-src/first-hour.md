@@ -30,14 +30,14 @@ On a fresh save, **Play** opens an interactive tutorial, *Plate 0: the first neu
 | 2 | Press + Excitatory to add a neuron. |
 | 3 | Drag from the sensor card to the cell. A moving dot shows the drag. |
 | 4 | Drag from the cell's rim to the motor card. |
-| 5 | Watch the raster and the voltage trace while the circuit runs. The cell stays silent. (This step moves on by itself after a few seconds, or press Next.) |
-| 6 | Click the sensor card and raise its weight until the cell spikes. |
-| 7 | Find the middle of the weight range: spikes on the big step only, so the run passes. |
-| 8 | Press Check. |
-| 9 | Read the verdict, and where stars come from. |
-| 10 | Flip a second cell to inhibitory with the E / I switch. |
-| 11 | See where hints, the brief and the recipe are. |
-| 12 | Back on the map, pick Guided, Standard or Researcher. |
+| 5 | Press Run. Nothing runs until you press it. |
+| 6 | Read the plots: each tick on the raster is a spike, and the voltage line rises but not far enough. The cell stays silent. Press Next. |
+| 7 | Click the sensor card, raise its weight and press Run, until the cell spikes. |
+| 8 | Reach a pass: fire on the big step, not on the small blip. Change the weight, press Run and read the score on the right. |
+| 9 | Press Check. |
+| 10 | Read the result on the right, and where stars come from. |
+| 11 | Flip a second cell to inhibitory with the E / I switch. |
+| 12 | See where hints and the brief are, and press Finish. Then, back on the map, pick Guided, Standard or Researcher. |
 
 You can leave any step. **Do it for me** performs the step's action. **Back a step** goes back one. **Next** moves on from a step that only asks you to look (it reads **Finish** at the last one). **Skip tutorial** (or Esc, or B on a pad) leaves at once. It works with the mouse, by touch, and with the keyboard or a pad (the banner buttons and the lit control take focus). With reduced motion on, the ring around the lit control stays still and the drag is shown as a fixed arrow.
 
@@ -68,15 +68,15 @@ The Threshold brief asks for one neuron that stays silent during a small blip of
 
 Or press **Connect**, then click the source, then the target. The rim is the outer ring. Dragging from the middle moves the cell.
 
-**Step 4: run it.** The lab runs as soon as it opens (the button then reads Pause). Press **Run** to start again after a Reset or a pause. The raster (tick marks, one row per neuron) fills with spikes. The traces show the cell's voltage. The `spike` gauge shows the firing rate in hertz. The timeline under the world labels the "small blip" and the "big step".
+**Step 4: run it.** The lab opens at time 0, paused. Nothing runs until you press **Run** (or Space, or Start on a pad). The raster (tick marks, one row per neuron) fills as the run goes on, and the whole run stays on the chart. The traces show the cell's voltage. The `spike` gauge shows the firing rate in hertz. The timeline under the world labels the "small blip" and the "big step".
 
-**Step 5: change the weight and watch.** Click the `pulse` card. The inspector shows its **weight** in pA, with a slider and a box where you can type a number. Change it, press Reset, press Run. Ask whether the cell fires during the blip, and during the step. You want a weight where the answers are no and yes.
+**Step 5: change the weight and watch.** Click the `pulse` card. The inspector shows its **weight** in pA, with a slider and a box where you can type a number. Change it and press Run. An edit during a run stops the run, and the Run button turns amber until you run the new circuit. Ask whether the cell fires during the blip, and during the step. You want a weight where the answers are no and yes.
 
 **Step 6: Check.** Press **Check**. The game scores your circuit in the background on five random worlds. A card shows the result (passed, not passed, or how many of the five worlds passed), a score from 0 to 100, and a verdict sentence. If the circuit did not pass, the part the verdict is about glows red.
 
 **Stuck?** Every cell has a smallest steady current that makes it fire (its rheobase). Below it, waiting longer changes nothing. Your weight times the sensor level is the current the cell receives.
 
-When you pass, a "FIRST PASS" stamp appears, a notebook toast announces a new finding, and the **End card** shows your score and stars. It says what the next star needs. A pass on one world is one star. Passing Check on all five worlds is the second.
+When you pass, a glow runs along the path, a notebook toast announces a new finding, and the score card on the right shows PASSED, your score and stars. It says what the next star needs, and after a pass it carries the buttons Next level, Results, Lesion lab and Analysis. A pass on one world is one star. Passing Check on all five worlds is the second.
 
 ## Level 2: Excitation: weight and delay
 

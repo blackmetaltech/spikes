@@ -45,7 +45,7 @@ summary: Every clip and screenshot of the game, captured from the released build
 
 ![A CHECK result card: not passed, left and right are not alternating](../assets/media/check-fail.webp "A failing verdict: the same lamprey without its crossed inhibition. It names the missing mechanism, never a number to aim for.")
 
-![An end card: passed, two stars, the third star explained](../assets/media/check-pass.webp "A hand-built circuit passes in all five worlds and earns two stars. The card says how to earn the third (16 neurons or fewer).")
+![The score card: passed, two stars, the third star explained](../assets/media/check-pass.webp "A hand-built circuit passes in all five worlds and earns two stars. The card says how to earn the third (16 neurons or fewer).")
 
 </div>
 
@@ -93,7 +93,7 @@ summary: Every clip and screenshot of the game, captured from the released build
 
 ![The mushroom body level with its Kenyon cells as one ellipse](../assets/media/editor-large.webp "A large circuit: two hundred Kenyon cells drawn as one stained ellipse; the bench zooms, pans and undoes.")
 
-![The end card after a pass](../assets/media/end-card.webp "The end card: the PASSED stamp, the score out of 100, the stars and the next level.")
+![The score card after a pass](../assets/media/score-card.webp "The score card after a pass: PASSED, the score out of 100, the stars and the buttons Next level, Results, Lesion lab and Analysis.")
 
 ![The campaign map on a fresh save](../assets/media/map-fresh.webp "The campaign map: the three wings, one chapter row and Continue to the next open level.")
 

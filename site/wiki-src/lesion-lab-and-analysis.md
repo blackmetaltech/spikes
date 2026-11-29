@@ -11,7 +11,7 @@ After you pass a level, take your circuit apart and measure it. What does each p
 
 | Tool | Where | Question it answers |
 |---|---|---|
-| Lesion lab | More, then Lesions (or the end card) | What breaks if this part is removed? |
+| Lesion lab | More, then Lesions (or the score card after a pass) | What breaks if this part is removed? |
 | Motif census | Analysis, 3-node and 4-node tabs | Which small wiring patterns does my circuit have, more or less than chance? |
 | Burst analysis | Analysis, bursts tab | How does this cell group burst? |
 | HRV | Analysis, HRV tab | How regular is the beat? |
@@ -70,7 +70,7 @@ The experiment also runs headless: `spike-run --task <id> --circuit file.json --
 
 ## The Analysis screen
 
-Open it from More, then **Analysis** (from the Spinal cord chapter on), or from the end card. The **tab** stepper picks one of seven tabs: 3-node, 4-node, HRV, PRC, bursts, energy and STA. A side panel gives live spike statistics: the mean rate, the coefficient of variation of the intervals (ISI CV) and a synchrony measure (Golomb chi). A bottom panel shows the population rate for the last 4 seconds in 40 ms bins.
+Open it from More, then **Analysis** (from the Spinal cord chapter on), or from the score card after a pass. The **tab** stepper picks one of seven tabs: 3-node, 4-node, HRV, PRC, bursts, energy and STA. A side panel gives live spike statistics: the mean rate, the coefficient of variation of the intervals (ISI CV) and a synchrony measure (Golomb chi). A bottom panel shows the population rate for the last 4 seconds in 40 ms bins.
 
 Some tabs need a recording. **RECORD** re-runs the circuit in a separate engine for 10 s, 30 s, 60 s or the full episode and keeps every spike. The **population** stepper picks the group to analyse. It starts on the group behind the level's first motor output (the sinoatrial node in the heart levels, the pre-Botzinger cells in the breathing level).
 

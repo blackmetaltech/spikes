@@ -6,7 +6,7 @@ Every image is referenced from a page as `img/<name>.png`; the files are WebP (`
 |---|---|---|
 | `first-hour-lab.png` | first-hour | The lab on the first level, Threshold, mid-run: the sensor card `pulse` on the left wired to one sienna neuron, wired to the `spike` card on the right; the inspector on the lower left showing the brief with TO BUILD and TO PASS; the raster, a trace and the gauge on the right; the timeline labelled "small blip" and "big step". |
 | `lab-annotated.png` | how-to-read-the-lab | The lab on a task level (the reflex arc) with numbered callouts (a diagram overlay): 1 top bar, 2 palette, 3 bench with sensor and motor cards, 4 inspector, 5 world panel with body and timeline, 6 score card, 7 raster, 8 traces, 9 gauges. |
-| `end-card.png` | how-to-read-the-lab | The end-of-episode card after a pass: the PASSED stamp, the score out of 100 and the stars, with one primary Next level button. |
+| `score-card.png` | how-to-read-the-lab | The score card on the right of the lab after a pass: PASSED, the score out of 100, the stars, and the buttons Next level, Results, Lesion lab and Analysis. |
 | `campaign-invertebrates.png` | campaign-body | The campaign map on the Invertebrates chapter: the worm plate with its pins, some of them passed. |
 | `campaign-spinal.png` | campaign-body | The Spinal cord chapter: the forearm plate with its pins and the boss pin. |
 | `campaign-heart.png` | campaign-body | The Heart chapter: the heart plate with its pins. |

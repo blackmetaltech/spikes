@@ -1040,8 +1040,14 @@ func _draw() -> void:
 			if rc.get_center().x < size.x * 0.5: lo = maxf(lo, rc.end.x + 10.0)
 			else: hi = minf(hi, rc.position.x - 10.0)
 		if hi - lo > size.x * 0.7: lo = size.x * 0.15; hi = size.x * 0.85
+		var hy := size.y * 0.16
+		if hi - lo < 360.0:   # a short bench (the hint card is open): no room between the cards, so the note goes under them, or is left out
+			var low := 0.0
+			for it in g["items"]: low = maxf(low, _g2s_rect(it["rect"]).end.y)
+			lo = size.x * 0.15; hi = size.x * 0.85; hy = low + 34.0
+			if hy + float(Kit.fs(18)) * 2.6 > size.y - 44.0: return
 		var hw := maxf(hi - lo, 160.0)
-		draw_multiline_string(font, Vector2(lo, size.y * 0.16), "An empty bench. Press “+ Excitatory” above to add a neuron, then drag from a sensor card to it and from it to a motor card.", HORIZONTAL_ALIGNMENT_CENTER, hw, Kit.fs(18), 6, Kit.TEXT_SOFT)
+		draw_multiline_string(font, Vector2(lo, hy), "An empty bench. Press “+ Excitatory” above to add a neuron, then drag from a sensor card to it and from it to a motor card.", HORIZONTAL_ALIGNMENT_CENTER, hw, Kit.fs(18), 6, Kit.TEXT_SOFT)
 
 ## Is the selection / hover `h` the link drawn by geometry edge `e`?
 func _link_is(h: Dictionary, e: Dictionary) -> bool:

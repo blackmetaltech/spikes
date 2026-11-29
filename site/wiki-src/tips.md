@@ -45,7 +45,7 @@ A sensor card has its own weight (click the card). A connection between two cell
 
 ### 4. Copying the reference
 
-If your circuit equals the reference circuit, or the **Reference** button filled the bench, it earns no stars. The end card says so. Use **Empty bench** and build your own.
+If your circuit equals the reference circuit, or the **Reference** button filled the bench, it earns no stars. The score card says so. Use **Empty bench** and build your own.
 
 ### 5. Wiring a motor channel without the right output kind
 
@@ -60,7 +60,7 @@ Some levels read a **modulator** (acetylcholine or noradrenaline) instead of a r
 | A tool is missing (inhibitory neurons, parts, analysis) | It opens at the first level that needs it. More says what opens later. The [sandbox](sandbox.html) has everything. |
 | "You built a rhythm by accident!" | A toast. It appears when a loop in your circuit starts to oscillate and the task has no periodic stimulus. It is a celebration, not an error. |
 | Hint button reads "Hint after 2 missed runs" | Standard mode. Two different failed circuits open it. |
-| A level passes on Check but the end card says not passed | Check ran the quick episode. The live run runs the full one. Run a full episode and Test x5 (the full episode on the same five worlds). |
+| A level passes on Check but the score card says not passed | Check ran the quick episode. The live run runs the full one. Run a full episode and Test x5 (the full episode on the same five worlds). |
 | The score never rises above 49 and the verdict says the circuit brings a stimulus of its own | An input the level does not drive (a spike train, an extra generator, a free noise input) is wired in. Delete it and wire the sensors the brief names. |
 | A wire seems to do nothing | A connection or sensor weight below a small floor counts as no wiring, and the verdict may say a sensor or motor is not connected. Use a weight that really moves the cell. |
 | A banner says the engine rejected the circuit | A weight, current, rate or delay is outside what the engine allows, or the circuit is too big. The banner names the place and the limit; see [how to read the lab](how-to-read-the-lab.html#when-the-lab-refuses-a-circuit). |

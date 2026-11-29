@@ -69,7 +69,7 @@ A real neuron pays for every spike in the molecule ATP, the cell's energy curren
 
 Levels not in the table have no energy clause. The Analysis energy tab still shows a reference ceiling of 40 for them, for information only. The Results view of a passed level translates the rate to a rough cost: about 1e8 to 1e9 ATP per spike (Attwell and Laughlin 2001; Lennie 2003). Read it as an order of magnitude. See [the lesion lab and analysis tools](lesion-lab-and-analysis.html).
 
-If a third star is blocked, the end card says "Third star: pass again with N neurons or fewer (you have M)". The Analysis energy tab gives the reason in the same terms: "N neurons, par is M" or "x spikes/s per neuron, ceiling y".
+If a third star is blocked, the score card says "Third star: pass again with N neurons or fewer (you have M)". The Analysis energy tab gives the reason in the same terms: "N neurons, par is M" or "x spikes/s per neuron, ceiling y".
 
 ## The recipe
 
@@ -95,7 +95,7 @@ Hint text depends on what your circuit did. The same level can give a different 
 | Standard | Open after two missed runs. The game counts a miss once per different circuit, so a run and a Check of the same circuit are one miss. A toast says "Hints unlocked". Before that the Hint button reads "Hint after 2 missed runs (n so far)". |
 | Researcher | None. The button is hidden. |
 
-Open the card with the **Hint** button on the bar, or from the end card. Press **Show hint 2: the place** (and so on) to go down the ladder. Run the circuit once first, so the hint can look at what went wrong. A hint asked for before any run says "Run the circuit once so the hint can look at what went wrong, then ask again".
+Open the card with the **Hint** button on the bar, or from the score card when a run did not pass. Press **Show hint 2: the place** (and so on) to go down the ladder. Run the circuit once first, so the hint can look at what went wrong. A hint asked for before any run says "Run the circuit once so the hint can look at what went wrong, then ask again".
 
 > **Note:** Using a hint does not touch your stars. The campaign card shows "Hints used: n (highest tier t)."
 
@@ -121,7 +121,7 @@ A pass has to come from the mechanism the level teaches. The engine checks this 
 
 ## The score stamp
 
-While a level runs, the score read-out is a round stamp with the score out of 100, the stars you hold, and one row per pass criterion: a tick when met, a cross when not, a dot while the run has not got that far. **Details** swaps the rows for every number the score is computed from, each under a plain label. A failed verdict says in words what to change. It never gives the answer as a number. When an episode ends, the end card shows PASSED or NOT PASSED, the score, your best, and one main button (the next level after a pass).
+While a level runs, the score read-out is a round stamp with the score out of 100, the stars you hold, and one row per pass criterion: a tick when met, a cross when not, a dot while the run has not got that far. **Details** swaps the rows for every number the score is computed from, each under a plain label. A failed verdict says in words what to change. It never gives the answer as a number. No card pops up when an episode ends. The same read-out, on the right of the lab, shows PASSED or NOT PASSED, the score and the stars. After a pass it also carries the buttons Next level, Results, Lesion lab and Analysis.
 
 ## Related pages
 
