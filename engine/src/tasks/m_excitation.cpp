@@ -4,7 +4,7 @@
 //   Sensor "tap" (dc, level x sensor weight in pA): 5 taps of level 2.0 and 14 ms length; tap k starts at 300 + 500 k + U(0, 100) ms.
 //   At the lab's default sensor weight (300 pA) a tap gives 600 pA: an iaf cell fires one or two spikes per tap.
 //   Motors "source" (the cell the tap drives) and "echo" (the cell that must repeat its spikes). Both are read as spike times.
-// SCORING (every echo spike is paired with the nearest earlier source spike; an echo needs 0.5-25 ms latency)
+// SCORING (every source spike is matched, in time order, to the earliest free echo spike 0.15-25 ms after it)
 //   echo_frac : fraction of source spikes that got an echo                                 needs >= 0.9 (guided 0.8)
 //   latency_ms: mean echo latency                                                         needs 8 +- 1.5 ms (guided +- 2.25, researcher +- 1.05)
 //   in_band   : fraction of source spikes whose echo is inside that band                   needs >= 0.9 (guided 0.8)
@@ -39,12 +39,12 @@ public:
     Info i;
     i.id = "m_excitation";
     i.title = "Excitation: weight and delay";
-    i.brief = "An excitatory synapse does two things: its weight decides whether a spike gets through, and its delay decides when. "
-              "Five taps arrive on the 'tap' input; each makes a first cell fire a spike or two, which you read on 'source'. Build a "
-              "second cell that repeats every one of those spikes, 8 ms later (within 1.5 ms), and read it on 'echo'. A single spike "
-              "through a weak synapse is a tiny nudge, far from enough to make a cell fire; the delay of the link adds to the time the "
-              "second cell needs to reach threshold. Score: echoes for at least 90 % of the source spikes, mean latency 8 +- 1.5 ms, "
-              "at most one echo with no source spike before it.";
+    i.brief = "A synapse has a weight and a delay. The weight decides whether a spike gets through. The delay decides when it arrives. "
+              "Five taps arrive on the 'tap' input. Each tap makes a first cell fire once. You read that cell on 'source'. "
+              "Build a second cell that repeats every one of those spikes 8 ms later (within 1.5 ms). You read it on 'echo'. "
+              "A single spike through a weak link is only a small nudge, far from enough to make a cell fire. "
+              "Change only the link between the two cells: its weight and its delay. Leave the weight of the tap input alone. "
+              "Score: echoes for at least 90 % of the source spikes, mean latency 8 +- 1.5 ms, at most one echo with no source spike before it.";
     i.chapter = "invertebrates";
     i.sensors = { "tap" };
     i.motors = { "source", "echo" };
@@ -53,9 +53,9 @@ public:
     i.concepts_used = { "threshold" };
     i.par_neurons = 2;
     i.default_model = "iaf_psc_alpha";
-    i.recipe = "tap > cell A (the default weights work) > cell B. A is wired to 'source', B to 'echo'. Raise the A > B weight to about "
-               "1500 pA so that one spike fires B, then lengthen the delay to about 4 or 5 ms (it starts at 2) until the echo latency "
-               "reads 8 ms.";
+    i.recipe = "tap > cell A (the default weights work) > cell B. A is wired to 'source', B to 'echo'. Leave the weight of the tap input at its default. "
+               "Set the weight of the A > B link to about 1500 pA, so that one spike of A fires B. Then set the delay of that link to about 4.3 ms. "
+               "If the echo is too early, raise the delay. If it is too late, lower it. Set the weight first and then leave it: a change of the weight moves the echo too.";
     i.kinds = { { "tap", micro::dc( 2.0 ) }, { "source", micro::rate() }, { "echo", micro::rate() } };
     i.bands = { { "latency_ms", "ms", kTarget - 1.5, kTarget + 1.5 }, { "echo_pct", "%", 90, 100 } };
     for ( int k = 0; k < kTaps; ++k ) i.timeline.push_back( { 300.0 + 500.0 * k, 100.0, "tap" } );
@@ -96,13 +96,12 @@ public:
 
   std::vector< Hint > hints() const override
   {
-    return { { 1, "A synapse has two numbers. The weight decides whether one spike is enough to make the next cell fire (a lone spike through "
-                  "a weak synapse is a tiny nudge); the delay decides when the next cell answers.", "" },
-      { 2, "Look at the link from the first cell to the second: its weight and its delay. The second cell is the one wired to 'echo', and "
-           "it must be driven by the first cell's spikes, not by the tap.", "echo" },
-      { 3, "tap > cell A > cell B, with A wired to 'source' and B to 'echo'. Make the A > B weight many times the default, until every "
-           "spike of A fires B. Then use the delay of that link to move the echo: a longer delay moves it later, and the verdict tells you "
-           "whether it is early or late.", "echo" } };
+    return { { 1, "Only the link from cell A to cell B needs your attention. It has two numbers. The weight decides whether one spike of A makes B fire. "
+                  "The delay decides when B answers. Leave the weight of the tap input alone.", "" },
+      { 2, "Set the weight of the link from A to B first. Raise it until the echo cell fires after every spike of the source cell. "
+           "It needs a very large weight, near the top of the slider. The second cell is the one wired to 'echo', and it must be driven by the first cell, not by the tap.", "echo" },
+      { 3, "With the weight set, change only the delay of the same link. If the verdict says the echo is too early, raise the delay. "
+           "If it says too late, lower it. Do not change the weight again, because that moves the echo time too.", "echo" } };
   }
 
   std::map< std::string, Metric > metrics() const override
@@ -150,6 +149,8 @@ public:
     else if ( st.echoes == 0 )
       o << "The echo cell never fired. One spike through a weak synapse is only a nudge, far from enough to bring this cell to threshold: "
            "strengthen the link from the source cell to the echo cell a great deal.";
+    else if ( ( !b or !c ) and st.src > 1.5 * kTaps )
+      o << "The source cell fires more than once per tap. Lower the weight of the tap input so that it fires once per tap, and leave the link alone.";
     else if ( !b )
       o << "The echo answers only some of the source spikes. Strengthen the link so every spike gets through.";
     else if ( !c && st.mean_lat < kTarget - tw )
@@ -191,41 +192,43 @@ private:
     double src = 0, echoes = 0, in_band = 0, extra = 0, coincident = 0, mean_lat = 0;
   };
 
+  // Every source spike is matched, in time order, to the earliest echo spike that follows it by 0.15-25 ms and is not taken yet. (The first version paired
+  // each echo with the NEAREST EARLIER source spike: when the source fired twice per tap, 6 ms apart, the echo of the first spike (8 ms later) came after the
+  // second source spike and was paired with that one, so the first spike had "no echo" and the latencies read 1-2 ms however the link was set.)
   Stats stats() const
   {
     Stats st;
     st.src = static_cast< double >( src_.size() );
     const double tw = 1.5 * tol();
-    std::vector< double > first( src_.size(), -1.0 );
-    for ( double b : ech_ )
-    {
-      bool same = false;
-      int idx = -1;
-      for ( int i = static_cast< int >( src_.size() ) - 1; i >= 0; --i )
-      {
-        if ( std::fabs( src_[ i ] - b ) < 0.15 ) same = true;
-        if ( idx < 0 && src_[ i ] < b - 0.15 ) idx = i;
-      }
-      if ( same )
-      {
-        st.coincident += 1;  // the same cell is wired to both channels
-        continue;
-      }
-      if ( idx < 0 || b - src_[ idx ] > kMaxLat )
-      {
-        st.extra += 1;
-        continue;
-      }
-      if ( first[ idx ] < 0 ) first[ idx ] = b - src_[ idx ];
-    }
+    std::vector< char > taken( ech_.size(), 0 );
+    for ( size_t j = 0; j < ech_.size(); ++j )
+      for ( double a : src_ )
+        if ( std::fabs( a - ech_[ j ] ) < 0.15 )
+        {
+          st.coincident += 1;  // the same cell is wired to both channels
+          taken[ j ] = 1;
+          break;
+        }
     double sum = 0;
-    for ( double l : first )
-      if ( l >= 0 )
+    for ( double a : src_ )
+      for ( size_t j = 0; j < ech_.size(); ++j )
       {
+        if ( taken[ j ] or ech_[ j ] < a + 0.15 or ech_[ j ] - a > kMaxLat ) continue;
+        taken[ j ] = 1;
+        const double l = ech_[ j ] - a;
         st.echoes += 1;
         sum += l;
         if ( std::fabs( l - kTarget ) <= tw + 1e-9 ) st.in_band += 1;
+        break;
       }
+    for ( size_t j = 0; j < ech_.size(); ++j )
+    {
+      if ( taken[ j ] ) continue;   // an echo that follows a source spike within 25 ms is a second echo of it or the echo of a later one: not an extra
+      bool follows = false;
+      for ( double a : src_ )
+        if ( ech_[ j ] >= a + 0.15 and ech_[ j ] - a <= kMaxLat ) follows = true;
+      if ( !follows ) st.extra += 1;
+    }
     st.mean_lat = st.echoes > 0 ? sum / st.echoes : 0.0;
     return st;
   }

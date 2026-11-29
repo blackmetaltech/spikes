@@ -3,9 +3,13 @@
 Task `m_excitation` (engine/src/tasks/m_excitation.cpp), concept 2, chapter invertebrates, order 8. Uses: threshold.
 
 ## The puzzle
-Five 14 ms taps (dc sensor `tap`, level 2.0) make a first cell fire one or two spikes each (read on `source`). A second cell must repeat every source spike
+Five 14 ms taps (dc sensor `tap`, level 2.0) make a first cell fire once each at the sensor's default weight (read on `source`). A second cell must repeat every source spike
 **8 ms later** (8 +- 1.5 ms mean and per spike; read on `echo`), at least 90 % of them, with at most one echo that has no source spike before it. The task
 steps the engine in 0.1 ms slices inside every 1 ms task step, so latencies are measured to 0.1 ms.
+
+Measuring: every source spike is matched, in time order, to the earliest echo spike 0.15-25 ms after it that is not taken yet. (Before, each echo was paired with the
+nearest earlier source spike. A tap input set to about 500 pA/unit or more makes the source fire twice per tap, 5-7 ms apart; the echo of the first spike then
+arrived after the second source spike and was paired with that one, so the first spike had no echo and the latencies read 1-2 ms whatever the link was.)
 
 ## Reference (2 neurons)
 ```
@@ -35,7 +39,7 @@ Latency band 8 +- 2.25 ms (guided, echoes needed 80 %, extras <= 3), +- 1.5 (sta
 ## What breaks it
 Link cut; link weight x0.2; delay back to the default 2 ms (latency 5.6 ms).
 
-Hints: (1) weight decides whether a spike gets through, delay when; (2) the link into the `echo` cell; (3) 1500 pA and about 4-5 ms.
+Hints: (1) only the A > B link needs attention: the weight decides whether a spike gets through, the delay when; leave the tap's weight alone; (2) set the weight of the A > B link first, raise it until the echo cell fires after every source spike (a very large weight, near the top of the slider); (3) then change only the delay of that link: raise it if the verdict says too early, lower it if too late; do not change the weight again, it moves the echo too.
 Metric: `latency_error_ms` (|mean latency - 8|, lower is better).
 
 Credits: Katz B, Miledi R (1965) Proc R Soc B 161:483 (synaptic delay).
