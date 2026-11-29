@@ -43,7 +43,8 @@ Spike is a puzzle game about wiring small spiking neural circuits that run a sim
 | 0.5.1 | macOS build (Apple Silicon); releases per platform |
 | 0.5.2 | Windows build; all three platforms in one release |
 | 0.5.3 | Debts from 0.5.0: an h-current cell and a tested escape oscillator for the leech, stronger hints for the stretch reflex, wider margin for the spinal boss reference, parts cards exposing every parameter a reference sets, the Python package catching up with the Theory kinds | planned ([ROADMAP.md](ROADMAP.md)) |
-| 0.6 | **The Atlas** (connectomics): real worm and fly wiring, locked-wiring levels where the player assigns signs and gains, prediction bets, null models, a wiring matrix and a state-space view | planned ([ROADMAP-CONNECTOME.md](ROADMAP-CONNECTOME.md)) |
+| 0.6.0 | **The Atlas, part one**: locked measured wiring, the worm chapter, the fly compass chapter, prediction bets, null models, the Wiring tab; runs start only on Run; no card after a run; tutorial rewritten | shipped |
+| 0.6.x | **The Atlas, the rest** (connectomics): measured worm and fly wiring, locked-wiring levels where the player assigns signs and gains, prediction bets, null models, a wiring matrix and a state-space view | planned ([ROADMAP-CONNECTOME.md](ROADMAP-CONNECTOME.md)) |
 | 0.7 | **Memory**: a rat on a track and in an arena; place and path integration, dentate and CA3, theta and sequences, replay across a day and a night, working memory | planned ([ROADMAP-MEMORY.md](ROADMAP-MEMORY.md)) |
 | 0.8 | **Senses and movement**: retina, fly motion vision, barn-owl sound localisation, looming and escape, cerebellum, basal ganglia, the eye-position integrator, birdsong, motor cortex | planned ([ROADMAP-SENSORIMOTOR.md](ROADMAP-SENSORIMOTOR.md)) |
 | later | A counterfactual mechanism check, phone layout, sharing circuits, real-player histograms (opt-in uploads), Windows build, a lighter embedded simulator validated against NEST | ideas |

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30 — The Atlas, part one, and a lab that waits for you
+
 ### Added
 - **The Atlas wing** (fourth tab on the campaign map, opens after chapter I): levels built on measured wiring that cannot be edited.
 - **Chapter "Reading wiring"** on the touch circuit of *C. elegans* (Cook et al. 2019): test a shortest route by silencing the classes off it; bet on the null model under which the feed-forward loop is over-represented; bet on which interneuron class can be lost; diagnose a worm that does not back up.
@@ -9,12 +11,15 @@
 - **Wiring tab in Analysis:** the connection matrix by cell type, a path finder with a "without" picker, and three null models for the motif census with the shuffled distribution drawn.
 - **Prediction bets:** commit to an answer before the run; wrong bets and extra instrument reads cost points.
 - **Silencing control:** a cell type that a level lets you switch off has an active / silenced switch.
-- `make play` downloads the newest CI build and starts it.
+- `make play`, `make build` and `make test` build, package, start and test the game on this machine in the toolchain container.
 
 ### Changed
 - **A run starts only when you press Run** (button, Space or Start). Opening a level and editing the circuit never start one. An edit during a run stops it at the start; the Run button turns amber until you run the new circuit. Run plays a finished run again; Reset goes back to the start and waits.
 - **No card after a run.** The result is on the score card, which carries Next level, Results, Lesion lab and Analysis after a pass. Check writes its result on the score card, not in a toast. The first-pass celebration is a toast and a glow along the path; it no longer slows the run, zooms the bench or stamps over it. The Test x5 result card stays.
 - **The tutorial is rewritten** in plain words: 12 steps (add a cell, wire it, press Run, read the plots, raise the weight, reach a pass, Check, read the result, switch a cell to inhibitory, hints) and the mode picker. The pointers and the mode picker are in the same plain style.
+
+- **Look:** an axon is a pen stroke, wider at the cell with the small cone of the hillock and narrower at its ending; the bench sheet is toned at the edges with a few specks. The panel under the bench is lower, so the bench is taller.
+- Tests run on the developer's machine; GitHub Actions only build releases and the site.
 
 ### Fixed
 - Sensor and motor cards can be dragged anywhere on the bench (mouse, touch, Shift + arrow); they stay, are saved with the circuit and undo.
@@ -34,6 +39,8 @@
 - The "What is real" screen and its buttons on the title, the credits and the notebook (the docs page stays in the repository).
 
 ### Known gaps
+- The Atlas has two of its planned chapters. The mushroom body, the degeneracy chapter, the boss and the map plate come in later releases.
+- The second round of play fixes was tested by scripts and numbers, not by eye, on desktop only; the phone layout was not walked.
 - The Atlas chapter has no map plate yet and its map nodes sit close together.
 - Locked levels still show the add and connect buttons (they explain why they do nothing) and a neuron-count challenge that does not apply.
 - The worm levels are results of this model (every synapse excitatory, weights from synapse counts); the cards say so. Tail touch is not modelled.
