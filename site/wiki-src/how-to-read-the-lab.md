@@ -153,7 +153,7 @@ Two safety nets protect your work.
 
 ## The raster
 
-The raster is a scrolling chart of spikes. Each row is one neuron, grouped by population. Each tick is one spike: sienna for excitatory, blue for inhibitory. The "now" edge is on the right. The time window is set automatically from the cells' own rhythm (about three cycles wide). Click the window label in the strip's top right corner to cycle through 500 ms, 1 s, 2 s, 4 s and back to automatic.
+The raster is a chart of the whole run. Each row is one neuron, grouped by population. Each tick is one spike: sienna for excitatory, blue for inhibitory. The time axis runs from 0 to now. It only ever compresses as the run gets longer: nothing scrolls away, so the first spike stays on the strip. The "now" edge moves right until it reaches the end of the strip.
 
 What to read: a dense block of ticks is a burst. Rows that tick together are in sync. A row that never ticks is silent. Each group has one label in a fixed column at the left and at most twelve rows (a larger group is sampled evenly). Above 40 cells or 8 groups, the raster draws one rate-heat row per group instead. A circuit of only rate units gets a heat strip, one row per unit, with colour showing the rate.
 
@@ -161,7 +161,7 @@ What to read: a dense block of ticks is a burst. Rows that tick together are in 
 
 Up to four membrane-voltage recorders. Each is a pen line on its own strip of chart paper, with a stroke at every spike. NEST supplies the voltage at 1 ms. NEST models reset the voltage at threshold, so the stroke marks the spike itself.
 
-To open one, select a group and press **Trace** (a fifth trace replaces the oldest). Read how far the voltage rises before a spike, how fast it recovers, and whether it sits just under threshold. The voltage axis is held to -90 to +40 mV. A model with no voltage floor that sinks below it is clipped, and the strip says so. Click the window label in the strip's top right corner to cycle the window (automatic, 500 ms, 1 s, 2 s, 4 s, 10 s). A level that teaches the phase plane shows a phase-plane view in the world panel instead. See [the Theory wing](campaign-theory.html).
+To open one, select a group and press **Trace** (a fifth trace replaces the oldest). Read how far the voltage rises before a spike, how fast it recovers, and whether it sits just under threshold. The voltage axis is held to -90 to +40 mV. A model with no voltage floor that sinks below it is clipped, and the strip says so. The trace, like the raster, shows the whole run from 0 to now. A level that teaches the phase plane shows a phase-plane view in the world panel instead. See [the Theory wing](campaign-theory.html).
 
 ## The gauges
 

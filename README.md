@@ -25,7 +25,7 @@ The front-end is a **Godot 4.7** game drawn as a 19th-century histology plate: I
 
 **Three modes.** **Guided** (recipe in the brief, free hints, at most two stars), **Standard** (the recipe costs the third star) and **Researcher** (no recipe, no hints, a pass needs all five seeds under physiological noise, and earns a seal kept apart from the stars). One star is a pass, the second needs CHECK to pass all five worlds, the third is a per-level challenge shown on the level card. Modes change tolerance and noise, never the circuit.
 
-**Honest by design.** Every level checks the mechanism it teaches through the circuit's structure, so a cheap trick that happens to hit the numbers fails. Verdicts and early hints carry no numbers. Each level has a table of cheap circuits that must fail, in the test suite. Citations are checked against PubMed with DOIs. A **What is real** page, in the game and in [the docs](docs/WHAT-IS-REAL.md), says what is NEST, what was tuned and what is illustrative.
+**Honest by design.** Every level checks the mechanism it teaches through the circuit's structure, so a cheap trick that happens to hit the numbers fails. Verdicts and early hints carry no numbers. Each level has a table of cheap circuits that must fail, in the test suite. Citations are checked against PubMed with DOIs. A **What is real** page in [the docs](docs/WHAT-IS-REAL.md) says what is NEST, what was tuned and what is illustrative.
 
 ## Screenshots
 

@@ -99,7 +99,7 @@ Difficulty has three independent axes, so it never means just "more neurons":
   - **Tier 1** names the concept involved: "this needs inhibition between the two sides".
   - **Tier 2** points at the place: it highlights the population or link the verdict is about.
   - **Tier 3** gives a partial recipe.
-  - Hint use is recorded, not punished.
+  - Hint use is recorded and does not change the stars.
 - **No dynamic difficulty adjustment inside a level.** Puzzles must be stable to be fair; difficulty adapts only through hints and mode.
 - **Challenge variants** are optional and add depth. Examples:
   - "with half the neurons";

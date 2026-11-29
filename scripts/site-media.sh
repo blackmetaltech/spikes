@@ -88,7 +88,6 @@ still diagnosis2     1920x1080 SP_SCREEN=lab SP_TASK=dx_compass SP_SPEED=1 SP_SI
 still lesion         1920x1080 SP_SCREEN=lab SP_TASK=leech_heart SP_REF=1 SP_SPEED=2 SP_LESION=sweep SP_SIM_UNTIL=9000 SP_SHOT_AT=3
 still parts          1920x1080 SP_SCREEN=lab SP_TASK=lamprey SP_REF=1 SP_SPEED=1 SP_PARTS=1 SP_UNLOCK_ALL=1 SP_SIM_UNTIL=3000 SP_SHOT_AT=3
 still notebook       1920x1080 SP_SCREEN=notebook SP_PROGRESS=m_threshold:3:97,m_excitation:3:95,m_convergence:2:90,reflex:3:96,m_inhibition:3:94,m_subtraction:2:88,worm:2:84,m_adaptation:3:93,m_half_centre:3:95,lamprey:3:97 SP_SHOT_AT=2
-still real           1920x1080 SP_SCREEN=real SP_SHOT_AT=2
 still analysis       1920x1080 SP_SCREEN=analysis SP_TASK=lamprey SP_REF=1 SP_SPEED=1 SP_SHOT_AT=7
 still tutorial       1920x1080 SP_TUTORIAL=1 SP_TUT_STEP=6 SP_SHOT_AT=30
 still editor-large   1920x1080 SP_SCREEN=lab SP_TASK=fly_mb SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=1500 SP_SHOT_AT=3

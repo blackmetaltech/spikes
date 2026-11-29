@@ -61,7 +61,7 @@ A scripted novice (`tasks_novice_test`) builds the circuits a new player tries f
 - Wrong citations are fixed or removed. `docs/CITATIONS.md` lists the corrections.
 - Facts that do not fit their level are rewritten.
 - Generated histograms are labelled "generated variants of the reference, not players".
-- A What is real page is in the game and in the docs: [what is real](what-is-real.html).
+- A What is real page is in the docs: [what is real](what-is-real.html).
 
 ## What the labels mean
 

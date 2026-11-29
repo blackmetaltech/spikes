@@ -115,8 +115,6 @@ summary: Every clip and screenshot of the game, captured from the released build
 
 ![The lab notebook](../assets/media/notebook.webp "The notebook: a cited finding for every level you pass.")
 
-![The What is real screen](../assets/media/real.webp "What is real, inside the game.")
-
 </div>
 
 ## Making these again

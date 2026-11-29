@@ -30,7 +30,7 @@ shot() {   # shot <name> <WxH> <env assignments...>
   if [ "$SS" != 1 ] && [ -n "$im" ]; then "$im" "$png" -filter Lanczos -resize "${w}x${h}!" "$out/$name-$size.png"; else cp "$png" "$out/$name-$size.png"; fi
   echo "wrote $out/$name-$size.png"
 }
-ONLY=${ONLY:-"title real tasks tasks-invertebrates tasks-spinal tasks-heart tasks-breathing tasks-autonomic parts lab-first lab-more lab-baro histo lab-lesion lab-sandbox real-heart real-breathing real-stretch view-heart view-dash view-lungs view-eye view-gut view-limb lab-lamprey lab-worm lab-reflex lab-edit lab-world lab-scopes lab-empty lab-overlay lab-adv lab-menu analysis settings settings-game notebook notebook-concepts credits"}
+ONLY=${ONLY:-"title tasks tasks-invertebrates tasks-spinal tasks-heart tasks-breathing tasks-autonomic parts lab-first lab-more lab-baro histo lab-lesion lab-sandbox real-heart real-breathing real-stretch view-heart view-dash view-lungs view-eye view-gut view-limb lab-lamprey lab-worm lab-reflex lab-edit lab-world lab-scopes lab-empty lab-overlay lab-adv lab-menu analysis settings settings-game notebook notebook-concepts credits"}
 PHONE_ONLY=" lab-world lab-scopes lab-menu "
 for size in ${SIZES:-1920x1080 844x390}; do
   for s in $ONLY; do
@@ -49,7 +49,6 @@ for size in ${SIZES:-1920x1080 844x390}; do
       lab-more) shot lab-more $size SP_SCREEN=lab SP_TASK=m_threshold SP_SPEED=1 SP_MENU=1 SP_SHOT_AT=2 ;;
       histo) shot histo $size SP_SCREEN=lab SP_TASK=reflex SP_REF=1 SP_SPEED=50 SP_SIM_UNTIL=20000 SP_HISTO=1 SP_SHOT_AT=4 ;;
       histo-empty) shot histo-empty $size SP_SCREEN=lab SP_TASK=m_threshold SP_REF=1 SP_SPEED=5 SP_SIM_UNTIL=3000 SP_HISTO=1 SP_SHOT_AT=3 ;;
-      real) shot real $size SP_SCREEN=real ;;
       tasks-invertebrates) shot tasks-invertebrates $size SP_SCREEN=tasks SP_CHAPTER=invertebrates SP_UNLOCK_ALL=1 ;;
       tasks-breathing) shot tasks-breathing $size SP_SCREEN=tasks SP_CHAPTER=breathing SP_UNLOCK_ALL=1 ;;
       settings) shot settings $size SP_SCREEN=settings SP_TAB=Display ;;
