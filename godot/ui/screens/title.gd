@@ -39,7 +39,7 @@ func build() -> void:
 		col.add_child(_blurb)
 	col.add_child(Kit.spacer(0, true))
 	var menu := VBoxContainer.new(); menu.add_theme_constant_override("separation", 0); col.add_child(menu)
-	var defs := [["I", "Play", "the campaign", "tasks"], ["II", "Laboratory", "free bench", "lab"], ["III", "What is real", "models, tuning, sources", "real"], ["IV", "Settings", "", "settings"], ["V", "Credits", "", "credits"], ["VI", "Quit", "", "quit"]]
+	var defs := [["I", "Play", "the campaign", "tasks"], ["II", "Laboratory", "free bench", "lab"], ["III", "Settings", "", "settings"], ["IV", "Credits", "", "credits"], ["V", "Quit", "", "quit"]]
 	if OS.has_feature("web") or phone: defs.pop_back()   # no Quit on the web; on a phone the system closes apps (and the menu needs the room)
 	var ms := int(40 * f) if not phone else 26
 	for d in defs:
@@ -97,7 +97,6 @@ func _press(id: String) -> void:
 		"lab": app.open_lab("")
 		"settings": app.show_screen("settings")
 		"credits": app.show_screen("credits")
-		"real": app.open_real("title")
 		"quit": app.quit_game()
 
 ## "Spike." in heavy Fraunces, tightly set, with the full stop in Golgi sienna.

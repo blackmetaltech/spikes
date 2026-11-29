@@ -97,7 +97,7 @@ Hint text depends on what your circuit did. The same level can give a different 
 
 Open the card with the **Hint** button on the bar, or from the end card. Press **Show hint 2: the place** (and so on) to go down the ladder. Run the circuit once first, so the hint can look at what went wrong. A hint asked for before any run says "Run the circuit once so the hint can look at what went wrong, then ask again".
 
-> **Note:** Hint use is recorded and never punished. It does not touch your stars. The campaign card shows "Hints used: n (highest tier t). Recorded, never punished."
+> **Note:** Using a hint does not touch your stars. The campaign card shows "Hints used: n (highest tier t)."
 
 ## The verdict highlight
 

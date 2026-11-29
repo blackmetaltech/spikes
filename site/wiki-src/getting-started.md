@@ -60,10 +60,9 @@ The title screen is a plate in the style of a 19th-century histology atlas: ink 
 |---|---|
 | I. Play | The first time, the tutorial (Plate 0). After that, the campaign map. |
 | II. Laboratory | The sandbox: a free bench with no task and every part unlocked. See [the sandbox](sandbox.html). |
-| III. What is real | A screen that says what is NEST, what was tuned and what is illustrative. See [what is real](what-is-real.html). |
-| IV. Settings | Display, Audio, Controls and Game tabs. The Game tab holds the save buttons. |
-| V. Credits | Engine, fonts, sources and licences. |
-| VI. Quit | Leaves the game (not shown on a phone or on the web). |
+| III. Settings | Display, Audio, Controls and Game tabs. The Game tab holds the save buttons. |
+| IV. Credits | Engine, fonts, sources and licences. |
+| V. Quit | Leaves the game (not shown on a phone or on the web). |
 
 Choose Play. On a fresh save the game starts **Plate 0: the first neuron**, an interactive tutorial that has you build your first circuit. You can skip every step (Skip tutorial, or Esc) and replay it from the campaign header (Tutorial). At the end it asks how much help you want (Guided, Standard or Researcher, see [modes](modes.html)). After that, Play opens the campaign map on the first chapter with an unfinished level. The **Continue** button above the chapter tabs opens the next level you have not passed. Pick the first level, read its brief on the right, and press Build. [Your first hour](first-hour.html) walks through the tutorial and the first four levels.
 

@@ -44,7 +44,6 @@
    "controls": [
     "LegendPlay",
     "LegendLaboratory",
-    "LegendWhatisreal",
     "LegendSettings",
     "LegendCredits",
     "LegendQuit"
@@ -257,7 +256,6 @@
    },
    "controls": [
     "BtnBack",
-    "BtnWhatIsReal",
     "TabNotes",
     "TabConcepts"
    ],
@@ -274,20 +272,6 @@
     "tab": "Concepts"
    },
    "state_of": "notebook"
-  },
-  "real": {
-   "kind": "screen",
-   "label": "What is real",
-   "detect": {
-    "screen": "real"
-   },
-   "controls": [
-    "BtnBack"
-   ],
-   "back": {
-    "control": "BtnBack",
-    "key": "Escape"
-   }
   },
   "settings": {
    "kind": "screen",
@@ -367,8 +351,7 @@
     "screen": "credits"
    },
    "controls": [
-    "BtnBack",
-    "BtnWhatIsReal"
+    "BtnBack"
    ],
    "back": {
     "control": "BtnBack",
@@ -1268,13 +1251,6 @@
    "returns": true
   },
   {
-   "id": "title.real",
-   "from": "title",
-   "to": "real",
-   "control": "LegendWhatisreal",
-   "returns": true
-  },
-  {
    "id": "title.settings",
    "from": "title",
    "to": "settings",
@@ -1519,13 +1495,6 @@
    "returns": true
   },
   {
-   "id": "notebook.real",
-   "from": "notebook",
-   "to": "real",
-   "control": "BtnWhatIsReal",
-   "returns": true
-  },
-  {
    "id": "notebook.tab.concepts",
    "from": "notebook",
    "to": "notebook.concepts",
@@ -1536,13 +1505,6 @@
    "from": "notebook.concepts",
    "to": "notebook",
    "control": "TabNotes"
-  },
-  {
-   "id": "credits.real",
-   "from": "credits",
-   "to": "real",
-   "control": "BtnWhatIsReal",
-   "returns": true
   },
   {
    "id": "settings.credits",

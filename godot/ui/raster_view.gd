@@ -1,13 +1,16 @@
 class_name RasterView
 extends Control
-## Scrolling spike raster, drawn as a chart-paper strip: one row per neuron grouped by population, each spike a pen tick in sienna (excitatory) or Prussian blue
-## (inhibitory). Scrolls smoothly on `Telemetry.view_t` (continuous), with a ruled time grid and an inked "now" edge.
+## Spike raster of the whole run, drawn as a chart-paper strip: one row per neuron grouped by population, each spike a pen tick in sienna (excitatory) or Prussian blue
+## (inhibitory). The time axis runs from 0 to now and only ever compresses (RunBins): the first spike stays on the strip. A ruled time grid and an inked "now" edge.
 var tele: Telemetry = null
-var window_ms := 500.0           # the window drawn now (eases toward window_target)
-var auto_window := true          # follow the timescale of the cells; a click on the "window" caption steps through fixed windows
-var window_target := 500.0
-var _retarget_at := 0.0
-var _pending := 0.0
+const MIN_SPAN := 500.0          # the shortest time axis (ms): a run just begun is not stretched over the whole strip
+var _bins := RunBins.new()       # spikes per neuron (up to HEAT_CELLS cells), the whole run in a fixed number of time bins
+var _pbins := RunBins.new(512)   # spikes per population (heat mode)
+var _rbins := RunBins.new()      # rate units: the highest and lowest rate per bin
+var _cols := {}                  # the columns drawn, rebuilt a few times a second
+var _cols_ms := -1000
+var _cols_w := 0
+var _rate_t := -1000.0
 var _layer: Control
 
 class Layer extends Control:
@@ -20,85 +23,71 @@ func _ready() -> void:
 	add_child(_layer)
 
 func min_text_px() -> float: return float(Kit.fs(14)) * Kit.ppl
-func attach(t: Telemetry) -> void: tele = t; _pending = 0.0; _retarget_at = 0.0; window_ms = 500.0; window_target = 500.0; queue_redraw()
-## v0.6: a circuit made only of rate units has no spikes: the raster becomes a heat strip, one row per unit, colour = rate (sienna up, blue below zero), 3 s of model time.
-var _rh := {}                    # neuron -> PackedFloat32Array of rate samples (every 4 ms of model time)
-var _rt := PackedFloat32Array()
-var _rep := -1
-const RATE_WIN_MS := 3000.0
+func attach(t: Telemetry) -> void:
+	tele = t; _bins.forget(); _pbins.forget(); _rbins.forget(); _cols = {}; _cols_ms = -1000; _rate_t = -1000.0; queue_redraw()
+
+## The time axis: 0 to now (never shorter than MIN_SPAN).
+func span_ms() -> float: return maxf(tele.view_t if tele != null else 0.0, MIN_SPAN)
+## v0.6: a circuit made only of rate units has no spikes: the raster becomes a heat strip, one row per unit, colour = rate (sienna up, blue below zero), the whole run.
 func _rate_only() -> bool:
 	if tele == null or tele.sim == null or tele.n == 0: return false
 	for p in tele.circuit.get("populations", []):
 		if not Circuits.is_rate_model(str(p.get("model", ""))): return false
 	return true
 func _sample_rates() -> void:
-	if _rep != tele.episode: _rep = tele.episode; _rh = {}; _rt = PackedFloat32Array()
-	if not _rt.is_empty() and tele.t_ms - _rt[_rt.size() - 1] < 4.0: return
-	_rt.append(tele.t_ms)
+	if _rbins.sync(tele): _rate_t = -1000.0
+	if tele.t_ms - _rate_t < 4.0: return
+	_rate_t = tele.t_ms
 	for i in tele.n:
-		var a: PackedFloat32Array = _rh.get(i, PackedFloat32Array()); var v := float(tele.sim.neuron_state(i, "rate")); a.append(v if is_finite(v) else 0.0); _rh[i] = a
-	if _rt.size() > 1500:
-		_rt = _rt.slice(_rt.size() - 1500)
-		for i in _rh: _rh[i] = (_rh[i] as PackedFloat32Array).slice((_rh[i] as PackedFloat32Array).size() - 1500)
+		var v := float(tele.sim.neuron_state(i, "rate")); _rbins.add_value(i, tele.t_ms, v if is_finite(v) else 0.0)
 
 func _draw_rate_strip(pl: Rect2) -> void:
-	var fz := Kit.fs(14); var n := tele.n; var row := pl.size.y / float(n); var t1 := tele.t_ms; var t0 := t1 - RATE_WIN_MS
+	var fz := Kit.fs(14); var n := tele.n; var row := pl.size.y / float(n); var span := span_ms()
 	var vmax := 1.0
-	for i in _rh: for v in (_rh[i] as PackedFloat32Array): vmax = maxf(vmax, absf(v))
+	var cols := maxi(int(pl.size.x / 2.0), 8); var per := []
+	for i in n:
+		var lo := _rbins.columns(i, cols, span, 1); var hi := _rbins.columns(i, cols, span, 2); var vals := PackedFloat32Array(); vals.resize(cols)
+		for c in cols:
+			if hi[c] < lo[c]: continue   # no sample in this column
+			vals[c] = hi[c] if absf(hi[c]) >= absf(lo[c]) else lo[c]; vmax = maxf(vmax, absf(vals[c]))
+		per.append([vals, hi])
 	var first := 0; var pops: Array = tele.circuit.get("populations", [])
 	for pi in pops.size():
 		var cnt := Circuits.pop_n(pops[pi])
 		draw_string(Gfx.serif_italic(), Vector2(8, pl.position.y + row * (float(first) + float(cnt) * 0.5) + float(fz) * 0.35), str(pops[pi].get("id", "")), HORIZONTAL_ALIGNMENT_LEFT, pl.position.x - 12, fz, Kit.TEXT)
 		first += cnt
+	var cw := pl.size.x / float(cols)
 	for i in n:
-		var a: PackedFloat32Array = _rh.get(i, PackedFloat32Array())
-		for j in _rt.size():
-			if j >= a.size() or _rt[j] < t0: continue
-			var x0 := pl.position.x + pl.size.x * (_rt[j] - t0) / RATE_WIN_MS; var x1 := pl.position.x + pl.size.x * ((_rt[j + 1] if j + 1 < _rt.size() else t1) - t0) / RATE_WIN_MS
-			var k := clampf(absf(a[j]) / vmax, 0.0, 1.0); var col := Kit.exc() if a[j] >= 0.0 else Kit.inh()
-			draw_rect(Rect2(x0, pl.position.y + row * float(i) + 1.0, maxf(x1 - x0, 1.5), row - 2.0), Color(col, 0.08 + 0.9 * k))
-	draw_string(Gfx.mono(), Vector2(size.x - 300, 20), "rate, last 3 s, full colour = %.1f" % vmax, HORIZONTAL_ALIGNMENT_RIGHT, 286, fz, Kit.TEXT_SOFT)
+		var vals: PackedFloat32Array = per[i][0]; var hi: PackedFloat32Array = per[i][1]
+		for c in cols:
+			if is_inf(hi[c]): continue
+			var k := clampf(absf(vals[c]) / vmax, 0.0, 1.0); var col := Kit.exc() if vals[c] >= 0.0 else Kit.inh()
+			draw_rect(Rect2(pl.position.x + cw * float(c), pl.position.y + row * float(i) + 1.0, maxf(cw, 1.5), row - 2.0), Color(col, 0.08 + 0.9 * k))
+	draw_string(Gfx.mono(), Vector2(size.x - 300, 20), "rate, whole run, full colour = %.1f" % vmax, HORIZONTAL_ALIGNMENT_RIGHT, 286, fz, Kit.TEXT_SOFT)
 
-func _process(dt: float) -> void:
+func _process(_dt: float) -> void:
+	if tele != null: _feed()   # also while hidden (a phone's other tab): the history must not have holes
 	if not is_visible_in_tree(): return
 	_want_height()
-	if _rate_only(): _sample_rates()
-	if tele != null and auto_window: _auto(dt)
-	window_ms = lerpf(window_ms, window_target, clampf(dt * 8.0, 0.0, 1.0)) if absf(window_ms - window_target) > 1.0 else window_target
 	queue_redraw(); _layer.queue_redraw()
 
-## The window from the cells' own timescale: the median over the neurons that have fired of their longest quiet stretch, about 3 cycles wide (with a floor from the
-## task's length until the cells have fired). Never wider than the spikes the telemetry keeps.
-func _auto(dt: float) -> void:
-	_retarget_at -= dt
-	if _retarget_at > 0.0: return
-	_retarget_at = 0.5
-	var gaps := []
-	var seen := {}
-	for j in tele.sp_n.size(): seen[int(tele.sp_n[j])] = true
-	for id in seen.keys(): gaps.append(TraceView.quiet_gap(tele, int(id)))
-	var fb := TraceView.task_window(tele); var want := fb
-	if not gaps.is_empty():
-		gaps.sort(); var med: float = gaps[gaps.size() / 2]
-		want = maxf(med * 3.0, fb * 0.25)
-	var nw := TraceView.nice_window(want, Telemetry.HISTORY_MS - 100.0)
-	if nw == window_target: _pending = 0.0
+## Take the new spikes into the bins (the whole run is kept, compressed).
+func _feed() -> void:
+	if tele.sim == null: return
+	if _rate_only(): _sample_rates(); return
+	if heat_mode():
+		_pbins.sync(tele); _pbins.feed_spikes(tele, func(id: int) -> int: return int(tele.pop_of[id]) if id < tele.pop_of.size() else -1)
 	else:
-		_pending += 1.0
-		if _pending >= 2.0 or tele.t_ms < 600.0: window_target = nw; _pending = 0.0
+		_bins.sync(tele); _bins.feed_spikes(tele, func(id: int) -> int: return id)
 
-func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Rect2(size.x - 280.0, 0.0, 280.0, 26.0).has_point(e.position):
-		step_window(); accept_event()
-
-## Auto -> 500 ms -> 1 s -> 2 s -> 4 s -> auto.
-func step_window() -> void:
-	var seq := [500.0, 1000.0, 2000.0, 4000.0]
-	if auto_window: auto_window = false; window_target = seq[0]
-	else:
-		var i := seq.find(window_target)
-		if i < 0 or i >= seq.size() - 1: auto_window = true
-		else: window_target = seq[i + 1]
+## Spike counts per pixel column over the whole run, per drawn neuron: {neuron: PackedFloat32Array}. Rebuilt at most ten times a second (`force`: now).
+func spike_columns(force := false) -> Dictionary:
+	var w := maxi(int(_plot().size.x), 8)
+	if not force and w == _cols_w and Time.get_ticks_msec() - _cols_ms < 100: return _cols
+	_cols_ms = Time.get_ticks_msec(); _cols_w = w; _cols = {}
+	var span := span_ms()
+	for id in _row_y.keys(): _cols[id] = _bins.columns(int(id), w, span)
+	return _cols
 
 ## The label gutter: a fixed 72 px column (wider only when Large text needs it), so labels never move with the data.
 func _gutter() -> float: return maxf(72.0, float(Kit.fs(14)) * 4.6)
@@ -170,15 +159,14 @@ func _draw() -> void:
 		_draw_rate_strip(pl); return
 	var heat := heat_mode()
 	draw_string(Gfx.serif_italic(), Vector2(14, 20), "Spike raster" if not heat else "Population activity", HORIZONTAL_ALIGNMENT_LEFT, 220, Kit.fs(16), Kit.TEXT)
-	var vt := tele.view_t if tele != null else 0.0
-	var gs := TraceView.grid_step(window_ms); var lab_every := maxi(1, int(ceilf(64.0 / maxf(pl.size.x * gs / window_ms, 1.0))))
-	var t_left := vt - window_ms; var g0 := ceilf(t_left / gs) * gs; var t := g0
-	while t <= vt:
-		var x := pl.position.x + pl.size.x * (t - t_left) / window_ms
+	var span := span_ms()
+	var gs := TraceView.grid_step(span); var lab_every := maxi(1, int(ceilf(64.0 / maxf(pl.size.x * gs / span, 1.0)))); var t := 0.0
+	while t <= span:
+		var x := pl.position.x + pl.size.x * t / span
 		draw_line(Vector2(x, pl.end.y), Vector2(x, pl.end.y + 4.0), Color(Kit.INK, 0.7), 1.0)
 		if int(roundf(t / gs)) % lab_every == 0: draw_string(Gfx.mono(), Vector2(x - 30, pl.end.y + float(fz) + 3.0), TraceView.tick_text(t, gs * lab_every), HORIZONTAL_ALIGNMENT_CENTER, 60, fz, Kit.TEXT_SOFT)
 		t += gs
-	var wt := TraceView.window_text(window_ms, auto_window) + ((", full stain %d spikes/s per cell" % int(roundf(_heat_max))) if heat and size.x > 620 else "")
+	var wt := "whole run" + ((", full stain %d spikes/s per cell" % int(roundf(_heat_max))) if heat and size.x > 620 else "")
 	draw_string(Gfx.mono(), Vector2(size.x - 470, 20), wt + (", model time" if size.x > 560 and not heat else ""), HORIZONTAL_ALIGNMENT_RIGHT, 456, fz, Kit.TEXT_SOFT)
 	if tele == null or tele.n == 0: return
 	var g := _gutter(); var last_y := -1e9
@@ -197,45 +185,43 @@ func _draw() -> void:
 
 func _draw_spikes(layer: Control) -> void:
 	if tele == null or tele.n == 0 or _rate_only(): return
-	var pl := _plot(); var vt := tele.view_t; var t_left := vt - window_ms
+	var pl := _plot()
 	var bl := bands()
-	if heat_mode(): _draw_heat(layer, pl, bl, t_left, vt); return
-	var th := clampf(_row_h * 0.78, 2.0, 20.0); var w := 1.7 if window_ms / maxf(pl.size.x, 1.0) < 2.5 else 1.1
+	if heat_mode(): _draw_heat(layer, pl, bl); return
+	var th := clampf(_row_h * 0.78, 2.0, 20.0); var w := 1.4
 	var ec := Kit.exc(); var ic := Kit.inh()
-	var lines_e := PackedVector2Array(); var lines_i := PackedVector2Array(); var hot := []
-	for j in tele.sp_t.size():
-		var t := tele.sp_t[j]
-		if t < t_left or t > vt + 1.0: continue
-		var id := tele.sp_n[j]
-		if not _row_y.has(id): continue
-		var x := pl.position.x + pl.size.x * (t - t_left) / window_ms; var y: float = _row_y[id]
-		var inh: bool = tele.kinds[id] == "I"
-		(lines_i if inh else lines_e).append(Vector2(x, y - th * 0.5)); (lines_i if inh else lines_e).append(Vector2(x, y + th * 0.5))
-		if vt - t < 90.0: hot.append([Vector2(x, y), inh, 1.0 - (vt - t) / 90.0])
+	var lines_e := PackedVector2Array(); var lines_i := PackedVector2Array()
+	var cols := spike_columns()
+	for id in cols.keys():
+		var a: PackedFloat32Array = cols[id]; var y: float = _row_y[id]; var inh: bool = tele.kinds[id] == "I"
+		var dst := lines_i if inh else lines_e
+		for c in a.size():
+			if a[c] <= 0.0: continue
+			var x := pl.position.x + float(c) + 0.5
+			dst.append(Vector2(x, y - th * 0.5)); dst.append(Vector2(x, y + th * 0.5))
 	if lines_e.size() > 0: layer.draw_multiline(lines_e, Color(ec, 0.95), w, true)
 	if lines_i.size() > 0: layer.draw_multiline(lines_i, Color(ic, 0.95), w, true)
-	for h in hot: layer.draw_line(h[0] - Vector2(0, th * 0.5), h[0] + Vector2(0, th * 0.5), Color(Kit.INK, 0.5 * h[2]), w + 0.6, true)   # wet ink: the newest ticks are darker
-	layer.draw_line(Vector2(pl.end.x - 1.0, pl.position.y), Vector2(pl.end.x - 1.0, pl.end.y), Color(Kit.INK, 0.55), 1.2)
+	var nx := pl.position.x + pl.size.x * minf(tele.view_t / span_ms(), 1.0)
+	layer.draw_line(Vector2(nx, pl.position.y), Vector2(nx, pl.end.y), Color(Kit.INK, 0.55), 1.2)   # the inked "now" edge
+
+## The population columns of heat mode, rebuilt at most ten times a second.
+var _hcols := []
+var _hcols_ms := -1000
+var _hcols_nb := 0
+func _heat_cols(bl: Array, nb: int, span: float) -> Array:
+	if nb == _hcols_nb and _hcols.size() == bl.size() and Time.get_ticks_msec() - _hcols_ms < 100: return _hcols
+	_hcols_ms = Time.get_ticks_msec(); _hcols_nb = nb; _hcols = []
+	for b in bl: _hcols.append(_pbins.columns(int(b["pi"]), nb, span))
+	return _hcols
 
 ## Heat mode: one row per population, a column every few px whose stain is the group's mean rate in that bin (spikes per cell per second), scaled to the
 ## busiest bin on screen; sienna for excitatory groups, Prussian blue for inhibitory ones.
-func _draw_heat(layer: Control, pl: Rect2, bl: Array, t_left: float, vt: float) -> void:
-	var nb := maxi(8, int(pl.size.x / 4.0)); var bin_ms := window_ms / float(nb)
-	var pop_of := tele.pop_of
-	var counts := []
-	for b in bl: var a := PackedFloat32Array(); a.resize(nb); counts.append(a)
-	var idx := {}
-	for i in bl.size(): idx[int(bl[i]["pi"])] = i
-	for j in tele.sp_t.size():
-		var t := tele.sp_t[j]
-		if t < t_left or t >= vt: continue
-		var id := tele.sp_n[j]; if id >= pop_of.size(): continue
-		var bi: int = idx.get(int(pop_of[id]), -1); if bi < 0: continue
-		var k := int((t - t_left) / bin_ms); if k < 0 or k >= nb: continue
-		var arr: PackedFloat32Array = counts[bi]; arr[k] += 1.0; counts[bi] = arr
+func _draw_heat(layer: Control, pl: Rect2, bl: Array) -> void:
+	var nb := maxi(8, int(pl.size.x / 4.0)); var span := span_ms(); var bin_ms := span / float(nb)
+	var counts := _heat_cols(bl, nb, span)
 	var vmax := 1.0
 	for i in bl.size():
-		var arr: PackedFloat32Array = counts[i]; var nn := float(maxi(int(bl[i]["cnt"]), 1))
+		var arr: PackedFloat32Array = counts[i].duplicate(); var nn := float(maxi(int(bl[i]["cnt"]), 1))
 		for k in nb: arr[k] = arr[k] / nn / (bin_ms * 0.001); vmax = maxf(vmax, arr[k])
 		counts[i] = arr
 	for i in bl.size():
@@ -245,5 +231,6 @@ func _draw_heat(layer: Control, pl: Rect2, bl: Array, t_left: float, vt: float) 
 			if arr[k] <= 0.0: continue
 			var x0 := pl.position.x + pl.size.x * float(k) / float(nb)
 			layer.draw_rect(Rect2(x0, y, pl.size.x / float(nb) + 0.5, h), Color(col, 0.12 + 0.85 * clampf(arr[k] / vmax, 0.0, 1.0)))
-	layer.draw_line(Vector2(pl.end.x - 1.0, pl.position.y), Vector2(pl.end.x - 1.0, pl.end.y), Color(Kit.INK, 0.55), 1.2)
+	var nx := pl.position.x + pl.size.x * minf(tele.view_t / span, 1.0)
+	layer.draw_line(Vector2(nx, pl.position.y), Vector2(nx, pl.end.y), Color(Kit.INK, 0.55), 1.2)
 	_heat_max = vmax

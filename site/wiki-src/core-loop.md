@@ -99,7 +99,7 @@ Hints are for when you are stuck. They come in three tiers. See [stars, par and 
 - Tier 2 (THE PLACE) points at the place and outlines it on the bench.
 - Tier 3 (A PARTIAL RECIPE) gives a partial recipe, still without numbers.
 
-In Guided mode the **Hint** button is open from the start. In Standard it opens after two missed runs (a run and a Check of the same circuit count once). Researcher mode has no hints. Hint use is recorded and never punished. It does not change your stars. Opening the **recipe** in Standard mode does: it caps the level at two stars.
+In Guided mode the **Hint** button is open from the start. In Standard it opens after two missed runs (a run and a Check of the same circuit count once). Researcher mode has no hints. Using a hint does not change your stars. Opening the **recipe** in Standard mode does: it caps the level at two stars.
 
 ## 7. Stars
 

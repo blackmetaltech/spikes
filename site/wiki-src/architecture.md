@@ -100,7 +100,7 @@ The engine can host only one NEST instance per process. So the Check button runs
 |---|---|
 | `godot/main.gd` | The app shell: screens, back stack, layout, input. |
 | `godot/game/` | Game logic with no drawing: the campaign (chapters, wings, concepts, unlock rules), progress and stars, settings, circuits (load, check, save, edit, the reference fingerprint, bench history), the save layer (`save_io.gd`), the lesion helper, audio, the play log. |
-| `godot/ui/` | The screens (title, campaign map, lab, parts bin, notebook, settings, analysis, what is real, credits), the lab's pieces (editor, raster, traces, gauges, body views, specimens, inspector, hint panel, lesion lab), the Plate 0 tutorial and a small widget kit. |
+| `godot/ui/` | The screens (title, campaign map, lab, parts bin, notebook, settings, analysis, credits), the lab's pieces (editor, raster, traces, gauges, body views, specimens, inspector, hint panel, lesion lab), the Plate 0 tutorial and a small widget kit. |
 | `godot/circuits/` | The reference circuits, one per level. The repository's `circuits` folder is a link to it. |
 | `godot/catalog/` | The citation registry, the card thumbnails and the generated histograms. The repository's `catalog` folder is a link to it. |
 | `godot/assets/` | Fonts, audio, the engraved plates and specimen layers. |

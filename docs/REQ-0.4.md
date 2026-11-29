@@ -25,7 +25,7 @@ Source: `docs/REVIEW-HARSH.md`. 0.4 fixes the puzzle core and makes the game shi
    - Wrong citations are fixed or removed.
    - Facts that don't match their task are rewritten.
    - Generated histograms are labelled "generated variants of the reference, not players".
-   - A "What is real" page in-game and in the docs lists what is NEST, what is tuned and what is illustrative.
+   - A "What is real" page in the docs lists what is NEST, what is tuned and what is illustrative.
 
 ## Engine add-ons
 - **Circuit structure for tasks:** `Engine::structure()` returns populations (model, size, E/I sign from outgoing weights), projections (pre, post, weight sign and magnitude, rule) and channels. It is add-only, and tasks query it in `score()`.

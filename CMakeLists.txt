@@ -26,6 +26,9 @@ if(SPIKE_BUILD_TESTS)
   add_test(NAME interaction_graph_static COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/graph/render.py --check WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME ui_graph COMMAND ${CMAKE_SOURCE_DIR}/scripts/ui_graph_test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(ui_graph PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77)
+  # The second round of play bugs (godot/tests/play2_test.gd): bench size and zoom, Enter in a value field, whole-run scopes. Needs godot and the extension.
+  add_test(NAME play2 COMMAND ${CMAKE_SOURCE_DIR}/scripts/play2_test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  set_tests_properties(play2 PROPERTIES TIMEOUT 1000 SKIP_RETURN_CODE 77)
   # The save layer (godot/tests/test_save.gd): damaged / future / read-only saves, hostile circuits, the Reference and reference-lock repros. Needs only godot.
   add_test(NAME save_io COMMAND ${CMAKE_SOURCE_DIR}/scripts/save_test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(save_io PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
@@ -47,7 +50,7 @@ if(SPIKE_BUILD_TESTS)
   add_test(NAME art_specimens COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/art/check_specimens.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(art_specimens PROPERTIES SKIP_RETURN_CODE 77)
   # These all open the one Godot project in godot/ (import cache, export); run side by side they trip over each other, so ctest -j takes them in turn.
-  set_tests_properties(ui_graph save_io godot_editor tutorial godot_polish godot_wiring godot_atlas PROPERTIES RESOURCE_LOCK godot_project)
+  set_tests_properties(ui_graph play2 save_io godot_editor tutorial godot_polish godot_wiring godot_atlas PROPERTIES RESOURCE_LOCK godot_project)
 endif()
 foreach(d python godot)
   if(EXISTS "${CMAKE_SOURCE_DIR}/${d}/CMakeLists.txt")

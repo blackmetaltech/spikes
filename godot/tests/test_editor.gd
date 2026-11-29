@@ -39,6 +39,10 @@ func _init() -> void:
 	_small_bench()
 	_atlas()
 	_cards_and_links()
+	_view_stays()
+	_drag_moves_only_itself()
+	_groups_are_laid_out()
+	_run_bins()
 	print("EDITOR %s (%d checks)" % ["OK" if fails == 0 else "FAILED: %d" % fails, checks])
 	quit(0 if fails == 0 else 1)
 
@@ -524,3 +528,136 @@ func _atlas() -> void:
 	ed3.redo(); ed3.redo(); _check(Circuits.to_json(c3) == s2, "redo gives both back")
 	_check(is_same(ed3.circuit, c3), "undo and redo keep the lab's circuit Dictionary")
 	for e in [ed, ed3]: e.queue_free()
+
+
+# ---------------------------------------------------------------------------------------------------- the view is the player's (play round 2)
+## Screen centres of every group and screen corners of every card: what the player sees.
+func _snap(ed: CircuitEditor) -> Dictionary:
+	ed._zoom_ms = -100000
+	var g := ed._geo(); var out := {}
+	for p in g["pops"]: out["pop:" + str(p["id"])] = ed._g2s(p["c"])
+	for it in g["items"]: out["card:" + str(it["key"])] = ed._g2s_rect(it["rect"]).position
+	return out
+
+func _same_but(a: Dictionary, b: Dictionary, skip: String) -> String:
+	for k in a.keys():
+		if k == skip: continue
+		if not b.has(k) or (a[k] as Vector2).distance_to(b[k]) > 0.05: return "%s moved from %s to %s" % [k, str(a[k]), str(b.get(k))]
+	return ""
+
+func _bench(n := 4) -> Array:
+	var ed := _editor(Vector2(1126, 690)); var c := _skeleton(); ed.set_circuit(c, null)
+	var ids := []
+	for i in n: ids.append(Circuits.add_neuron(c, "iaf_psc_alpha", 0, Vector2(260.0 + 170.0 * (i % 3), 200.0 + 150.0 * (i / 3)), "E"))
+	ed.edit_pending(); ed.commit_now()
+	ed._make_link({"t": "in", "name": "touch"}, {"t": "pop", "id": ids[0]}); ed._make_link({"t": "pop", "id": ids[0]}, {"t": "pop", "id": ids[1]}); ed._make_link({"t": "pop", "id": ids[n - 1]}, {"t": "out", "name": "withdraw"}); ed.commit_now()
+	ed.fit(); ed._geo()
+	return [ed, c, ids]
+
+func _view_stays() -> void:
+	var r := _bench(); var ed: CircuitEditor = r[0]; var c: Dictionary = r[1]; var ids: Array = r[2]
+	ed.zoom_at(Vector2(500, 300), 0.5); ed.pan_by(Vector2(37, -21)); ed._zoom_ms = -100000; ed._geo()
+	var sc := ed.view_scale; var off := ed.view_off
+	var same := func() -> bool:
+		ed._geo()
+		return is_equal_approx(ed.view_scale, sc) and ed.view_off.distance_to(off) < 0.001
+	# a click that selects, a click on nothing, an edit, an add, the lab's reload, the bench changing size, the phone sheet
+	var s0 := _snap(ed); var at: Vector2 = s0["pop:" + str(ids[1])]
+	ed._press(at); ed._release(at)
+	_check(ed.sel.get("id", "") == ids[1], "the click selected the group")
+	_check(same.call(), "selecting a group leaves the zoom and the pan alone")
+	ed._press(Vector2(40, 40)); ed._release(Vector2(40, 40))
+	_check(same.call(), "a click on nothing leaves the view alone")
+	Circuits.set_proj_weight(c["projections"][0], 321.0); ed.structure_changed.emit(); ed.set_circuit(c, null)
+	_check(same.call(), "an edit and the lab's reload leave the view alone")
+	var id2 := Circuits.add_neuron(c, "iaf_psc_alpha", 0, ed.free_spot(), "E"); ed.structure_changed.emit(); ed.set_circuit(c, null)
+	_check(same.call(), "adding a group leaves the view alone")
+	var model_at: Vector2 = Circuits.neurons(c).filter(func(n): return n["pop"] == id2)[0]["pos"]
+	var scr := model_at * ed.view_scale + ed.view_off
+	_check(Rect2(Vector2.ZERO, ed.size).has_point(scr), "the new group is placed where it can be seen (%s)" % str(scr))
+	ed.size = Vector2(1126, 560)
+	_check(same.call(), "the bench changing size leaves the view alone")
+	ed.size = Vector2(1126, 690); ed.set_inset(120.0)
+	_check(same.call(), "the phone sheet opening leaves the view alone")
+	ed.set_inset(0.0)
+	# the player asks: Fit refits; a replaced circuit refits
+	ed.fit(); ed._geo()
+	_check(not is_equal_approx(ed.view_scale, sc), "Fit fits (zoom %.2f, was %.2f)" % [ed.view_scale, sc])
+	ed.zoom_at(Vector2(500, 300), 0.4); var z2 := ed.view_scale
+	var c2 := _skeleton(); Circuits.add_neuron(c2, "iaf_psc_alpha", 0, Vector2(300, 240), "E"); ed.set_circuit(c2, null); ed._geo()
+	_check(not is_equal_approx(ed.view_scale, z2), "a replaced circuit is fitted again")
+	ed.queue_free()
+
+func _drag_moves_only_itself() -> void:
+	var r := _bench(5); var ed: CircuitEditor = r[0]; var ids: Array = r[2]
+	ed.zoom_at(Vector2(500, 300), 0.7); ed._zoom_ms = -100000
+	var sc := ed.view_scale; var off := ed.view_off
+	for target in [Vector2(70, 50), Vector2(-170, 0)]:   # into empty space, and onto the next group (an overlap that used to push the others away)
+		var before := _snap(ed); var key: String = "pop:" + str(ids[1]); var a: Vector2 = before[key]
+		_drag_on(ed, a, a + target)
+		var after := _snap(ed)
+		var bad := _same_but(before, after, key)
+		_check(bad == "", "dragging a group moves only that group (%s)" % bad)
+		_check(is_equal_approx(ed.view_scale, sc) and ed.view_off.distance_to(off) < 0.001, "a drag does not zoom, pan or refit")
+		_check((after[key] as Vector2).distance_to(a) > 5.0, "the dragged group moved")
+	# the same through the keyboard (Shift + arrow)
+	var before2 := _snap(ed); ed.select({"t": "pop", "id": ids[2]})
+	var ev := InputEventKey.new(); ev.pressed = true; ev.keycode = KEY_RIGHT; ev.shift_pressed = true; ed._on_key_focused(ev)
+	var bad2 := _same_but(before2, _snap(ed), "pop:" + str(ids[2]))
+	_check(bad2 == "", "nudging a group moves only that group (%s)" % bad2)
+	ed.queue_free()
+
+func _groups_are_laid_out() -> void:
+	for n in [2, 3, 5, 9, 20]:
+		var c := _skeleton(); var id := Circuits.add_neuron(c, "iaf_psc_alpha", 0, Vector2(400, 260), "E")
+		Circuits.set_n(c, id, n)
+		var pos: Array = c["populations"][0]["pos"]
+		_check(pos.size() == n, "%d cells have %d positions" % [n, pos.size()])
+		var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+		for q in pos: lo = lo.min(Vector2(q[0], q[1])); hi = hi.max(Vector2(q[0], q[1]))
+		_check(((lo + hi) * 0.5).distance_to(Vector2(400, 260)) < 0.05, "%d cells: the box is centred where the single cell was (%s)" % [n, str((lo + hi) * 0.5)])
+		var near := []
+		for i in n:
+			var d := 1e9
+			for j in n:
+				if i != j: d = minf(d, Vector2(pos[i][0], pos[i][1]).distance_to(Vector2(pos[j][0], pos[j][1])))
+			near.append(d)
+		var mn: float = near.min(); var mx: float = near.max()
+		_check(mn > Circuits.GROUP_STEP - 0.5, "%d cells: no two closer than the step (%.1f)" % [n, mn])
+		_check(mx < Circuits.GROUP_STEP * 1.05, "%d cells: evenly spaced, every cell has a neighbour one step away (%.1f)" % [n, mx])
+		var left := 0; var right := 0
+		for q in pos:
+			if float(q[0]) < 400.0 - 0.5: left += 1
+			elif float(q[0]) > 400.0 + 0.5: right += 1
+		_check(absi(left - right) <= 1, "%d cells: left and right of the middle balance (%d, %d)" % [n, left, right])
+	# growing and shrinking in steps keeps the box where the first cell was
+	var c3 := _skeleton(); var id3 := Circuits.add_neuron(c3, "iaf_psc_alpha", 0, Vector2(400, 260), "E")
+	for n in [2, 3, 5, 9, 20, 4, 1]:
+		Circuits.set_n(c3, id3, n)
+		var lo2 := Vector2(1e9, 1e9); var hi2 := Vector2(-1e9, -1e9)
+		for q in c3["populations"][0]["pos"]: lo2 = lo2.min(Vector2(q[0], q[1])); hi2 = hi2.max(Vector2(q[0], q[1]))
+		_check(((lo2 + hi2) * 0.5).distance_to(Vector2(400, 260)) < 0.2, "after the steps up to %d cells the box is still where the first cell was" % n)
+	# the editor shows five cells in the middle of their box
+	var ed := _editor(Vector2(1126, 690)); var c4 := _skeleton(); var id4 := Circuits.add_neuron(c4, "iaf_psc_alpha", 0, Vector2(400, 260), "E"); ed.set_circuit(c4, null)
+	Circuits.set_n(c4, id4, 5); ed.structure_changed.emit(); ed.fit()
+	var g := ed._geo(); var p: Dictionary = g["pops"][0]
+	var cen := Vector2.ZERO
+	for q in p["pts"]: cen += q
+	cen /= float((p["pts"] as PackedVector2Array).size())
+	var bx: Rect2 = p["box"]
+	_check(absf(cen.x - bx.get_center().x) < 4.0, "five cells are centred in their box (%.1f against %.1f)" % [cen.x, bx.get_center().x])
+	ed.queue_free()
+
+func _run_bins() -> void:
+	var b := RunBins.new()
+	b.add_count(3, 12.0)   # the first spike, at 12 ms
+	for k in 60000: b.add_count(3, 20.0 + float(k) * 10.0)   # then ten minutes of spikes
+	b.add_value(1, 5.0, -61.0); b.add_value(1, 599000.0, -40.0)
+	_check(b.bin_ms >= 128.0 and b.used <= b.maxb, "ten minutes fit the bins by making them wider (%.0f ms)" % b.bin_ms)
+	var cols := b.columns(3, 600, 600000.0)
+	_check(cols[0] > 0.0, "the first spike is still drawn after ten minutes")
+	var tot := 0.0
+	for v in cols: tot += v
+	_check(is_equal_approx(tot, 60001.0), "no spike is lost by the compression (%d)" % int(tot))
+	var lo := b.columns(1, 600, 600000.0, 1); var hi := b.columns(1, 600, 600000.0, 2)
+	_check(lo[0] == -61.0 and maxf(hi[597], maxf(hi[598], hi[599])) == -40.0, "the first and the last voltage are both on the strip")

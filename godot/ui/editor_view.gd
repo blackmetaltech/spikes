@@ -67,6 +67,9 @@ var _cards: Dictionary:
 		for k in _cards_g: out[k] = _g2s_rect(_cards_g[k])
 		return out
 var _fit_pending := true
+var _view_user := false            # the player zoomed or panned: no resize, selection, edit or run refits the view again (only a replaced circuit, the Fit control, F)
+var _lock := {}                    # after a move: {scale, rg, cbb}: the cell radius, the cards' anchor and the group outlines stay as they were (nothing else shifts)
+var _resolve := []                 # group ids just dropped: only they are pushed off the groups they overlap
 var lesion_mode := false           # lesion lab: clicks cut and silence instead of selecting and dragging
 var lesions := {}                  # the lab's lesion set ("proj:<i>", "pop:<id>", "in:<name>"): drawn cut / silenced
 var hint_target := ""              # v0.3 hint tier 2: the population, channel ("in:<name>" / "out:<name>") or axon ("pre>post") to point at: a pulsing outline
@@ -107,7 +110,8 @@ func _ready() -> void:
 	_paper.draw.connect(func(): Gfx.graph_paper(_paper, Rect2(Vector2.ZERO, size), clampf(22.0 * view_scale, 12.0, 40.0), Gfx.SHEET, view_off))
 	_ink = Control.new(); _ink.name = "Ink"; _ink.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ink.show_behind_parent = true
 	add_child(_ink, false, Node.INTERNAL_MODE_FRONT); _ink.draw.connect(_draw_ink)
-	resized.connect(func(): _fit_pending = true)
+	resized.connect(func(): if not _view_user: _fit_pending = true)   # the bench changed size: a view the player chose is kept as it is
+	structure_changed.connect(func(): _lock = {})
 	focus_entered.connect(queue_redraw); focus_exited.connect(func(): _kbd = false; queue_redraw())
 
 func _process(dt: float) -> void:
@@ -148,7 +152,7 @@ func set_circuit(c: Dictionary, t: Telemetry) -> void:
 		var txt := _snap(c)
 		if _attached != null and _base != "" and txt != _base: _push_undo(_base); _redo.clear()   # the lab replaced the bench (Reference, Empty bench, Load, a slot): one step back
 		_base = txt; _pending = -1.0
-		sel = {}; msel = {}; _cursor = {}; _wire = {}; _connect_from = {}; _drag = {}; _fit_pending = true
+		sel = {}; msel = {}; _cursor = {}; _wire = {}; _connect_from = {}; _drag = {}; _fit_pending = true; _view_user = false; _lock = {}
 		_attached = c
 		history_changed.emit()
 	else:
@@ -156,7 +160,15 @@ func set_circuit(c: Dictionary, t: Telemetry) -> void:
 		_clean_sel()
 	_rev += 1; queue_redraw()
 
-func fit() -> void: _fit_pending = true; queue_redraw()
+## Fit the view to the circuit (the Fit control, F, the zoom readout). Never called by a click, a selection, an edit or a run.
+func fit() -> void: _fit_pending = true; _view_user = false; _lock = {}; queue_redraw()
+
+## The phone sheet covers `px` at the bottom: the neurons are re-fitted above it only while the player has not chosen a view of their own.
+func set_inset(px: float) -> void:
+	if is_equal_approx(px, inset_bottom): return
+	inset_bottom = px
+	if not _view_user: _fit_pending = true
+	queue_redraw()
 
 ## A newly attached circuit: positions filled in (a long row of automatic positions is laid out as a grid instead), and its numbers made what a save would read
 ## back (ints outside the integer fields become floats), so that undo can restore it byte for byte.
@@ -237,6 +249,7 @@ static func _canon(v: Variant, key: String) -> Variant:
 
 ## The lab calls this for every edit (LabScreen._on_structure): a burst of them is committed as one step COMMIT_S after the last.
 func edit_pending() -> void:
+	_lock = {}   # a structural edit (an add, a link, a group's size): the layout may settle again
 	_rev += 1; _pending = 0.0; history_changed.emit(); queue_redraw()
 
 ## Commit what changed since the last step as one undo step (no-op when nothing did).
@@ -353,7 +366,7 @@ func _sig() -> Array:
 ## Fit: the largest zoom (up to 2x) at which the populations as drawn (labels, ensembles and gaps do not shrink with the zoom) and the card columns fit the
 ## canvas, found by bisection; when even ZOOM_MIN does not fit (hundreds of groups in a small window) the block is centred at ZOOM_MIN and can be panned.
 func _do_fit() -> void:
-	_fit_pending = false; _card_k = 1.0
+	_fit_pending = false; _view_user = false; _lock = {}; _card_k = 1.0
 	var ns := _neurons()
 	var bb := _bbox(ns).grow(46.0)
 	var avail := _fit_avail()
@@ -473,7 +486,9 @@ func _build(shapes_only := false) -> Dictionary:
 		var arr: PackedVector2Array = per_pop[n["pi"]]; arr.append(q); per_pop[n["pi"]] = arr
 	for pi in pops.size():
 		if Circuits.pop_n(pops[pi]) <= ENSEMBLE_N: small_pts.append_array(per_pop[pi])
-	_rg = _calc_radius(small_pts); g["r"] = _rg
+	_rg = _calc_radius(small_pts)
+	if not _lock.is_empty() and is_equal_approx(float(_lock["scale"]), view_scale): _rg = float(_lock["rg"])   # a move leaves the cell size alone
+	g["r"] = _rg
 	var lz := Kit.fs(16); var fz := Kit.fs(14)
 	var P := []; var ix := {}; var first := 0
 	for pi in pops.size():
@@ -513,7 +528,14 @@ func _build(shapes_only := false) -> Dictionary:
 			var ls2: Vector2 = p["lsize"]
 			b = b.merge(Rect2(Vector2((p["c"] as Vector2).x - ls2.x * 0.5, b.end.y + 2.0), ls2))
 		boxes.append(b.grow(POP_GAP * 0.5))
-	var off := _relax(boxes)
+	var off := PackedVector2Array(); off.resize(P.size())
+	if _lock.is_empty(): off = _relax(boxes)   # after a move nothing is pushed: the groups are where the player left them
+	elif not _resolve.is_empty():
+		var free := []
+		for i in P.size():
+			if _resolve.has(str(P[i]["id"])): free.append(i)
+		off = _relax(boxes, free)
+	g["off"] = off
 	for i in P.size():
 		var p: Dictionary = P[i]; var d := off[i]
 		if d == Vector2.ZERO: continue
@@ -527,16 +549,18 @@ func _build(shapes_only := false) -> Dictionary:
 		var b2: Rect2 = Rect2((boxes[i] as Rect2).position + off[i], (boxes[i] as Rect2).size).grow(-POP_GAP * 0.5)
 		bb = b2 if i == 0 else bb.merge(b2)
 	if P.is_empty(): bb = Rect2(Vector2(300, 200) * view_scale, Vector2(1, 1))
-	g["pops"] = P; g["ix"] = ix
+	g["pops"] = P; g["ix"] = ix; g["nbb"] = bb
+	var bbc := bb
+	if not _lock.is_empty() and is_equal_approx(float(_lock["scale"]), view_scale): var lb: Rect2 = _lock["cbb"]; bbc = Rect2(lb.position * view_scale, lb.size * view_scale)   # the cards keep their place
 	# cards beside the block
 	var items_in := _card_items("in"); var items_out := _card_items("out")
 	var cs := _card_size(); var card_w := cs.x; var card_h := cs.y
-	var xl := bb.position.x - 48.0 - card_w * 0.5; var xr := bb.end.x + 48.0 + card_w * 0.5
-	var cy := bb.get_center().y
+	var xl := bbc.position.x - 48.0 - card_w * 0.5; var xr := bbc.end.x + 48.0 + card_w * 0.5
+	var cy := bbc.get_center().y
 	var pitch := card_h + 14.0
 	for items in [items_in, items_out]:
 		var cnt: int = (items as Array).size()
-		if cnt > 0 and cnt <= 4 and _card_cols(cnt) == 1: pitch = maxf(pitch, minf(bb.size.y / float(cnt), card_h * 1.9))
+		if cnt > 0 and cnt <= 4 and _card_cols(cnt) == 1: pitch = maxf(pitch, minf(bbc.size.y / float(cnt), card_h * 1.9))
 	if _card_cols(items_in.size()) > 1 or _card_cols(items_out.size()) > 1: pitch = card_h + 8.0
 	for items in [items_in, items_out]:
 		var cnt2: int = (items as Array).size(); var per2 := ceili(float(cnt2) / float(_card_cols(cnt2)))
@@ -689,7 +713,8 @@ func _grid_add(grid: Dictionary, r: Rect2, item: Array) -> void:
 				if arr.back() != item: arr.append(item)
 
 ## Push overlapping boxes apart (sweep and prune on x, a few passes): the offset of each.
-static func _relax(boxes: Array) -> PackedVector2Array:
+## `free`: when not empty, only these boxes may move (the rest stay where they are and are pushed against).
+static func _relax(boxes: Array, free := []) -> PackedVector2Array:
 	var n := boxes.size(); var off := PackedVector2Array(); off.resize(n)
 	if n < 2: return off
 	var area := PackedFloat32Array(); area.resize(n)
@@ -710,6 +735,10 @@ static func _relax(boxes: Array) -> PackedVector2Array:
 				var oy := minf(ri.end.y - rj.position.y, rj.end.y - ri.position.y) + 0.5
 				var d := rj.get_center() - ri.get_center()
 				var wi := area[j] / (area[i] + area[j])
+				if not free.is_empty():
+					var fi: bool = free.has(i); var fj: bool = free.has(j)
+					if not fi and not fj: continue
+					wi = 1.0 if fi and not fj else (0.0 if fj and not fi else wi)
 				if ox < oy:
 					var s := 1.0 if (d.x > 0.0 or (is_zero_approx(d.x) and j > i)) else -1.0
 					off[i].x -= s * ox * wi; off[j].x += s * ox * (1.0 - wi)
@@ -1476,6 +1505,7 @@ func _on_motion(e: InputEventMouseMotion) -> void:
 	if mode == "move":
 		var d: Vector2 = (e.position - _drag["last"]) / view_scale; _drag["last"] = e.position
 		if editable:
+			if not bool(_drag["moved"]): _begin_move()
 			for id in _drag["ids"]: _move_pop(str(id), d)
 			_drag["moved"] = true; _rev += 1
 		queue_redraw()
@@ -1537,14 +1567,14 @@ func _on_touch(e: InputEvent) -> void:
 func zoom_at(p: Vector2, f: float) -> void:
 	var ns := clampf(view_scale * f, ZOOM_MIN, ZOOM_MAX)
 	if is_equal_approx(ns, view_scale): return
-	_fit_pending = false
+	_fit_pending = false; _view_user = true
 	var m := (p - view_off) / view_scale
 	view_scale = ns; view_off = p - m * view_scale; _zoom_ms = Time.get_ticks_msec()
 	view_changed.emit(); queue_redraw()
 
 func pan_by(d: Vector2) -> void:
 	if d == Vector2.ZERO: return
-	_fit_pending = false; view_off += d; view_changed.emit(); queue_redraw()
+	_fit_pending = false; _view_user = true; view_off += d; view_changed.emit(); queue_redraw()
 
 func set_zoom(z: float) -> void: zoom_at(size * 0.5, z / view_scale)
 
@@ -1602,7 +1632,7 @@ func _release(p: Vector2, shift := false) -> void:
 	if mode == "connect":
 		var tgt := _hit(p)
 		if not tgt.is_empty(): _make_link(_drag["src"], tgt)
-	elif mode == "move" and bool(_drag.get("moved", false)): _drag = {}; commit_now(); moved.emit()
+	elif mode == "move" and bool(_drag.get("moved", false)): _end_move(_drag["ids"]); _drag = {}; commit_now(); moved.emit()
 	elif mode == "cardmove":
 		if bool(_drag.get("moved", false)): _drag = {}; commit_now(); moved.emit()   # one undo step; saved with the circuit
 		elif _drag.has("toggle"): _toggle_bus(_drag["toggle"])
@@ -1671,6 +1701,31 @@ func _wire_input(name: String, pid: String) -> bool:
 		var pi := Circuits.pop_index(circuit, pid)
 		if pi >= 0: ch["weight"] = Circuits.first_input_weight(circuit, ch, str(circuit["populations"][pi].get("model", "iaf_psc_alpha")))
 	tg.append(pid); ch["targets"] = tg; return true
+
+## A move of groups starts: where the groups are on screen (the pushes that kept them apart included) becomes their position, and the cell size and the cards'
+## anchor are kept. From here on nothing but the moved groups changes place or size, and the view is not touched.
+func _begin_move() -> void:
+	if not _lock.is_empty(): return
+	var g := _geo()
+	if g.is_empty(): return
+	var sc := float(g["scale"]); var off: PackedVector2Array = g.get("off", PackedVector2Array()); var pops: Array = g["pops"]
+	for i in mini(off.size(), pops.size()):
+		if off[i] == Vector2.ZERO: continue
+		for q in circuit["populations"][int(pops[i]["pi"])]["pos"]: q[0] = float(q[0]) + off[i].x / sc; q[1] = float(q[1]) + off[i].y / sc
+	var nb: Rect2 = g["nbb"]
+	_lock = {"scale": sc, "rg": float(g["r"]), "cbb": Rect2(nb.position / sc, nb.size / sc)}; _gkey = []
+
+## The groups were dropped: only they are pushed off any group they overlap, so that outlines stay apart; the others stay put.
+func _end_move(ids: Array) -> void:
+	if _lock.is_empty(): return
+	_resolve = ids.map(func(x): return str(x)); _gkey = []
+	var g := _geo()
+	if not g.is_empty():
+		var sc := float(g["scale"]); var off: PackedVector2Array = g.get("off", PackedVector2Array()); var pops: Array = g["pops"]
+		for i in mini(off.size(), pops.size()):
+			if off[i] == Vector2.ZERO: continue
+			for q in circuit["populations"][int(pops[i]["pi"])]["pos"]: q[0] = float(q[0]) + off[i].x / sc; q[1] = float(q[1]) + off[i].y / sc
+	_resolve = []; _gkey = []; _rev += 1
 
 func _move_pop(id: String, d: Vector2) -> void:
 	var pi := Circuits.pop_index(circuit, id); if pi < 0: return
@@ -1753,12 +1808,26 @@ func is_free_input(name: String) -> bool:
 func free_spot() -> Vector2:
 	var ns := _neurons(); if ns.is_empty(): return Vector2(300, 240)
 	var bb := _bbox(ns); var best := Vector2(bb.end.x + 110.0, bb.get_center().y)
-	for k in 40:
-		var cand := Vector2(bb.position.x + 70.0 + (k % 6) * 110.0, bb.end.y + 100.0 + (k / 6) * 80.0) if k > 0 else best
-		var ok := true
+	var vis := Rect2(to_model(Vector2(70, 70)), (size - Vector2(140, 140 + inset_bottom)) / maxf(view_scale, 0.05)) if size.x > 200.0 and not _fit_pending else Rect2()   # an add never moves the view: the new group goes where it can be seen
+	var clear := func(c: Vector2) -> bool:
 		for n in ns:
-			if (n["pos"] as Vector2).distance_to(cand) < 80.0: ok = false; break
-		if ok: return cand
+			if (n["pos"] as Vector2).distance_to(c) < 80.0: return false
+		return true
+	var cands := []
+	for k in 40: cands.append(Vector2(bb.position.x + 70.0 + (k % 6) * 110.0, bb.end.y + 100.0 + (k / 6) * 80.0) if k > 0 else best)
+	if vis.size.x > 0.0 and vis.size.y > 0.0:
+		for cand in cands:
+			if vis.has_point(cand) and clear.call(cand): return cand
+		var step := 100.0
+		var yy := vis.position.y
+		while yy < vis.end.y:
+			var xx := vis.position.x
+			while xx < vis.end.x:
+				if clear.call(Vector2(xx, yy)): return Vector2(xx, yy)
+				xx += step
+			yy += step * 0.8
+	for cand in cands:
+		if clear.call(cand): return cand
 	return best
 
 # ---------- clipboard ----------
@@ -1866,8 +1935,9 @@ func _on_key_focused(e: InputEventKey) -> void:
 		KEY_DOWN: dir = Vector2.DOWN
 	if dir != Vector2.ZERO:
 		if e.shift_pressed and editable and not selected_pops().is_empty():
+			_begin_move()
 			for id in selected_pops(): _move_pop(str(id), dir * 10.0 / maxf(view_scale, 0.3))
-			_rev += 1; commit_now(); moved.emit(); queue_redraw(); accept_event(); return
+			_rev += 1; _end_move(selected_pops()); commit_now(); moved.emit(); queue_redraw(); accept_event(); return
 		if e.shift_pressed and editable and str(sel.get("t", "")) in ["in", "out"] and _sel_card_key() != "":   # Shift + arrows also nudges a selected sensor or motor card
 			var ck := _sel_card_key()
 			_set_card_off(ck, _card_off(ck) + dir * 10.0 / maxf(view_scale, 0.3)); _rev += 1; commit_now(); moved.emit(); queue_redraw(); accept_event(); return

@@ -314,7 +314,7 @@ func _fill_detail() -> void:
 		_chips_row("NEEDS", nd, Kit.RED, f, phone)
 	if not is_var:
 		var hu := Progress.hints_used(tid)
-		if int(hu["count"]) > 0: detail_box.add_child(Kit.label("Hints used: %d (highest tier %d). Recorded, never punished." % [int(hu["count"]), int(hu["max_tier"])], 15, Kit.TEXT_SOFT, true))
+		if int(hu["count"]) > 0: detail_box.add_child(Kit.label("Hints used: %d (highest tier %d)." % [int(hu["count"]), int(hu["max_tier"])], 15, Kit.TEXT_SOFT, true))
 		var vs: Dictionary = info["variants"]
 		if not vs.is_empty():
 			var dn := Progress.variants_done(tid); var k := 0

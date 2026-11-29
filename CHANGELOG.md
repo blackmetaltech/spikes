@@ -21,6 +21,17 @@
 - A link from a sensor to a cell, or from a cell to a motor, can be selected (click, touch, keyboard or pad cursor) and removed, one at a time, with Delete or the inspector's Disconnect. Locked levels keep their links.
 - The scripted-event row (the "tap" chip on Excitation and the like) is always there while a level has events, so the panels under it no longer jump when an event starts.
 - The tutorial and the mode picker can be done with a gamepad alone: the focus starts on the right control, never lands on a dimmed one, and every button and lit control is reachable.
+- **The view is yours.** Zooming out and then clicking, selecting, editing, adding a group or running no longer refits the bench; it fits when a level opens, when a circuit is replaced (Load, Reference, Empty bench) and on Fit.
+- **Moving a group moves only that group.** The other groups, the sensor and motor cards and the cell size stay where they are on screen; a dropped group is pushed off an overlap, nothing else is.
+- **The bench keeps its size.** The inspector under it has a fixed height for the layout (its content scrolls), the red banner floats over the foot of the lab, and the bar keeps the room of the Test x5 button.
+- **Enter in a value field stays in the lab.** The first Enter used to switch the gamepad navigation on, which put the focus on Back and pressed it; the arrow keys did the same inside a field. Keys typed in a text field are the field's.
+- **A bigger group is laid out in the middle of its box.** One cell, then a ring up to six, then an even grid with the fewest gaps, all centred where the first cell was and re-laid whenever the count changes.
+- **The raster and the voltage trace show the whole run.** The time axis runs from 0 to now and only compresses; nothing scrolls away. Drawing costs the same after a minute as after a second.
+- **Excitation (an echo with latency):** the score paired each echo with the nearest earlier source spike, so a source that fired twice per tap (a tap input set too strong) made the first spike look unechoed and the latency read 1 to 2 ms whatever the link was. Source spikes are now matched in order to the echoes that follow them. The brief, the recipe and the three hints say what to change (the weight, then the delay, of the link between the two cells) and in which direction, and to leave the tap's own weight alone. The verdict says so when the source fires more than once per tap.
+- The text "hint use is recorded, never punished" is gone.
+
+### Removed
+- The "What is real" screen and its buttons on the title, the credits and the notebook (the docs page stays in the repository).
 
 ### Known gaps
 - The Atlas chapter has no map plate yet and its map nodes sit close together.

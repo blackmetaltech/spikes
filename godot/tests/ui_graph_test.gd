@@ -177,7 +177,7 @@ func _sig(setup: Dictionary) -> String: return JSON.stringify(setup, "", true)
 ## Start over: no progress, Standard mode, nothing open, the title shown, then the guard's state.
 func _reset_world(setup: Dictionary) -> void:
 	world_resets += 1
-	app.cur = ""; app.origin = {}; app.lab_keep = {}; app.lab_reference = false; app.campaign_chapter = ""; app.campaign_node = ""; app.real_back = "title"
+	app.cur = ""; app.origin = {}; app.lab_keep = {}; app.lab_reference = false; app.campaign_chapter = ""; app.campaign_node = ""
 	Progress._best = {}; Progress._loaded = true; Progress._mode = "standard"
 	LabScreen._fails = {}; LabScreen._hint_tier = {}; LabScreen._ref_loaded = {}; LabScreen._fail_fp = {}
 	Campaign.pending_variant = ""

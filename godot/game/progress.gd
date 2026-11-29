@@ -15,7 +15,7 @@ extends RefCounted
 ##   Progress.best(task)                                 {value, passed, stars, modes:{mode:{value,passed,stars}}, hints:{tier:count}, variants:[ids]}
 ##   Progress.best_in(task, mode)                        the result in one mode
 ##   Progress.record(task, value, passed, stars, mode)   mode defaults to the current one; record_result() passes it through
-##   Progress.record_hint(task, tier)                    the lab calls it when a hint tier is shown (recorded, never punished)
+##   Progress.record_hint(task, tier)                    the lab calls it when a hint tier is shown
 ##   Progress.record_variant(task, variant)              the lab calls it when a challenge variant is passed
 ##   Progress.record_recipe(task) / recipe_used(task)    Standard: the lab calls record_recipe when SHOW RECIPE is pressed; it is saved, and recipe_used makes the
 ##                                                       task cap at two stars (record_result applies it). Guided shows the recipe for free; Researcher has none.

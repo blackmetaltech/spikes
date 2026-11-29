@@ -18,7 +18,7 @@ Spike is mouse and touch first. Keyboard or gamepad drives every menu. The lab h
 | Esc | Back to the screen you came from. In the lab it first closes whatever is open (a card, the More menu, the parts bin, the import list), then cancels a wire you are drawing, then leaves the lab. In Plate 0 it skips the tutorial. |
 | Delete or Backspace | On the bench, deletes the selection (one or several neuron groups, a connection or an added input; a level's own sensor and motor cards stay). Ctrl+Z brings it back. |
 | Tab and Shift+Tab | Move the focus to the next and previous control. |
-| Up, Down, Page Up, Page Down | Scroll the Notebook, What is real and Credits screens. |
+| Up, Down, Page Up, Page Down | Scroll the Notebook and Credits screens. |
 
 ### In the lab
 
@@ -94,7 +94,6 @@ Sticks are not used for navigation. A small hint ("D-PAD MOVE, A SELECT, B BACK"
 | Click a bus card (a run of numbered inputs) | Bench | Opens it into one card per channel. Click its head tab to close it. Dragging from its right edge wires every channel at once. |
 | Click a connection | Bench | Selects it. The inspector shows its weight, delay, type and spread. |
 | Click the number beside a slider | Inspector | Type a value. Enter or leaving the field applies it. It is clamped to the slider's range. |
-| Click the window label (top right of a strip) | Raster and trace strips | Cycles the time window. |
 | Drag | Lists and the inspector on touch screens | Scrolls. |
 | Click a pin | Campaign map | Selects a level and shows its card. |
 
@@ -104,7 +103,7 @@ In lesion mode, a click cuts or silences instead of selecting, and dragging is o
 
 ### Title
 
-Play, Laboratory, What is real, Settings, Credits and Quit (Quit is hidden on phones and the web). On a fresh save Play starts the tutorial instead of the map.
+Play, Laboratory, Settings, Credits and Quit (Quit is hidden on phones and the web). On a fresh save Play starts the tutorial instead of the map.
 
 ### Campaign map
 
@@ -140,7 +139,7 @@ A tab stepper (3-node, 4-node, HRV, PRC, bursts, energy, STA), a graph stepper (
 
 ### Notebook
 
-Notes and Concepts tabs, What is real, Back.
+Notes and Concepts tabs, Back.
 
 ### Settings
 

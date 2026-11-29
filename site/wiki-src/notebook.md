@@ -7,7 +7,7 @@ summary: The lab notebook of cited findings that each level unlocks, and the con
 
 # The lab notebook
 
-The notebook is a two-tab book of what you have learned. Open it with **Notebook** on the campaign header (**Notes** on a phone-sized window). Its tabs are **Notes** and **Concepts**. The **What is real** button on its header opens [that page](what-is-real.html). Scroll with the mouse wheel, a touch drag, or the D-pad and stick.
+The notebook is a two-tab book of what you have learned. Open it with **Notebook** on the campaign header (**Notes** on a phone-sized window). Its tabs are **Notes** and **Concepts**. Scroll with the mouse wheel, a touch drag, or the D-pad and stick.
 
 ## Notes: one cited finding per level
 
