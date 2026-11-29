@@ -93,7 +93,11 @@ func build() -> void:
 	if tid != "" and not (info.get("modulators", []) as Array).is_empty() and ModDials.available():   # task-driven neuromodulators: read-only gauges
 		if Kit.vh >= 900.0 or phone: lab.mod_dials = ModDials.new().setup(func(): return lab.tele, info["modulators"], false, tid); scopes.add_child(lab.mod_dials)
 		else: lab.gauges.mods = info["modulators"]   # a short window (1366x768, Large text): the levels ride on the motor-output header instead of their own panel
-	lab.banner = Kit.label("", 17, Kit.RED, true); lab.banner.visible = false; v.add_child(lab.banner)
+	# The red banner floats over the foot of the lab: showing or hiding it never changes the size of the bench.
+	lab.banner = Kit.label("", 17, Kit.RED, true); lab.banner.visible = false; lab.banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.banner.add_theme_stylebox_override("normal", Kit.sb(Kit.PANEL, Kit.RED, 1, 8, 10, false))
+	lab.banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); lab.banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	lab.banner.offset_left = float(mx); lab.banner.offset_right = -float(mx); lab.banner.offset_bottom = -float(my); ov.add_child(lab.banner)
 	lab.celebration = Celebration.new(); ov.add_child(lab.celebration)
 	lab.celebration.open_notebook = func(): lab.app.show_screen("notebook")   # Back on the notebook returns to this lab (main.gd origin), circuit kept (lab_keep)
 	lab.celebration.blocked = func() -> bool: return lab._overlay != null and is_instance_valid(lab._overlay)
@@ -121,7 +125,12 @@ func fill_bar() -> void:
 	if tid != "" and not phone:
 		hint_btn = Kit.btn("Hint", lab.play.hint_toggle, "amber", bs); Kit.ident(hint_btn, "BtnHint"); bar.add_child(hint_btn)
 		bar.add_child(Kit.btn("Case" if dxm else "Brief", func(): show_brief(), "ghost", bs, Vector2(84, 0)))
-		if not dxm and test_on_bar(): bar.add_child(Kit.btn("Test x5", lab._test_start, "green", bs, Vector2(110, 0)))
+		if not dxm:
+			if test_on_bar(): bar.add_child(Kit.btn("Test x5", lab._test_start, "green", bs, Vector2(110, 0)))
+			else:   # the room of the button stays reserved: it appears after a pass and the bar must not wrap differently (the bench would change size)
+				var probe := Kit.btn("Test x5", func(): pass, "green", bs, Vector2(110, 0)); bar.add_child(probe)   # measured in place (the theme is inherited), then dropped
+				var hold := Control.new(); hold.custom_minimum_size = Vector2(110, probe.get_combined_minimum_size().y)
+				bar.remove_child(probe); probe.free(); hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; hold.name = "TestHold"; bar.add_child(hold)
 	if not phone: _add_undo(bar, bs - 2)
 	lab.status = Kit.label("", 17 if not phone else 15, Kit.TEXT_SOFT); lab.status.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lab.status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lab.status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; lab.status.custom_minimum_size.x = 0; lab.status.clip_text = true
@@ -175,6 +184,21 @@ func fill_palette() -> void:
 	connect_btn.tooltip_text = "Connect mode: click a source, then a target. You can also drag from a neuron's rim."
 	sync_connect_btn()
 	if Layout.phone: _add_undo(palette_row, sz)   # on a phone the bar has no room
+	if not Layout.phone: _reserve_palette.call_deferred()
+
+## The row keeps the height of its tallest possible button (Parts opens with a pass; sizes are known once the theme and fonts have settled, a frame later): the
+## bench below must not change size when a button appears.
+func _reserve_palette() -> void:
+	if not lab.is_inside_tree(): return
+	await lab.get_tree().process_frame
+	if palette_row == null or not is_instance_valid(palette_row) or not palette_row.is_inside_tree(): return
+	var tall := 0.0
+	for c in palette_row.get_children(): tall = maxf(tall, (c as Control).get_combined_minimum_size().y)
+	for kind in ["panel", "amber"]:   # a lit button (Connect while it is on, the Parts button after a pass) is taller than a plain one: measure both
+		for t in [part_text(), "Connect"]:
+			var probe := Kit.btn(t, open_parts, kind, 18); Kit.skin(probe, kind, 12); palette_row.add_child(probe); tall = maxf(tall, probe.get_combined_minimum_size().y)
+			palette_row.remove_child(probe); probe.free()
+	palette_row.custom_minimum_size.y = maxf(palette_row.custom_minimum_size.y, tall)
 
 ## Undo / Redo: on the top bar (desktop), in the palette (phone); not on a diagnosis case (read-only).
 func _add_undo(row: Control, sz: int) -> void:
@@ -483,21 +507,23 @@ func sheet_sync() -> void:
 	var show := (not lab.editor.sel.is_empty() or lab._brief_forced or lab.lesion_on) and lab.tab == "circuit"
 	lab.inspector.visible = show
 	if palette_row != null: palette_row.visible = not show and not lab._is_dx()   # the sheet needs the room
-	if not show and lab.editor.inset_bottom != 0.0: lab.editor.inset_bottom = 0.0; lab.editor.fit()
+	if not show and lab.editor.inset_bottom != 0.0: lab.editor.set_inset(0.0)
 
 ## Size the inspector's scroll area to its content (capped), and keep the phone editor's neurons above the sheet.
 func fit_inspector() -> void:
 	await lab.get_tree().process_frame
 	if not lab.is_inside_tree() or lab.insp_scroll == null or lab.insp_body == null: return
 	var want := lab.insp_body.get_combined_minimum_size().y
-	var big := lab.lesion_on or (lab._is_dx() and lab.editor.sel.is_empty())   # the lesion table and the case card need more room than a neuron's inspector
+	var big := lab.lesion_on or (lab._is_dx() and (lab.editor.sel.is_empty() or not Layout.phone))   # the lesion table and the case card need more room than a neuron's inspector
 	var cap := lab.size.y * ((0.62 if big else 0.46) if Layout.phone else (0.6 if lab.lesion_on else (0.5 if big else 0.36)))
-	lab.insp_scroll.custom_minimum_size.y = minf(want, cap)
+	if Layout.phone: lab.insp_scroll.custom_minimum_size.y = minf(want, cap)
+	else:   # a fixed height for the layout: what is selected, said or run never changes the size of the bench above it (the content scrolls inside)
+		lab.insp_scroll.custom_minimum_size.y = 0.0; lab.inspector.custom_minimum_size.y = cap
 	if Layout.phone:
 		await lab.get_tree().process_frame
 		if not lab.is_inside_tree() or lab.editor == null: return
 		var inset: float = (lab.inspector.size.y + 12.0) if lab.inspector.visible else 0.0
-		if absf(inset - lab.editor.inset_bottom) > 12.0: lab.editor.inset_bottom = inset; lab.editor.fit()
+		if absf(inset - lab.editor.inset_bottom) > 12.0: lab.editor.set_inset(inset)
 
 # ---------- end-of-episode card, 5-seed test card ----------
 func overlay_hide() -> void:
@@ -605,7 +631,7 @@ func histo_hide() -> void:
 	if histo_ov != null and is_instance_valid(histo_ov): histo_ov.queue_free()
 	histo_ov = null
 
-## What the post-solve card is compared against, said plainly (docs/HISTOGRAMS.md, docs/WHAT-IS-REAL.md): GENERATED variants of the reference circuit.
+## What the post-solve card is compared against, said plainly (docs/HISTOGRAMS.md): GENERATED variants of the reference circuit.
 const HISTO_TRUTH := "These are generated variants of the reference circuit, not other players: a script changed the reference at random and kept every variant that passed."
 
 func histo_show() -> void:

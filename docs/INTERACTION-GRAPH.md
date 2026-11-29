@@ -46,7 +46,6 @@ flowchart LR
   parts["Parts bin (browse the catalogue)"]
   notebook["Lab notebook, Notes tab"]
   notebook_concepts("Notebook, Concepts tab (glossary)")
-  real["What is real"]
   settings["Settings, Display tab"]
   settings_audio("Settings, Audio tab")
   settings_controls("Settings, Controls tab (read-only key list)")
@@ -69,8 +68,6 @@ flowchart LR
   tut_tip{{"One-step pointer, the first time a level with a new control opens (here m_inhibition: E / I)"}}
   title -->|LegendPlay| campaign
   campaign -.->|Back or Esc| title
-  title -->|LegendWhatisreal| real
-  real -.->|Back or Esc| title
   title -->|LegendSettings| settings
   settings -.->|Back or Esc| title
   title -->|LegendCredits| credits
@@ -86,12 +83,8 @@ flowchart LR
   campaign_chapter_a_worm -->|Chapter tabs| campaign_chapter_invertebrates
   campaign -->|Pin_*| campaign
   campaign -->|StepMode| campaign
-  notebook -->|BtnWhatIsReal| real
-  real -.->|Back or Esc| notebook
   notebook -->|TabConcepts| notebook_concepts
   notebook_concepts -->|TabNotes| notebook
-  credits -->|BtnWhatIsReal| real
-  real -.->|Back or Esc| credits
   settings -->|BtnCredits| credits
   credits -.->|Back or Esc| settings
   settings -->|TabAudio| settings_audio
@@ -285,7 +278,7 @@ flowchart LR
 
 | Node | Kind | What it is | Controls |
 |---|---|---|---|
-| `title` | screen | Title (Plate I) | `LegendPlay`, `LegendLaboratory`, `LegendWhatisreal`, `LegendSettings`, `LegendCredits`, `LegendQuit` |
+| `title` | screen | Title (Plate I) | `LegendPlay`, `LegendLaboratory`, `LegendSettings`, `LegendCredits`, `LegendQuit` |
 | `campaign` | screen | Campaign map (default chapter) | `BtnBack`, `StepMode`, `BtnNotebook`, `BtnPartsBin`, `BtnSandbox`, `Wing_*`, `Chapter_*`, `Pin_*`, `BtnBuild`, `BtnTutorial`, `BtnReference?`, `BtnMoreEllipsis?`, `BtnContinue?` |
 | `campaign.chapter.invertebrates` | tab | Campaign chapter tab: Invertebrates |  |
 | `campaign.chapter.spinal` | tab | Campaign chapter tab: Spinal cord |  |
@@ -305,14 +298,13 @@ flowchart LR
 | `campaign.chapter.a_worm` | tab | Campaign chapter tab: Atlas: Reading wiring |  |
 | `campaign.chapter.a_compass` | tab | Campaign chapter tab: Atlas: A ring from wiring |  |
 | `parts` | screen | Parts bin (browse the catalogue) | `BtnBack`, `BtnSandbox`, `PartsBin` |
-| `notebook` | screen | Lab notebook, Notes tab | `BtnBack`, `BtnWhatIsReal`, `TabNotes`, `TabConcepts` |
+| `notebook` | screen | Lab notebook, Notes tab | `BtnBack`, `TabNotes`, `TabConcepts` |
 | `notebook.concepts` | tab | Notebook, Concepts tab (glossary) |  |
-| `real` | screen | What is real | `BtnBack` |
 | `settings` | screen | Settings, Display tab | `BtnBack`, `TabDisplay`, `TabAudio`, `TabControls`, `TabGame`, `OptWindowMode`, `OptVSync`, `OptFrameCap`, `OptLayout`, `OptUiScale`, `OptTextSize`, `OptReducedMotion`, `OptColourBlindSafeColours`, `BtnCredits` |
 | `settings.audio` | tab | Settings, Audio tab | `OptMaster`, `OptSpikeClicks`, `OptBodyAndUi`, `OptAmbience` |
 | `settings.controls` | tab | Settings, Controls tab (read-only key list) |  |
 | `settings.game` | tab | Settings, Game tab (difficulty, play log) | `OptMode`, `OptRecordMyPlay`, `BtnExportJson`, `BtnClear`, `BtnExportSave`, `BtnImportSave`, `BtnOpenLogFolder`, `BtnResetProgress` |
-| `credits` | screen | Credits | `BtnBack`, `BtnWhatIsReal` |
+| `credits` | screen | Credits | `BtnBack` |
 | `analysis` | screen | Analysis, 3-node motifs | `BtnBack`, `StepTab`, `StepLevel`, `StepSign`, `StepNull`, `StepNullModel`, `StepMotif` |
 | `analysis.4node` | tab | Analysis, 4-node motifs tab |  |
 | `analysis.hrv` | tab | Analysis, HRV tab | `StepPop`, `StepRec`, `BtnRecord` |
@@ -380,5 +372,5 @@ flowchart LR
 | `BtnLesions` on `lab.more`, {'mode': 'standard'} | absent: The lesion lab opens after a pass. |
 | `BtnResults` on `lab.more`, {'mode': 'standard'} | absent: Results opens after a pass. |
 
-Counts: 81 nodes, 165 edges, 8 guard checks.
+Counts: 80 nodes, 162 edges, 8 guard checks.
 <!-- END GENERATED -->

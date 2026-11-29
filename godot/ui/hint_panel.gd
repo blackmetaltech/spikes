@@ -60,5 +60,5 @@ func show_state(mode: String, hints: Array, shown: int, fails: int) -> HintPanel
 	var nxt := shown + 1
 	while nxt <= 3 and not by.has(nxt): nxt += 1
 	if nxt <= 3: v.add_child(Kit.ident(Kit.btn("Show hint %d: %s" % [nxt, str(TIER_NAMES[nxt]).to_lower()], func(): next_pressed.emit(), "amber", 18), "BtnHintNext"))
-	else: v.add_child(Kit.label("That is every hint. Hint use is recorded, never punished.", fs - 1, Kit.TEXT_SOFT, true))
+	else: v.add_child(Kit.label("That is every hint.", fs - 1, Kit.TEXT_SOFT, true))
 	return self

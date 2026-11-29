@@ -857,10 +857,44 @@ static func preset_of(p: Dictionary) -> int:
 
 static func set_n(c: Dictionary, id: String, n: int) -> void:
 	var pi := pop_index(c, id); if pi < 0 or is_locked(c["populations"][pi]): return
-	var p: Dictionary = c["populations"][pi]; p["n"] = n
-	var pos: Array = p.get("pos", [])
-	while pos.size() > n: pos.pop_back()
-	p["pos"] = pos; ensure_pos(c)
+	var p: Dictionary = c["populations"][pi]
+	var old: Array = p.get("pos", [])
+	if n == pop_n(p) and old.size() == n: return
+	var ctr := Vector2.ZERO
+	if old.is_empty(): ctr = auto_pos(pi, 0, 1)
+	else:   # the box stays centred where the group was (the original cell, or the middle of the old layout)
+		var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+		for q in old:
+			if q is Array and (q as Array).size() >= 2: var v := Vector2(float(q[0]), float(q[1])); lo = lo.min(v); hi = hi.max(v)
+		ctr = (lo + hi) * 0.5 if lo.x <= hi.x else auto_pos(pi, 0, 1)
+	p["n"] = n
+	var pos := []
+	for o in group_offsets(n): pos.append([snappedf(ctr.x + o.x, 0.01), snappedf(ctr.y + o.y, 0.01)])
+	p["pos"] = pos
+
+const GROUP_STEP := 34.0   # distance between neighbouring cells of a group, editor units
+## Where the n cells of one group sit, relative to the middle of its box (the middle of their bounding box is the origin): a single cell at the middle, up to
+## six on a ring, more on the squarest even grid that has the fewest gaps (the last row centred). Evenly spaced, GROUP_STEP apart.
+static func group_offsets(n: int) -> Array:
+	var out := []
+	if n <= 1: return [Vector2.ZERO] if n == 1 else out
+	if n <= 6:
+		var r := GROUP_STEP / (2.0 * sin(PI / float(n)))
+		for k in n: var a := -PI * 0.5 + TAU * float(k) / float(n); out.append(Vector2(cos(a), sin(a)) * r)
+	else:
+		var cols := ceili(sqrt(float(n))); var empty := cols * ceili(float(n) / float(cols)) - n   # the squarest grid with the fewest gaps
+		for c2 in range(cols + 1, ceili(sqrt(float(n) * 2.0)) + 1):
+			var e2 := c2 * ceili(float(n) / float(c2)) - n
+			if e2 < empty: cols = c2; empty = e2
+		var rows := ceili(float(n) / float(cols))
+		for k in n:
+			var row := k / cols; var in_row := mini(cols, n - row * cols)
+			out.append(Vector2((float(k % cols) - float(in_row - 1) * 0.5) * GROUP_STEP, float(row) * GROUP_STEP))
+	var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+	for v in out: lo = lo.min(v); hi = hi.max(v)
+	var mid := (lo + hi) * 0.5
+	for i in out.size(): out[i] = (out[i] as Vector2) - mid
+	return out
 
 ## Every neuron the circuit's voltage list names (global indices), else the first neuron of each population (at most 4).
 static func default_watch(c: Dictionary) -> Array:

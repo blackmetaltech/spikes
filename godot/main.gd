@@ -4,12 +4,12 @@ extends Node
 ##
 ## Env hooks:  SP_TASK=reflex|lamprey|worm + SP_REF=1 (lab opens that task with its reference circuit)   SP_SPEED=<x> (lab run speed)   SP_SEL=pop:<id>|proj:<i>|in:<name>|out:<name> (lab selection)
 ##             SP_SMOKE=1 (open every screen, tab and layout, load the GDExtension, assert, print SMOKE OK, quit)   SP_SHOT=<png> + SP_SHOT_AT=<sec>
-##             SP_SCREEN=title|tasks|parts|lab|analysis|settings|credits|notebook|real   SP_CHAPTER=<chapter id> + SP_NODE=<task id> (campaign map)   SP_MOCK=1 (synthetic body-system tasks; debug builds only)
+##             SP_SCREEN=title|tasks|parts|lab|analysis|settings|credits|notebook   SP_CHAPTER=<chapter id> + SP_NODE=<task id> (campaign map)   SP_MOCK=1 (synthetic body-system tasks; debug builds only)
 ##             SP_UNLOCK_ALL=1 (open every node and part)   SP_PROGRESS=reflex:3:92,worm:2:81 (fake best scores)   SP_CATALOG=<thumbs.json>   SP_LESION=1 (lab opens in the lesion lab)   SP_TAB=Display|Audio|Controls   SP_ATAB=<n> (Analysis tab, with SP_SCREEN=analysis)   SP_LAYOUT=desktop|handheld|phone
 ##             SP_TUTORIAL=1 (start Plate 0)   SP_TUT_STEP=<n> (walk it to step n with Do it for me)   SP_TUT_LOG=1   SP_PICKER=1 (the mode picker over the map)
 ##             SP_UIGRAPH=1 (walk the interaction graph, tests/interaction_graph.json, print UIGRAPH OK, quit)   SP_NOAUTOSAVE (never write settings)   SP_NODISPLAY (never touch window mode / vsync)   SP_NOTHROTTLE   SP_PAD=1 (start in nav mode)
 
-const SCREENS := {"title": "res://ui/screens/title.gd", "tasks": "res://ui/screens/tasks.gd", "lab": "res://ui/screens/lab.gd", "analysis": "res://ui/screens/analysis.gd", "settings": "res://ui/screens/settings.gd", "credits": "res://ui/screens/credits.gd", "parts": "res://ui/screens/parts.gd", "notebook": "res://ui/screens/notebook.gd", "real": "res://ui/screens/real.gd"}
+const SCREENS := {"title": "res://ui/screens/title.gd", "tasks": "res://ui/screens/tasks.gd", "lab": "res://ui/screens/lab.gd", "analysis": "res://ui/screens/analysis.gd", "settings": "res://ui/screens/settings.gd", "credits": "res://ui/screens/credits.gd", "parts": "res://ui/screens/parts.gd", "notebook": "res://ui/screens/notebook.gd"}
 const BACK_TO := {"settings": "title", "tasks": "title", "lab": "tasks", "credits": "title", "parts": "tasks", "notebook": "tasks"}   # the fallback; Back normally goes to the screen this one was opened from (`origin`)
 
 ## Hand-over between screens: which task the lab opens, whether it starts from the reference circuit, circuits kept between lab visits, and what the analysis shows.
@@ -23,7 +23,6 @@ var lab_select := ""           # a cell type the lab selects on the bench when i
 var campaign_chapter := ""    # the campaign map remembers its chapter and node between visits
 var campaign_node := ""
 var origin := {}               # screen id -> the screen it was last opened from (forward navigation): Back returns there, whichever of several doors it came through
-var real_back := "title"      # where Back on the "What is real" page goes (it opens from the title, the credits and the notebook)
 
 var ui: CanvasLayer
 var root: Control
@@ -62,6 +61,7 @@ func _ready() -> void:
 	if OS.get_environment("SP_PAD") != "": pad.set_active(true)
 	if OS.get_environment("SP_CHECK_EXPORT") != "": Settings.no_save = true; await CheckExport.run(self); return   # scripts/package.sh: CHECK from the exported zip
 	if OS.get_environment("SP_UIGRAPH") != "": Settings.no_save = true; await UiGraphTest.run(self); return   # tests/ui_graph_test.gd walks tests/interaction_graph.json (scripts/ui_graph_test.sh)
+	if OS.get_environment("SP_PLAY2") != "": Settings.no_save = true; await Play2Test.run(self); return   # tests/play2_test.gd (scripts/play2_test.sh)
 	if OS.get_environment("SP_SMOKE") != "": Kit.instant = true; Settings.no_save = true; await _smoke(); return
 	if OS.get_environment("SP_SHOT") != "": Kit.instant = true   # screenshots show the settled frame, not a transition
 	if OS.get_environment("SP_CHAPTER") != "": campaign_chapter = OS.get_environment("SP_CHAPTER")
@@ -186,7 +186,6 @@ func back() -> void:
 	if tutorial != null and tutorial.on_back(): return   # Esc / B always leaves the tutorial or the mode picker
 	if screen != null and screen.on_back(): return
 	if cur == "analysis": open_lab(analysis_task, false, true); return
-	if cur == "real": show_screen(real_back if SCREENS.has(real_back) else "title", true); return
 	if origin.has(cur) and SCREENS.has(origin[cur]) and origin[cur] != cur: show_screen(origin[cur], true); return
 	if BACK_TO.has(cur): show_screen(BACK_TO[cur], true)
 
@@ -199,10 +198,6 @@ func open_lab(task: String, reference := false, back_nav := false) -> void:
 func open_analysis(c: Dictionary, t: Telemetry, task: String) -> void:
 	analysis_circuit = c.duplicate(true); analysis_tele = t; analysis_task = task
 	show_screen("analysis")
-
-## The "What is real" page (docs/WHAT-IS-REAL.md), opened from `from` (title, credits, notebook), where Back returns.
-func open_real(from: String) -> void:
-	real_back = from; show_screen("real")
 
 ## Plate 0 (replayable any time from the campaign map).
 func start_tutorial() -> void: tutorial.begin()

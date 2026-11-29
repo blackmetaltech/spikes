@@ -444,11 +444,11 @@ func _add_neuron(kind: String) -> void:
 	if Circuits.has_locks(circuit): editor.note(Circuits.LOCK_ADD, 6.0); return
 	var card := Catalog.card(part_card)
 	var id := Circuits.add_card(circuit, card, editor.free_spot(), kind) if not card.is_empty() else Circuits.add_neuron(circuit, "iaf_psc_alpha", 0, editor.free_spot(), kind)
-	editor.select({"t": "pop", "id": id}); editor.fit(); _on_structure()
+	editor.select({"t": "pop", "id": id}); _on_structure()
 
 func _add_noise() -> void:
 	var name := Circuits.add_noise(circuit)
-	editor.select({"t": "in", "name": name}); editor.fit(); _on_structure(); _build_inspector()
+	editor.select({"t": "in", "name": name}); _on_structure(); _build_inspector()
 
 # ---------- run controls ----------
 ## Selecting a population makes only that population click (GameAudio.set_spike_focus); selecting anything else (or nothing) lets them all click.

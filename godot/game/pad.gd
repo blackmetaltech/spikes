@@ -45,9 +45,10 @@ func _input(e: InputEvent) -> void:
 		_last_pad = true; set_active(true)
 	elif e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 2.0: _last_pad = false; set_active(false)
 	elif e is InputEventMouseButton or e is InputEventScreenTouch: _last_pad = false; set_active(false)
-	elif e is InputEventKey and e.pressed and not e.echo:
+	elif e is InputEventKey and e.pressed and not e.echo and not _typing():
+		# Enter (ui_accept) never switches the nav mode on: it would focus the first control (Back) and press it with this same key. Arrows and Tab do.
 		for a in NAV_ACTIONS:
-			if e.is_action(a): _last_pad = false; set_active(true); break
+			if a != "ui_accept" and e.is_action(a): _last_pad = false; set_active(true); break
 	hint_lbl.text = "D-PAD  MOVE      A  SELECT      B  BACK" if _last_pad else "ARROWS  MOVE      ENTER  SELECT      ESC  BACK"
 	if (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B) or (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE):
 		app.back(); get_viewport().set_input_as_handled()
@@ -58,6 +59,11 @@ func _process(dt: float) -> void:
 	_refocus -= dt
 	if _refocus <= 0.0:
 		_refocus = 0.25; ensure_focus(false)
+
+## A text field has the keyboard: its keys (Enter, arrows) are the field's, never the game's navigation.
+func _typing() -> bool:
+	var f: Control = app.get_viewport().gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit
 
 func _focusable(c: Control) -> bool:
 	return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and not (c is BaseButton and (c as BaseButton).disabled)
