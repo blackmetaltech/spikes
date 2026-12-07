@@ -52,7 +52,7 @@ spike-run --list-tasks
 spike-run --list-variants <id>
 ```
 
-`--list-tasks` prints every level id, one per line, in the order the engine registers them. This build lists 79: 20 micro-puzzles, 14 tasks, 2 bosses, 6 body diagnosis cases, the Bestiary (18 levels and 7 diagnosis cases) and the Theory wing (12). `--list-variants <id>` prints the ids that level accepts for `--variant`: its challenge variants and, for a diagnosis case, the candidate answers, because a case is answered through `--variant` too. It never says which candidate is right. An unknown level id gives status 2. Both must be the only arguments on the line.
+`--list-tasks` prints every level id, one per line, in the order the engine registers them. This build lists 87: 20 micro-puzzles, 14 tasks, 2 bosses, 6 body diagnosis cases, the Bestiary (18 levels and 7 diagnosis cases), the Theory wing (12) and the Atlas wing (8). `--list-variants <id>` prints the ids that level accepts for `--variant`: its challenge variants and, for a diagnosis case, the candidate answers, because a case is answered through `--variant` too. It never says which candidate is right. An unknown level id gives status 2. Both must be the only arguments on the line.
 
 ## Mode 2: score a circuit on a level
 
