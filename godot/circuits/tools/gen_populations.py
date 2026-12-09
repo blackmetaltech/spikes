@@ -46,8 +46,11 @@ def p_gamma():
     ne, ni = 400, 100
     e = dict(CELL, tau_syn_ex=2.0, g_L=28.0, V_m=-65.0)
     i = dict(CELL, tau_syn_ex=1.0, V_m=-65.0)
+    pe, pi = G.pop("E", "iaf_cond_exp", ne, e, (120, 120)), G.pop("I", "iaf_cond_exp", ni, i, (440, 240))
+    # the cells in squarish grids (20 and 10 columns), the interneurons to the right: the bench then fills the sheet instead of a 1400 px column that fits at a quarter of the size
+    pe["pos"] = [[120 + 28 * (k % 20), 120 + 28 * (k // 20)] for k in range(ne)]; pi["pos"] = [[800 + 28 * (k % 10), 250 + 28 * (k // 10)] for k in range(ni)]
     G.write("p_gamma", G.circuit("A rhythm from a loop", "p_gamma",
-            [G.pop("E", "iaf_cond_exp", ne, e, (120, 120)), G.pop("I", "iaf_cond_exp", ni, i, (440, 240))],
+            [pe, pi],
             [G.proj("E", "I", 5.5, 1.0, rule="fixed_indegree", indegree=int(0.4 * ne)),
              G.proj("I", "E", -5.0, 1.0, rule="fixed_indegree", indegree=int(0.4 * ni)),
              G.proj("I", "I", -3.0, 1.0, rule="fixed_indegree", indegree=int(0.4 * ni))],
