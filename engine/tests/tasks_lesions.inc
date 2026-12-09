@@ -31,3 +31,8 @@
 { "p_coincide", { { "S", "D", 0.4 } }, "the inputs weakened: the cell is silent for synchronous input too" },
 { "p_coincide", { { "S", "D", 2.0 } }, "the inputs doubled: the cell fires on the rate alone" },
 { "p_coincide", { { "S", "D", 5.0 } }, "the inputs five times too strong: the cell answers any input" },
+{ "p_gate", { { "G", "E", 0.0 } }, "the inhibitory cells no longer inhibit the receiver: it hears both senders whatever their phase" },
+{ "p_gate", { { "G", "E", 0.1 } }, "the inhibition of the receiver weakened: it hears both senders" },
+{ "p_gate", { { "SB", "E", 0.0 } }, "the receiver no longer hears sender b: the sender it hears does not change when the phases are swapped" },
+{ "p_gate", { { "SA", "E", 0.0 } }, "the receiver no longer hears sender a: the sender it hears does not change when the phases are swapped" },
+{ "p_gate", { { "SA", "E", 3.0 } }, "sender a heard three times as strongly: it gets through at any phase" },

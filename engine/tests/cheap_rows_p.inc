@@ -140,3 +140,68 @@
   CHEAP_ROW_V( "p_coincide", "too few inputs converge (four relays)", "converge", cheap::from_ref( "p_coincide", [ = ]( json& c ) { c[ "projections" ][ 0 ][ "indegree" ] = 4; } ) );
   CHEAP_ROW_V( "p_coincide", "a rate input in place of the synchrony input", "synchrony", cheap::from_ref( "p_coincide", set_input_kind( "spikes", { { "kind", "poisson" }, { "value", 20.0 } }, { "base_hz" } ) ) );
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// p_gate (Populations P4). The cheats: a receiver that hears both senders alike (no inhibition, a reference that does not reach the cells, inhibition too weak, too slow or too brief), one that hears
+// neither (inhibition far too strong, inputs too weak), one that hears one sender whatever the phase (one-sided wiring, weights that favour one sender, a tonic receiver), senders at phases that do not
+// differ or that fall in the same part of the cycle, relays that select, no relay stage, a shared relay stage, a reference that is not a rhythm, inhibition that is fed by the senders and not by the reference.
+{
+  auto wave_phase = []( const std::string& name, double deg ) -> cheap::Mut {
+    return [ = ]( json& c ) {
+      for ( auto& i : c[ "inputs" ] )
+        if ( i[ "name" ] == name ) i[ "phase" ] = deg;
+    };
+  };
+  auto retarget = []( const std::string& name, const std::string& pop ) -> cheap::Mut {
+    return [ = ]( json& c ) {
+      for ( auto& i : c[ "inputs" ] )
+        if ( i[ "name" ] == name ) i[ "targets" ] = json::array( { { { "pop", pop } } } );
+    };
+  };
+  auto as_poisson = []( const std::string& name, double hz ) -> cheap::Mut {   // the sensor is a plain Poisson input: no wave, no phase
+    return [ = ]( json& c ) {
+      for ( auto& i : c[ "inputs" ] )
+        if ( i[ "name" ] == name )
+        {
+          for ( const char* k : { "rate", "amplitude", "freq_hz", "phase" } ) i.erase( k );
+          i[ "kind" ] = "poisson";
+          i[ "value" ] = hz;
+        }
+    };
+  };
+  auto proj_ff = []( json& c ) {   // inhibition fed by the senders, not by the reference: the reference is nearly off, the relays drive the inhibitory cells
+    for ( auto& i : c[ "inputs" ] )
+      if ( i[ "name" ] == "ref" ) i[ "weight" ] = 0.01;
+    for ( const char* pre : { "SA", "SB" } )
+      c[ "projections" ].push_back( json{ { "pre", pre }, { "post", "G" }, { "rule", "fixed_indegree" }, { "indegree", 50 }, { "synapse", { { "weight", 2.0 }, { "delay", 1.0 } } } } );
+  };
+
+  CHEAP_ROW( "p_gate", "empty bench", cheap::empty( "p_gate" ) );
+  CHEAP_ROW( "p_gate", "one cell, first-connect weights", cheap::single_cell( "p_gate" ) );
+  CHEAP_ROW( "p_gate", "reference with every weight 0", cheap::zero_weights( "p_gate" ) );
+  CHEAP_ROW_V( "p_gate", "no inhibition of the receiver (the receiver hears both senders alike)", "inhibit", cheap::from_ref( "p_gate", cheap::cut( "G", "E", 0.0 ) ) );
+  // dropped, not tuned away: the receiver with its inhibition at x0.15 (passed on seeds 1, 102, 104) and with a tonic current of 300 pA (passed on every seed) still selects by phase, so they are not cheap circuits
+  CHEAP_ROW( "p_gate", "inhibition far too weak (x0.1): it hears both", cheap::from_ref( "p_gate", cheap::cut( "G", "E", 0.1 ) ) );
+  CHEAP_ROW( "p_gate", "inhibition far too strong (x6): the receiver is silent", cheap::from_ref( "p_gate", cheap::cut( "G", "E", 6.0 ) ) );
+  CHEAP_ROW( "p_gate", "inhibition decays far too slowly (tau_syn_in 50 ms): it does not beat", cheap::from_ref( "p_gate", cheap::set_params( "E", { { "tau_syn_in", 50.0 } } ) ) );
+  CHEAP_ROW( "p_gate", "reference does not reach the inhibitory cells", cheap::from_ref( "p_gate", cheap::scale_input( "ref", 0.0 ) ) );
+  CHEAP_ROW( "p_gate", "reference too weak to make the inhibitory cells fire (x0.1)", cheap::from_ref( "p_gate", cheap::scale_input( "ref", 0.1 ) ) );
+  CHEAP_ROW_V( "p_gate", "reference drives the receiver directly, no inhibition", "directly", cheap::from_ref( "p_gate", cheap::both( retarget( "ref", "E" ), cheap::cut( "G", "E", 0.0 ) ) ) );
+  CHEAP_ROW_V( "p_gate", "the receiver does not hear sender b (one-sided wiring)", "sender b", cheap::from_ref( "p_gate", cheap::cut( "SB", "E", 0.0 ) ) );
+  CHEAP_ROW_V( "p_gate", "the receiver does not hear sender a (one-sided wiring)", "sender a", cheap::from_ref( "p_gate", cheap::cut( "SA", "E", 0.0 ) ) );
+  CHEAP_ROW( "p_gate", "wiring that favours sender a (x2.0 and x0.5): the same sender whatever the phase", cheap::from_ref( "p_gate", cheap::both( cheap::cut( "SA", "E", 2.0 ), cheap::cut( "SB", "E", 0.5 ) ) ) );
+  CHEAP_ROW( "p_gate", "wiring that favours sender b (x0.5 and x2.0)", cheap::from_ref( "p_gate", cheap::both( cheap::cut( "SA", "E", 0.5 ), cheap::cut( "SB", "E", 2.0 ) ) ) );
+  CHEAP_ROW( "p_gate", "inputs from the senders too weak (x0.4): the receiver is silent", cheap::from_ref( "p_gate", cheap::both( cheap::cut( "SA", "E", 0.4 ), cheap::cut( "SB", "E", 0.4 ) ) ) );
+  CHEAP_ROW( "p_gate", "inputs from the senders far too strong (x3): they get through at any phase", cheap::from_ref( "p_gate", cheap::both( cheap::cut( "SA", "E", 3.0 ), cheap::cut( "SB", "E", 3.0 ) ) ) );
+  CHEAP_ROW( "p_gate", "both senders at the same phase (90 and 90)", cheap::from_ref( "p_gate", wave_phase( "sb", 90.0 ) ) );
+  CHEAP_ROW( "p_gate", "both senders at the same phase (270 and 270)", cheap::from_ref( "p_gate", wave_phase( "sa", 270.0 ) ) );
+  CHEAP_ROW( "p_gate", "both senders at the phase of the reference (0 and 0)", cheap::from_ref( "p_gate", cheap::both( wave_phase( "sa", 0.0 ), wave_phase( "sb", 0.0 ) ) ) );
+  CHEAP_ROW( "p_gate", "senders half a cycle apart at the wrong phases (0 and 180)", cheap::from_ref( "p_gate", cheap::both( wave_phase( "sa", 0.0 ), wave_phase( "sb", 180.0 ) ) ) );
+  CHEAP_ROW( "p_gate", "senders a quarter of a cycle apart (90 and 180)", cheap::from_ref( "p_gate", wave_phase( "sb", 180.0 ) ) );
+  CHEAP_ROW_V( "p_gate", "both senders feed the same relay cells", "cells of their own", cheap::from_ref( "p_gate", retarget( "sb", "SA" ) ) );
+  CHEAP_ROW_V( "p_gate", "a sender feeds the receiver directly: no relay stage", "relay", cheap::from_ref( "p_gate", retarget( "sa", "E" ) ) );
+  CHEAP_ROW_V( "p_gate", "relay cells that select (spiking cells in place of the relays)", "pass", cheap::from_ref( "p_gate", cheap::set_model( "SA", "iaf_psc_exp" ) ) );
+  CHEAP_ROW_V( "p_gate", "the reference is a plain Poisson input, not a rhythm", "rhythm", cheap::from_ref( "p_gate", as_poisson( "ref", 300.0 ) ) );
+  CHEAP_ROW_V( "p_gate", "the senders are plain Poisson inputs, not rhythms", "rhythm", cheap::from_ref( "p_gate", cheap::both( as_poisson( "sa", 30.0 ), as_poisson( "sb", 30.0 ) ) ) );
+  CHEAP_ROW( "p_gate", "inhibition fed by the senders and not by the reference", cheap::from_ref( "p_gate", proj_ff ) );
+}

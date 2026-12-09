@@ -1,4 +1,4 @@
-// The Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md, research/populations.md): p_accumulate, p_decide, p_gamma, p_coincide and the cases dx_p_decide and dx_p_gamma.
+// The Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md, research/populations.md): p_accumulate, p_decide, p_gamma, p_coincide, p_gate and the cases dx_p_decide and dx_p_gamma.
 //
 //   tasks_populations_test                       the CTest
 //   tasks_populations_test run <task> <circuit.json> [seeds=1,2,3] [mode=standard] [quick]   tuning aid: score one circuit, print parts and verdict
@@ -98,17 +98,20 @@ struct Level
   const char* id;
   const char* kind;
   const char* view;          // the body view of the chapter that draws the level
-  const char* sensor;        // the one sensor and its input kind
+  const char* sensor;        // the first sensor and its input kind
   const char* sensor_kind;
   size_t motors;
   bool trials;               // a trial world (pop_trials.h): reset and gap, readouts r<i>_*
   bool heavy;                // the full episode is slow: the quick one on most seeds here (all 35 seeds in tasks_heldout_test)
   int max_ms;                // longest allowed micro episode
+  size_t sensors = 1;        // how many sensors the level has (p_gate: three rhythm inputs)
 };
 const Level kLevels[] = { { "p_accumulate", "micro", "pools", "evidence", "evidence_poisson", 2, true, false, 5000 }, { "p_decide", "task", "pools", "evidence", "evidence_poisson", 2, true, true, 0 },
   { "p_gamma", "micro", "lfp", "drive", "poisson", 2, false, true, 5000 },
   // p_coincide: six epochs of 1.5 s. A synchronous input has fewer independent events, so its mean rate scatters by about 1 / sqrt(events) (6 percent over 2.8 s): shorter epochs would make the matched-rate check fail on the stimulus.
-  { "p_coincide", "micro", "sync", "spikes", "sync_poisson", 2, false, false, 10000 } };
+  { "p_coincide", "micro", "sync", "spikes", "sync_poisson", 2, false, false, 10000 },
+  // p_gate: six epochs of 2.5 s (a task: no limit on the length); the quick episode is the full one (a phase swap needs its three epochs on each side)
+  { "p_gate", "task", "gate", "sa", "sinusoidal_poisson", 1, false, false, 0, 3 } };
 
 void contract( const Level& L, const std::set< std::string >& gloss )
 {
@@ -126,7 +129,7 @@ void contract( const Level& L, const std::set< std::string >& gloss )
   CHECK_MSG( h.size() >= 3 && h[ 0 ].tier == 1 && h[ 1 ].tier == 2 && h[ 2 ].tier == 3, std::string( L.id ) + ": three hint tiers" );
   CHECK_MSG( !t->default_model().empty() && !t->recipe().empty() && has_digit( t->recipe() ), std::string( L.id ) + ": default model and a recipe with the numbers" );
   CHECK_MSG( t->on_spine(), std::string( L.id ) + ": on the spine" );
-  CHECK_MSG( t->sensor_channels().size() == 1 && t->motor_channels().size() == L.motors, std::string( L.id ) + ": channels" );
+  CHECK_MSG( t->sensor_channels().size() == L.sensors && t->motor_channels().size() == L.motors, std::string( L.id ) + ": channels" );
   CHECK_MSG( t->channel_kinds().count( L.sensor ) && t->channel_kinds().at( L.sensor ).kind == L.sensor_kind, std::string( L.id ) + ": the sensor is a " + L.sensor_kind + " input" );
   CHECK_MSG( !t->metrics().empty(), std::string( L.id ) + ": a quality metric" );
   if ( std::string( L.kind ) == "micro" ) CHECK_MSG( t->duration_ms() <= L.max_ms && t->concepts_new().size() == 1, std::string( L.id ) + ": micro episode within its limit, one new concept" );
@@ -176,10 +179,10 @@ int main( int argc, char** argv )
   }
 
   const auto gloss = glossary_ids();
-  CHECK_MSG( gloss.count( "accumulation" ) && gloss.count( "decision_network" ) && gloss.count( "gamma_loop" ) && gloss.count( "coincidence" ), "the glossary lacks the Populations concepts" );
+  CHECK_MSG( gloss.count( "accumulation" ) && gloss.count( "decision_network" ) && gloss.count( "gamma_loop" ) && gloss.count( "coincidence" ) && gloss.count( "phase_gating" ), "the glossary lacks the Populations concepts" );
   const auto ids = task_ids();
   auto pos = [ & ]( const std::string& id ) { return std::find( ids.begin(), ids.end(), id ) - ids.begin(); };
-  CHECK( pos( "t_decode" ) < pos( "p_accumulate" ) && pos( "p_accumulate" ) < pos( "p_decide" ) && pos( "p_decide" ) < pos( "dx_p_decide" ) && pos( "dx_p_decide" ) < pos( "p_gamma" ) && pos( "p_gamma" ) < pos( "p_coincide" ) && pos( "p_coincide" ) < pos( "dx_p_gamma" ) );
+  CHECK( pos( "t_decode" ) < pos( "p_accumulate" ) && pos( "p_accumulate" ) < pos( "p_decide" ) && pos( "p_decide" ) < pos( "dx_p_decide" ) && pos( "dx_p_decide" ) < pos( "p_gamma" ) && pos( "p_gamma" ) < pos( "p_coincide" ) && pos( "p_coincide" ) < pos( "dx_p_gamma" ) && pos( "p_coincide" ) < pos( "p_gate" ) );
   for ( auto [ dx_id, parent ] : { std::pair< const char*, const char* >{ "dx_p_decide", "p_decide" }, { "dx_p_gamma", "p_gamma" } } )
   {
     auto dx = make_task( dx_id );
@@ -300,6 +303,43 @@ int main( int argc, char** argv )
     CHECK_MSG( g( "cc1_n" ) == 51 && g( "cc1_trials" ) == 2 && sy.first > 8.0 * std::max( sy.second, 0.05 ), "p_coincide: the synchronous correlogram has a clear peak at lag 0" );
     CHECK_MSG( a.first < 3.0 * std::max( a.second, 0.2 ), "p_coincide: the independent correlogram has no peak at lag 0" );
     CHECK_MSG( ji.first < 0.5 * sy.first, "p_coincide: the jittered correlogram's peak is lower than the synchronous one's" );
+  }
+  // p_gate: the phases the player set are read from the circuit (Engine::input_param), the layout and the finished epochs are published, and the instrument's data are there
+  {
+    Engine e;
+    CHECK( e.load( load_circuit( "p_gate" ).dump() ) );
+    CHECK_MSG( e.input_param( "sa", "phase" ) == 90.0 && e.input_param( "sb", "phase" ) == 270.0 && e.input_param( "ref", "freq_hz" ) == 40.0 && e.input_param( "sa", "amplitude" ) == 100.0, "input_param reads the phases, the frequency and the depth of a rhythm input" );
+    CHECK_MSG( std::isnan( e.input_param( "nope", "phase" ) ) && std::isnan( e.input_param( "sa", "weight" ) ), "input_param is NaN for an unknown input or key" );
+    auto t = make_task( "p_gate" );
+    t->reset( 3 );
+    for ( long k = 0; k < static_cast< long >( t->duration_ms() ); ++k ) t->step( e, 1.0 );
+    const auto r = t->body().readouts;
+    auto g = [ & ]( const std::string& k ) { return r.count( k ) ? r.at( k ) : -1e9; };
+    CHECK_MSG( g( "epochs_done" ) == 6 && g( "epoch_ms" ) == 2500.0 && g( "epochs_total" ) == 6 && g( "freq_hz" ) == 40.0 && g( "phase_a" ) == 90.0 && g( "phase_b" ) == 270.0, "p_gate publishes its layout and the phases the player set" );
+    int n_set[ 2 ] = { 0, 0 }, n_msg[ 3 ] = { 0, 0, 0 };
+    for ( int k = 0; k < 6; ++k )
+    {
+      ++n_set[ static_cast< int >( g( "ep" + std::to_string( k ) + "_setting" ) ) ];
+      ++n_msg[ static_cast< int >( g( "ep" + std::to_string( k ) + "_message" ) ) ];
+    }
+    CHECK_MSG( n_set[ 0 ] == 3 && n_set[ 1 ] == 3 && n_msg[ 0 ] == 2 && n_msg[ 1 ] == 2 && n_msg[ 2 ] == 2, "p_gate: three epochs of each setting, two of each message" );
+    CHECK_MSG( g( "gain_own_a" ) > 5.0 && g( "gain_own_b" ) < 0.35 * g( "gain_own_a" ) && g( "gain_swap_b" ) > 5.0 && g( "gain_swap_a" ) < 0.35 * g( "gain_swap_b" ), "p_gate: the published gains show the selection and its swap" );
+    double hist = 0;
+    for ( int b = 0; b < 12; ++b ) hist += g( "pho_" + std::to_string( b ) );
+    CHECK_MSG( g( "pho_n" ) > 2000 && hist == g( "pho_n" ) && g( "pho_plv" ) > 0.3 && g( "pho_plv" ) <= 1.0, "p_gate: the receiver's spike-phase histogram holds spikes and a locking value" );
+    // the receiver fires in the quiet part of the cycle, which is where the heard sender's wave peaks (phase 90 degrees peaks at -pi / 2 of the reference's coordinate, 270 at +pi / 2)
+    CHECK_MSG( std::fabs( g( "pho_mean" ) ) < 2.8 && std::fabs( g( "pho_mean" ) ) > 0.3, "p_gate: the receiver's spikes sit at one phase of the reference cycle (mean " + std::to_string( g( "pho_mean" ) ) + ")" );
+  }
+  // p_gate reads the phases from the circuit: the reference with the two phases exchanged passes too (which sender is heard is the circuit's own choice)
+  {
+    json c = load_circuit( "p_gate" );
+    for ( auto& i : c[ "inputs" ] )
+    {
+      if ( i[ "name" ] == "sa" ) i[ "phase" ] = 270.0;
+      if ( i[ "name" ] == "sb" ) i[ "phase" ] = 90.0;
+    }
+    const Result r = run_circuit( "p_gate", c, 1, "standard", false );
+    CHECK_MSG( r.score.passed && r.score.parts.at( "gain_own_b" ) > r.score.parts.at( "gain_own_a" ), "p_gate: the reference with the phases exchanged passes, and the other sender is heard: " + r.score.verdict );
   }
   // p_coincide: the generator matches the mean input rate across seeds (the level scores a floor and a ceiling at matched rates; the sync run's total rate scatters, so the match is read over seeds)
   {

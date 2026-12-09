@@ -71,6 +71,14 @@ struct Bench
     for ( auto& p : pops ) t.push_back( { { "pop", p } } );
     json input = { { "name", name }, { "kind", kind }, { "targets", t }, { "weight", weight }, { "value", 0.0 } };
     if ( kind == "evidence_poisson" ) input[ "targets_b" ] = json::array();   // (Populations: the second stream is required; the lab starts it empty)
+    if ( kind == "sinusoidal_poisson" )   // a rhythm input has no value: the lab starts it as a wave of no rate, at the frequency of the level's rhythms and phase 0
+    {
+      input.erase( "value" );
+      input[ "rate" ] = 0.0;
+      input[ "amplitude" ] = 0.0;
+      input[ "freq_hz" ] = 40.0;
+      input[ "phase" ] = 0.0;
+    }
     c[ "inputs" ].push_back( input );
     return *this;
   }
@@ -484,7 +492,7 @@ int main( int argc, char** argv )
     if ( !make_task( row.task ) ) continue;
     // seeds 1 and 2, and for the levels whose references were tuned on seeds 1-5 (the Populations synchrony levels) the held-out seeds 101-105 too: a cheat must not pass on a lucky seed
     std::vector< uint64_t > seeds = { 1, 2 };
-    if ( row.task == "p_gamma" || row.task == "p_coincide" ) seeds.insert( seeds.end(), { 101, 102, 103, 104, 105 } );
+    if ( row.task == "p_gamma" || row.task == "p_coincide" || row.task == "p_gate" ) seeds.insert( seeds.end(), { 101, 102, 103, 104, 105 } );
     for ( uint64_t seed : seeds )
     {
       Result r = run_circuit( row.task, row.circuit, seed );

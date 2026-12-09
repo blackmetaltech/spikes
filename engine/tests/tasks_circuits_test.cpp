@@ -148,9 +148,10 @@ int main( int argc, char** argv )
     // the fly mushroom body teaches sparse coding, which needs a large Kenyon-cell pool
     // (about 200 of the real ~2000); shrinking it to 60 would remove the idea the level teaches.
     // r_meanfield compares a spiking E-I network (200 + 50 cells) with its mean-field prediction: the mean field is a statement about many weak inputs, so the network cannot be 60 cells.
-    static const std::map< std::string, int > size_exceptions = { { "k_sparse", 240 }, { "fly_mb", 240 }, { "r_meanfield", 260 }, { "a_signs", 150 }, { "a_gain", 150 }, { "p_accumulate", 80 }, { "p_decide", 100 }, { "p_gamma", 500 } };
+    static const std::map< std::string, int > size_exceptions = { { "k_sparse", 240 }, { "fly_mb", 240 }, { "r_meanfield", 260 }, { "a_signs", 150 }, { "a_gain", 150 }, { "p_accumulate", 80 }, { "p_decide", 100 }, { "p_gamma", 500 }, { "p_gate", 320 } };
     // p_gamma is a rhythm of a population of 400 pyramidal cells and 100 interneurons: a rhythm made by a loop needs many inputs per cell (Borgers and Kopell 2003), and runs of 200 cells gave no clear peak (research/populations.md 6.1).
     // p_accumulate and p_decide are about what POOLS of spiking cells do together: the noise of a pool averages over its cells, and pools of 20 cells ramped erratically in the feasibility run (research/populations.md 6.3).
+    // p_gate is about which of two senders a receiving POOL hears by the phase of its inhibition: the pooled input of 100 relay cells per sender and the 100 receiver cells average the Poisson noise of the waves (the feasibility run, research/populations.md section 10, used 100, 100 and 20 inhibitory cells; I did not find a smaller network that selects, and did not look hard).
     // a_signs and a_gain give the measured compass wiring of the Atlas wing (148 cells, 9,487 connections, locked): the level is about that wiring, and cutting it down would change the question.
     int cap = t->level_kind() == "boss" ? 120 : 60;
     if ( auto e = size_exceptions.find( id ); e != size_exceptions.end() ) cap = e->second;
