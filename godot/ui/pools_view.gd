@@ -126,39 +126,43 @@ static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
 	if t == null or t.sim == null or t.task == null: BodyViews._empty(c, r, "Build the pools: the decision appears here."); return
 	var pools := pool_cells(t)
 	var done := trials(t); var total := trial_count(t)
-	var wide := r.size.x >= 600.0
-	var strip_h := _strip_h(total, r.size.x, fz) if r.size.y >= 240.0 else 0.0
+	var compact := is_compact(r, fz)   # a short panel (a 1280x800 window): the figures stay, the footnotes, the strip of dots and the numbers beside the points go
+	var wide := r.size.x >= 600.0 or (compact and r.size.x >= 380.0)
+	var strip_h := _strip_h(total, r.size.x, fz) if r.size.y >= (290.0 if compact else 240.0) else 0.0
 	var main := Rect2(r.position.x, r.position.y, r.size.x, r.size.y - strip_h - (6.0 if strip_h > 0.0 else 0.0))
 	var left: Rect2; var right: Rect2
 	if wide:
-		var lw := main.size.x * 0.58
+		var lw := main.size.x * (0.54 if compact else 0.58)
 		left = Rect2(main.position.x, main.position.y, lw - 8.0, main.size.y); right = Rect2(main.position.x + lw + 8.0, main.position.y, main.size.x - lw - 8.0, main.size.y)
 	else:
 		left = Rect2(main.position.x, main.position.y, main.size.x, main.size.y * 0.55); right = Rect2(main.position.x, main.position.y + main.size.y * 0.55 + 4.0, main.size.x, main.size.y * 0.45 - 4.0)
-	var drawn := _trial_panel(c, t, left, pools, fz)
+	var drawn := _trial_panel(c, t, left, pools, fz, compact)
 	last = {"trial": shown_trial(t), "spikes": drawn, "cells_a": (pools["a"] as PackedInt32Array).size(), "cells_b": (pools["b"] as PackedInt32Array).size(), "finished": done.size(),
 		"psychometric": psychometric(done).size(), "reaction": reaction(done).size(), "rect": r}
-	if wide: _curves(c, done, right, fz, true)
-	else: _curves(c, done, right, fz, false)
+	_curves(c, t, done, right, fz, wide, compact)
 	if strip_h > 0.0: _dots(c, t, done, total, Rect2(r.position.x, r.end.y - strip_h, r.size.x, strip_h), fz)
 
+## True when the rect is too short for the whole figure at this text size.
+static func is_compact(r: Rect2, fz: int) -> bool: return r.size.y < float(fz) * 21.0 or r.size.x < 600.0
+
 ## The raster of the shown trial with the pool rates under it.
-static func _trial_panel(c: Control, t: Telemetry, r: Rect2, pools: Dictionary, fz: int) -> int:
+static func _trial_panel(c: Control, t: Telemetry, r: Rect2, pools: Dictionary, fz: int, compact := false) -> int:
 	var ti := shown_trial(t)
 	var lab_w := 24.0
-	var head := float(fz) + 6.0
-	var ras_h := maxf((r.size.y - head) * 0.5, 30.0)
+	var tz := Kit.fs(16)
+	var head := float(tz) + 6.0
+	var ras_h := maxf((r.size.y - head) * 0.5, 30.0) if not compact else maxf((r.size.y - head - float(fz) - 12.0) * 0.46, 30.0)
 	var R := Rect2(r.position.x + lab_w, r.position.y + head, r.size.x - lab_w - 4.0, ras_h)
-	var Q := Rect2(R.position.x, R.end.y + 6.0, R.size.x, maxf(r.end.y - R.end.y - 6.0 - float(fz) * 2.0 - 10.0, MIN_PLOT_H * 0.5))
+	var Q := Rect2(R.position.x, R.end.y + 6.0, R.size.x, maxf(r.end.y - R.end.y - 6.0 - float(fz) * 2.0 - 14.0, MIN_PLOT_H * 0.5) if not compact else maxf(r.end.y - R.end.y - 6.0 - float(fz) - 8.0, 30.0))
 	var t0 := float(ti) * TRIAL_MS
-	c.draw_string(Gfx.serif_italic(), Vector2(r.position.x, r.position.y + float(fz)), Kit.fit_words(Gfx.serif_italic(), "Trial %d of %d" % [ti + 1, trial_count(t)], r.size.x, fz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
+	c.draw_string(Gfx.serif_italic(), Vector2(r.position.x, r.position.y + float(tz)), Kit.fit_words(Gfx.serif_italic(), "Trial %d of %d" % [ti + 1, trial_count(t)], r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
 	for P in [R, Q]:   # the paper, and the reset and the gap shaded quietly
 		c.draw_rect(P, Color(Gfx.SHEET, 0.9))
 		c.draw_rect(Rect2(P.position.x, P.position.y, _x(R, RESET_MS) - P.position.x, P.size.y), Color(Kit.INK, 0.10))
 		c.draw_rect(Rect2(_x(R, RESET_MS), P.position.y, _x(R, RESET_MS + GAP_MS) - _x(R, RESET_MS), P.size.y), Color(Kit.INK, 0.04))
 		c.draw_line(Vector2(_x(R, RESET_MS + GAP_MS), P.position.y), Vector2(_x(R, RESET_MS + GAP_MS), P.end.y), Color(Kit.INK, 0.35), 1.0)
 		c.draw_rect(P, Kit.INK, false, 1.2)
-	var cap := Gfx.serif_italic(); var tf := maxi(fz - 3, 11)
+	var cap := Gfx.serif_italic(); var tf := fz
 	c.draw_string(cap, Vector2(R.position.x + 3.0, R.position.y + float(tf) + 1.0), "reset", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Color(Kit.INK_SOFT, 0.8))
 	c.draw_string(cap, Vector2(_x(R, RESET_MS + GAP_MS) + 4.0, R.position.y + float(tf) + 1.0), "evidence", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Color(Kit.INK_SOFT, 0.8))
 	var cols := {"a": Kit.exc(), "b": Kit.MOTOR}
@@ -198,91 +202,158 @@ static func _trial_panel(c: Control, t: Telemetry, r: Rect2, pools: Dictionary, 
 		var line := PackedVector2Array()
 		for b in known: line.append(Vector2(_x(R, (float(b) + 0.5) * BIN_MS), Q.end.y - Q.size.y * clampf(sm[b] / hi, 0.0, 1.0)))
 		if line.size() > 1: c.draw_polyline(line, cols[key], 2.2, true)
-	c.draw_string(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), "Hz per cell, to %d" % int(hi), HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
+	var hzt := "Hz per cell, to %d" % int(hi); var hzw := Fonts.regular.get_string_size(hzt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x
+	if hzw + 150.0 < Q.size.x: c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), hzt, HORIZONTAL_ALIGNMENT_CENTER, Q.size.x, tf, Kit.TEXT_SOFT)   # centred in the axis row, off the curves
+	else:   # a narrow panel: no room between "0" and "750 ms", so the scale goes in the top left corner on a paper halo (the rates start low and late)
+		c.draw_string_outline(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), hzt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, 5, Color(Gfx.SHEET, 0.95))
+		c.draw_string(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), hzt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.end.x - 80.0, Q.end.y + float(tf) + 2.0), "%d ms" % int(TRIAL_MS), HORIZONTAL_ALIGNMENT_RIGHT, 80.0, tf, Kit.TEXT_SOFT)
-	var fy := r.end.y - 2.0
-	c.draw_string(cap, Vector2(r.position.x, fy), Kit.fit_words(cap, "dashed: the bound a pool must hold to commit", r.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
+	if not compact:
+		c.draw_string(cap, Vector2(r.position.x, r.end.y - 2.0), Kit.fit_words(cap, "dashed: the bound a pool must hold to commit", r.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
 	return drawn
 
 ## A small plot of points against the sizes of coherence that the trials had. `pts`: [{c, y, label}], y in 0..1 of the axis.
-static func _plot(c: Control, P: Rect2, pts: Array, ytop: String, title_w: float, chance: bool, fz: int, empty_msg: String) -> void:
+static func _plot(c: Control, P: Rect2, pts: Array, slots: Array, ytop: String, title_w: float, chance: bool, fz: int, empty_msg: String, compact := false) -> void:
 	c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
-	var tf := maxi(fz - 3, 11)
+	var tf := fz
 	if chance:
 		var yy := P.end.y - P.size.y * 0.5
 		Gfx.dashed(c, PackedVector2Array([Vector2(P.position.x, yy), Vector2(P.end.x, yy)]), Color(Kit.INK, 0.5), 1.0, 5.0, 4.0)
 		c.draw_string(Fonts.regular, Vector2(P.end.x - 4.0 - P.size.x * 0.6, yy - 3.0), "chance", HORIZONTAL_ALIGNMENT_RIGHT, P.size.x * 0.6, tf, Kit.TEXT_SOFT)
 	var hw := Fonts.regular.get_string_size(ytop, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x   # the scale of the top edge, at the right end of the title line (the points may reach the top)
 	if title_w + hw + 12.0 < P.size.x: c.draw_string(Fonts.regular, Vector2(P.end.x - hw, P.position.y - 4.0), ytop, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
-	if pts.is_empty():
-		c.draw_string(Gfx.serif_italic(), Vector2(P.position.x + 6.0, P.get_center().y + float(tf)), Kit.fit_words(Gfx.serif_italic(), empty_msg, P.size.x - 12.0, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
-		return
-	var n := pts.size(); var line := PackedVector2Array()
-	for k in n:
-		var x := P.position.x + P.size.x * (float(k) + 0.5) / float(n)
-		var y := P.end.y - 7.0 - (P.size.y - 14.0) * clampf(float(pts[k]["y"]), 0.0, 1.0)   # a little room inside the frame at both ends
-		line.append(Vector2(x, y))
+	else:   # no room on the title line: the scale goes inside the frame at the top right (the reaction curve falls, so the corner is free), on a paper halo (the points are drawn over it)
+		c.draw_string_outline(Fonts.regular, Vector2(P.end.x - hw - 5.0, P.position.y + float(tf) + 1.0), ytop, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, 5, Color(Gfx.SHEET, 0.95))
+		c.draw_string(Fonts.regular, Vector2(P.end.x - hw - 5.0, P.position.y + float(tf) + 1.0), ytop, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
+	var ns := maxi(slots.size(), pts.size())
+	var line := PackedVector2Array(); var at := {}   # slot index -> point position
+	for k in ns:
+		var x := P.position.x + P.size.x * (float(k) + 0.5) / float(ns)
 		c.draw_line(Vector2(x, P.end.y), Vector2(x, P.end.y + 4.0), Kit.INK, 1.0)
-		c.draw_string(Fonts.regular, Vector2(x - 24.0, P.end.y + float(tf) + 5.0), pct(float(pts[k]["c"])), HORIZONTAL_ALIGNMENT_CENTER, 48.0, tf, Kit.TEXT_SOFT)
+		if k < slots.size(): c.draw_string(Fonts.regular, Vector2(x - 24.0, P.end.y + float(tf) + 5.0), pct(float(slots[k])), HORIZONTAL_ALIGNMENT_CENTER, 48.0, tf, Kit.TEXT_SOFT)
+	var placed := []
+	for q in pts:
+		var k := _slot_of(slots, float(q["c"])) if not slots.is_empty() else placed.size()
+		var x := P.position.x + P.size.x * (float(k) + 0.5) / float(ns)
+		var y := P.end.y - 7.0 - (P.size.y - 14.0) * clampf(float(q["y"]), 0.0, 1.0)   # a little room inside the frame at both ends
+		placed.append(k); line.append(Vector2(x, y)); at[k] = true
+		if slots.is_empty(): c.draw_string(Fonts.regular, Vector2(x - 24.0, P.end.y + float(tf) + 5.0), pct(float(q["c"])), HORIZONTAL_ALIGNMENT_CENTER, 48.0, tf, Kit.TEXT_SOFT)
+	for k in slots.size():   # the coherences the run still has to show: a faint hollow marker on the axis, so the frame is not empty
+		if at.has(k): continue
+		var x := P.position.x + P.size.x * (float(k) + 0.5) / float(ns)
+		c.draw_arc(Vector2(x, P.end.y - 7.0), 4.5, 0.0, TAU, 16, Color(Kit.INK, 0.35), 1.2, true)
+	if pts.is_empty():
+		var msg := Kit.fit_words(Gfx.serif_italic(), empty_msg, P.size.x - 12.0, tf)
+		c.draw_string(Gfx.serif_italic(), Vector2(P.position.x + 6.0, P.get_center().y), msg, HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
+		return
 	if line.size() > 1: c.draw_polyline(line, Kit.INK, 1.4, true)
-	for k in n:
+	for k in line.size():
 		c.draw_circle(line[k], 5.0, Kit.GAMBOGE); c.draw_arc(line[k], 5.0, 0.0, TAU, 20, Kit.INK, 1.2, true)
-		var low := line[k].y - P.position.y < float(tf) * 2.4   # a point near the top keeps its label under it, clear of the plot's own caption
-		c.draw_string(Fonts.regular, Vector2(line[k].x - 30.0, line[k].y + (float(tf) + 6.0 if low else -8.0)), str(pts[k]["label"]), HORIZONTAL_ALIGNMENT_CENTER, 60.0, tf, Kit.TEXT)
+	var taken := []   # the label rectangles already placed
+	for k in (0 if compact else line.size()):   # the label goes to the side of the point where the line is not (above, left or right of it, else under it)
+		var txt := str(pts[k]["label"])
+		var tw := Fonts.regular.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x
+		var best := Rect2(); var bs := INF
+		var cands := [Vector2(-tw - 8.0, -8.0 - float(tf)), Vector2(-tw * 0.5, -8.0 - float(tf)), Vector2(8.0, -8.0 - float(tf)), Vector2(-tw - 8.0, 6.0), Vector2(8.0, 6.0), Vector2(-tw * 0.5, 7.0)]
+		for o in cands:
+			var rc := Rect2(line[k] + o, Vector2(tw, float(tf) + 2.0))
+			var sc := 0.0
+			if rc.position.x < P.position.x + 2.0 or rc.end.x > P.end.x - 2.0 or rc.position.y < P.position.y + 2.0 or rc.end.y > P.end.y - 2.0: sc += 100.0
+			for j in line.size() - 1:   # the line, sampled
+				for u in 9:
+					if rc.grow(2.0).has_point(line[j].lerp(line[j + 1], float(u) / 8.0)): sc += 4.0
+			for j in line.size():
+				if j != k and rc.grow(4.0).has_point(line[j]): sc += 20.0
+			for o2 in taken:
+				if rc.grow(6.0).intersects(o2): sc += 30.0
+			if sc < bs: bs = sc; best = rc
+		taken.append(best)
+		c.draw_string(Fonts.regular, Vector2(best.position.x, best.end.y - 3.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT)
+
+## The index of a coherence in the sorted slots (the nearest one).
+static func _slot_of(slots: Array, v: float) -> int:
+	var b := 0; var bd := INF
+	for k in slots.size():
+		if absf(float(slots[k]) - v) < bd: bd = absf(float(slots[k]) - v); b = k
+	return b
+
+## The coherences each task plans (the schedule is in the engine task; the view only needs it to show what is still to come).
+const PLANNED := {"p_accumulate": [0.25, 0.6], "p_decide": [0.0, 0.04, 0.12, 0.3, 0.7], "dx_p_decide": [0.0, 0.04, 0.12, 0.3, 0.7]}
+
+## The sorted coherences of a plot: the planned ones (without zero when `no_zero`) and any a finished trial had.
+static func slots_for(t: Telemetry, pts: Array, no_zero: bool) -> Array:
+	var out := []
+	var planned: Array = PLANNED.get(t.task_id if t != null else "", [])
+	for c0 in planned:
+		if no_zero and float(c0) == 0.0: continue
+		out.append(float(c0))
+	for q in pts:
+		var have := false
+		for o in out: have = have or absf(float(o) - float(q["c"])) < 0.0005
+		if not have: out.append(float(q["c"]))
+	out.sort()
+	return out
 
 ## The psychometric plot over the reaction-time plot (wide) or side by side (narrow).
-static func _curves(c: Control, done: Array, r: Rect2, fz: int, stacked: bool) -> void:
-	var tf := maxi(fz - 3, 11); var lab := float(tf) + 10.0
+static func _curves(c: Control, t: Telemetry, done: Array, r: Rect2, fz: int, stacked: bool, compact := false) -> void:
+	var tf := fz; var tz := Kit.fs(16); var lab := float(tf) + (6.0 if compact else 10.0)
 	var A: Rect2; var B: Rect2
 	if stacked:
-		var h := (r.size.y - 2.0 * float(fz) - 4.0 * lab) * 0.5
-		h = maxf(h, MIN_PLOT_H * 0.7)
-		A = Rect2(r.position.x + 4.0, r.position.y + float(fz) + 4.0, r.size.x - 8.0, h)
-		B = Rect2(A.position.x, A.end.y + lab + float(fz) + 6.0, A.size.x, maxf(r.end.y - (A.end.y + lab + float(fz) + 6.0) - lab - 2.0, MIN_PLOT_H * 0.7))
+		var h := maxf((r.size.y - float(tz) - 4.0 - (lab + float(tz) + 6.0) - lab - 2.0) * 0.5, 24.0 if compact else MIN_PLOT_H * 0.7)
+		A = Rect2(r.position.x + 4.0, r.position.y + float(tz) + 4.0, r.size.x - 8.0, h)
+		B = Rect2(A.position.x, A.end.y + lab + float(tz) + 6.0, A.size.x, maxf(r.end.y - (A.end.y + lab + float(tz) + 6.0) - lab - 2.0, 24.0 if compact else MIN_PLOT_H * 0.7))
 	else:
 		var w := (r.size.x - 12.0) * 0.5
-		A = Rect2(r.position.x + 2.0, r.position.y + float(fz) + 4.0, w, r.size.y - float(fz) - 4.0 - lab - 2.0)
+		A = Rect2(r.position.x + 2.0, r.position.y + float(tz) + 4.0, w, r.size.y - float(tz) - 4.0 - lab - 2.0)
 		B = Rect2(A.end.x + 8.0, A.position.y, w, A.size.y)
 	var cap := Gfx.serif_italic()
-	var ta := "Right choices by coherence"; var tb := "Time to commit by coherence"
-	c.draw_string(cap, Vector2(A.position.x, A.position.y - 4.0), ta, HORIZONTAL_ALIGNMENT_LEFT, A.size.x, fz, Kit.TEXT)
+	var ta := "Right choices" if compact else "Right choices by coherence"; var tb := "Time to commit" if compact else "Time to commit by coherence"
+	c.draw_string(cap, Vector2(A.position.x, A.position.y - 4.0), ta, HORIZONTAL_ALIGNMENT_LEFT, A.size.x, tz, Kit.TEXT)
 	var pm := []
 	for q in psychometric(done): pm.append({"c": q["c"], "y": float(q["k"]) / float(q["n"]), "label": "%d/%d" % [q["k"], q["n"]]})
-	_plot(c, A, pm, "top: all right", cap.get_string_size(ta, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x, true, fz, "No trial has finished yet." if done.is_empty() else "No trial with a right answer yet.")
-	c.draw_string(cap, Vector2(B.position.x, B.position.y - 4.0), tb, HORIZONTAL_ALIGNMENT_LEFT, B.size.x, fz, Kit.TEXT)
+	_plot(c, A, pm, slots_for(t, pm, true), "top: all right", cap.get_string_size(ta, HORIZONTAL_ALIGNMENT_LEFT, -1, tz).x, true, fz, "No trial has finished yet." if done.is_empty() else "No trial with a right answer yet.", compact and A.size.y < 80.0)
+	c.draw_string(cap, Vector2(B.position.x, B.position.y - 4.0), tb, HORIZONTAL_ALIGNMENT_LEFT, B.size.x, tz, Kit.TEXT)
 	var rc := reaction(done); var rmax := 100.0
 	for q in rc: rmax = maxf(rmax, float(q["rt"]))
 	rmax = ceilf(rmax * 1.15 / 100.0) * 100.0
 	var rp := []
 	for q in rc: rp.append({"c": q["c"], "y": float(q["rt"]) / rmax, "label": "%d" % int(roundf(float(q["rt"])))})
-	_plot(c, B, rp, "top: %d ms" % int(rmax), cap.get_string_size(tb, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x, false, fz, "No trial has finished yet." if done.is_empty() else "No pool has committed yet.")
+	_plot(c, B, rp, slots_for(t, rp, false), "top: %d ms" % int(rmax), cap.get_string_size(tb, HORIZONTAL_ALIGNMENT_LEFT, -1, tz).x, false, fz, "No trial has finished yet." if done.is_empty() else "No pool has committed yet.", compact and B.size.y < 80.0)
 
 const DOT := 11.0
 
-## Height of the strip of dots: the rows the dots need at this width, and a line for what the dots mean.
+## The strip of dots: one row when the dots fit at their size or a little smaller, else two even rows. {per_row, step, dot, rows}
+static func _dot_geom(total: int, width: float) -> Dictionary:
+	var avail := width - 12.0
+	var step := minf(DOT + 4.0, avail / float(maxi(total, 1)))
+	var rows := 1
+	if step < 9.0: rows = 2; step = minf(DOT + 4.0, avail / float(maxi(int(ceilf(float(total) / 2.0)), 1)))
+	return {"per_row": maxi(int(ceilf(float(total) / float(rows))), 1), "step": step, "dot": minf(DOT, step - 3.0), "rows": rows}
+
+## Height of the strip of dots: its rows, and a line for what the dots mean.
 static func _strip_h(total: int, width: float, fz: int) -> float:
-	var per_row := maxi(int((width - 12.0) / (DOT + 4.0)), 1)
-	return float(int(ceilf(float(total) / float(per_row)))) * (DOT + 6.0) + float(maxi(fz - 3, 11)) + 8.0
+	return float(_dot_geom(total, width)["rows"]) * (DOT + 6.0) + float(fz) + 8.0
 
 ## One dot per trial: right (filled), wrong (crossed), no commitment (hollow), a choice at zero coherence (grey: there is no right answer); not yet run: a faint point.
 static func _dots(c: Control, t: Telemetry, done: Array, total: int, r: Rect2, fz: int) -> void:
-	var tf := maxi(fz - 3, 11); var cap := Gfx.serif_italic()
-	var step := DOT + 4.0
-	var per_row := maxi(int((r.size.x - 12.0) / step), 1)
+	var tf := fz; var cap := Gfx.serif_italic()
+	var g := _dot_geom(total, r.size.x)
+	var step: float = g["step"]; var per_row: int = g["per_row"]; var dot: float = g["dot"]
 	var shown := shown_trial(t)
 	for k in total:
-		var p := Vector2(r.position.x + 6.0 + DOT * 0.5 + float(k % per_row) * step, r.position.y + 4.0 + DOT * 0.5 + float(k / per_row) * (DOT + 6.0))
+		var p := Vector2(r.position.x + 6.0 + dot * 0.5 + float(k % per_row) * step, r.position.y + 4.0 + DOT * 0.5 + float(k / per_row) * (DOT + 6.0))
 		if k >= done.size():
 			c.draw_circle(p, 1.8, Color(Kit.INK, 0.3))
 		else:
 			var q: Dictionary = done[k]
-			if int(q["choice"]) < 0: c.draw_arc(p, DOT * 0.5 - 0.5, 0.0, TAU, 16, Kit.INK, 1.4, true)
-			elif int(q["ok"]) == 1: c.draw_circle(p, DOT * 0.5, Kit.success()); c.draw_arc(p, DOT * 0.5, 0.0, TAU, 16, Kit.INK, 1.0, true)
+			if int(q["choice"]) < 0: c.draw_arc(p, dot * 0.5 - 0.5, 0.0, TAU, 16, Kit.INK, 1.4, true)
+			elif int(q["ok"]) == 1: c.draw_circle(p, dot * 0.5, Kit.success()); c.draw_arc(p, dot * 0.5, 0.0, TAU, 16, Kit.INK, 1.0, true)
 			elif int(q["ok"]) == 0:
-				c.draw_circle(p, DOT * 0.5, Color(Gfx.SHEET, 0.9)); c.draw_arc(p, DOT * 0.5, 0.0, TAU, 16, Kit.RED, 1.6, true)
-				c.draw_line(p + Vector2(-3, -3), p + Vector2(3, 3), Kit.RED, 1.6); c.draw_line(p + Vector2(-3, 3), p + Vector2(3, -3), Kit.RED, 1.6)
-			else: c.draw_circle(p, DOT * 0.5 - 1.0, Color(Kit.INK, 0.35))
-		if k == shown: c.draw_arc(p, DOT * 0.5 + 3.0, 0.0, TAU, 20, Kit.GAMBOGE, 1.6, true)
-	var legend := "filled: right. crossed: wrong. hollow: no commitment. grey: no right answer."
+				var x := dot * 0.27
+				c.draw_circle(p, dot * 0.5, Color(Gfx.SHEET, 0.9)); c.draw_arc(p, dot * 0.5, 0.0, TAU, 16, Kit.RED, 1.6, true)
+				c.draw_line(p + Vector2(-x, -x), p + Vector2(x, x), Kit.RED, 1.6); c.draw_line(p + Vector2(-x, x), p + Vector2(x, -x), Kit.RED, 1.6)
+			else: c.draw_circle(p, dot * 0.5 - 1.0, Color(Kit.INK, 0.35))
+		if k == shown: c.draw_arc(p, dot * 0.5 + 3.0, 0.0, TAU, 20, Kit.GAMBOGE, 1.6, true)
+	var legend := "filled: right. crossed: wrong. hollow: none. grey: no right answer."
 	c.draw_string(cap, Vector2(r.position.x + 6.0, r.end.y - 3.0), Kit.fit_words(cap, legend, r.size.x - 12.0, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0, tf, Kit.TEXT_SOFT)
