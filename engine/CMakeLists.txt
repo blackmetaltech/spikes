@@ -146,7 +146,7 @@ if(SPIKE_BUILD_TESTS)
       continue()
     endif()
     if(name STREQUAL "tasks_heldout_test")  # held-out-seed robustness of the two spinal levels that used to be marginal: one CTest entry per level
-      foreach(task stretch_reflex boss_spinal_sprint p_accumulate p_decide)
+      foreach(task stretch_reflex boss_spinal_sprint p_accumulate p_decide p_gamma p_coincide)
         add_test(NAME ${name}_${task} COMMAND ${name} ${task} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(${name}_${task} PROPERTIES TIMEOUT 3000)
       endforeach()

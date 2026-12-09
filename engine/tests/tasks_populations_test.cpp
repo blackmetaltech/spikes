@@ -1,11 +1,11 @@
-// The Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md, research/populations.md): p_accumulate, p_decide and the case dx_p_decide.
+// The Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md, research/populations.md): p_accumulate, p_decide, p_gamma, p_coincide and the cases dx_p_decide and dx_p_gamma.
 //
 //   tasks_populations_test                       the CTest
 //   tasks_populations_test run <task> <circuit.json> [seeds=1,2,3] [mode=standard] [quick]   tuning aid: score one circuit, print parts and verdict
 //
 // Per level: the v0.3 contract (level kind, chapter, concepts that exist in the game's glossary, three hint tiers, a notebook entry with a DOI, a default model, a recipe, a quick episode no longer than
 // the full one), the honesty contract (no digit in any verdict or hint of tiers 1-3), the reference passes seeds 1-5 and 101-105 in guided, standard and researcher mode (p_decide: the quick episode on
-// every seed, the full one on some, the whole 35 seeds x 3 modes are in tasks_heldout_test and tasks_quick_full_test), the quick and the full episode agree, it is deterministic, a circuit with every
+// every seed, the full one on some, the whole 35 seeds x 3 modes are in tasks_heldout_test and tasks_quick_full_test; p_gamma likewise: its full episode is 3.5 s of a thousand-cell-class network), the quick and the full episode agree, it is deterministic, a circuit with every
 // weight 0 and the empty bench fail. The reference leaves nothing between trials: no spike in the last 30 ms of every silent gap. The cheap circuits that must fail are in cheap_rows_p.inc.
 #include <chrono>
 #include <cctype>
@@ -96,15 +96,25 @@ struct Level
 {
   const char* id;
   const char* kind;
+  const char* view;          // the body view of the chapter that draws the level
+  const char* sensor;        // the one sensor and its input kind
+  const char* sensor_kind;
+  size_t motors;
+  bool trials;               // a trial world (pop_trials.h): reset and gap, readouts r<i>_*
+  bool heavy;                // the full episode is slow: the quick one on most seeds here (all 35 seeds in tasks_heldout_test)
+  int max_ms;                // longest allowed micro episode
 };
-const Level kLevels[] = { { "p_accumulate", "micro" }, { "p_decide", "task" } };
+const Level kLevels[] = { { "p_accumulate", "micro", "pools", "evidence", "evidence_poisson", 2, true, false, 5000 }, { "p_decide", "task", "pools", "evidence", "evidence_poisson", 2, true, true, 0 },
+  { "p_gamma", "micro", "lfp", "drive", "poisson", 2, false, true, 5000 },
+  // p_coincide: six epochs of 1.5 s. A synchronous input has fewer independent events, so its mean rate scatters by about 1 / sqrt(events) (6 percent over 2.8 s): shorter epochs would make the matched-rate check fail on the stimulus.
+  { "p_coincide", "micro", "sync", "spikes", "sync_poisson", 2, false, false, 10000 } };
 
 void contract( const Level& L, const std::set< std::string >& gloss )
 {
   auto t = make_task( L.id );
   CHECK_MSG( t != nullptr, std::string( "unknown task " ) + L.id );
   if ( !t ) return;
-  CHECK_MSG( t->chapter() == "populations" && t->view() == "pools", std::string( L.id ) + ": chapter and view" );
+  CHECK_MSG( t->chapter() == "populations" && t->view() == L.view, std::string( L.id ) + ": chapter and view" );
   CHECK_MSG( t->level_kind() == L.kind, std::string( L.id ) + ": level_kind " + t->level_kind() );
   CHECK_MSG( !t->title().empty() && !t->brief().empty(), std::string( L.id ) + ": title and brief" );
   CHECK_MSG( t->quick_duration_ms() <= t->duration_ms() + 1e-9 && t->quick_duration_ms() > 0, std::string( L.id ) + ": quick episode" );
@@ -115,10 +125,10 @@ void contract( const Level& L, const std::set< std::string >& gloss )
   CHECK_MSG( h.size() >= 3 && h[ 0 ].tier == 1 && h[ 1 ].tier == 2 && h[ 2 ].tier == 3, std::string( L.id ) + ": three hint tiers" );
   CHECK_MSG( !t->default_model().empty() && !t->recipe().empty() && has_digit( t->recipe() ), std::string( L.id ) + ": default model and a recipe with the numbers" );
   CHECK_MSG( t->on_spine(), std::string( L.id ) + ": on the spine" );
-  CHECK_MSG( t->sensor_channels().size() == 1 && t->motor_channels().size() == 2, std::string( L.id ) + ": channels" );
-  CHECK_MSG( t->channel_kinds().count( "evidence" ) && t->channel_kinds().at( "evidence" ).kind == "evidence_poisson", std::string( L.id ) + ": the sensor is an evidence_poisson input" );
+  CHECK_MSG( t->sensor_channels().size() == 1 && t->motor_channels().size() == L.motors, std::string( L.id ) + ": channels" );
+  CHECK_MSG( t->channel_kinds().count( L.sensor ) && t->channel_kinds().at( L.sensor ).kind == L.sensor_kind, std::string( L.id ) + ": the sensor is a " + L.sensor_kind + " input" );
   CHECK_MSG( !t->metrics().empty(), std::string( L.id ) + ": a quality metric" );
-  if ( std::string( L.kind ) == "micro" ) CHECK_MSG( t->duration_ms() <= 5000 && t->concepts_new().size() == 1, std::string( L.id ) + ": micro episode <= 5 s, one new concept" );
+  if ( std::string( L.kind ) == "micro" ) CHECK_MSG( t->duration_ms() <= L.max_ms && t->concepts_new().size() == 1, std::string( L.id ) + ": micro episode within its limit, one new concept" );
 }
 
 /// The spikes of the last 30 ms of every gap: the reset and the silence must have cleared the pools.
@@ -165,13 +175,14 @@ int main( int argc, char** argv )
   }
 
   const auto gloss = glossary_ids();
-  CHECK_MSG( gloss.count( "accumulation" ) && gloss.count( "decision_network" ), "the glossary lacks the Populations concepts" );
+  CHECK_MSG( gloss.count( "accumulation" ) && gloss.count( "decision_network" ) && gloss.count( "gamma_loop" ) && gloss.count( "coincidence" ), "the glossary lacks the Populations concepts" );
   const auto ids = task_ids();
   auto pos = [ & ]( const std::string& id ) { return std::find( ids.begin(), ids.end(), id ) - ids.begin(); };
-  CHECK( pos( "t_decode" ) < pos( "p_accumulate" ) && pos( "p_accumulate" ) < pos( "p_decide" ) && pos( "p_decide" ) < pos( "dx_p_decide" ) );
+  CHECK( pos( "t_decode" ) < pos( "p_accumulate" ) && pos( "p_accumulate" ) < pos( "p_decide" ) && pos( "p_decide" ) < pos( "dx_p_decide" ) && pos( "dx_p_decide" ) < pos( "p_gamma" ) && pos( "p_gamma" ) < pos( "p_coincide" ) && pos( "p_coincide" ) < pos( "dx_p_gamma" ) );
+  for ( auto [ dx_id, parent ] : { std::pair< const char*, const char* >{ "dx_p_decide", "p_decide" }, { "dx_p_gamma", "p_gamma" } } )
   {
-    auto dx = make_task( "dx_p_decide" );
-    CHECK_MSG( dx && dx->level_kind() == "diagnosis" && dx->parent() == "p_decide" && dx->chapter() == "populations" && !dx->on_spine(), "dx_p_decide: a diagnosis case of p_decide in the chapter" );
+    auto dx = make_task( dx_id );
+    CHECK_MSG( dx && dx->level_kind() == "diagnosis" && dx->parent() == parent && dx->chapter() == "populations" && !dx->on_spine(), std::string( dx_id ) + ": a diagnosis case of " + parent + " in the chapter" );
   }
 
   std::printf( "%-14s %6s %8s %s\n", "level", "cells", "check_s", "reference" );
@@ -181,12 +192,12 @@ int main( int argc, char** argv )
     const json ref = load_circuit( L.id );
     int cells = 0;
     for ( auto& p : ref[ "populations" ] ) cells += p[ "n" ].get< int >();
-    const bool decide = std::string( L.id ) == "p_decide";
+    const bool heavy = L.heavy;
     int passes = 0, runs = 0;
     for ( const char* mode : { "guided", "standard", "researcher" } )
       for ( uint64_t seed : { 1, 2, 3, 4, 5, 101, 102, 103, 104, 105 } )
       {
-        const bool quick = decide && !( seed == 1 || seed == 101 );   // the full p_decide episode takes about 5 s: two seeds per mode here, all 35 seeds in tasks_heldout_test
+        const bool quick = heavy && !( seed == 1 || seed == 101 );   // the full p_decide episode takes about 5 s (p_gamma about 3 s): two seeds per mode here, all 35 seeds in tasks_heldout_test
         Result r = run_circuit( L.id, ref, seed, mode, quick );
         CHECK_MSG( r.loaded, std::string( L.id ) + ": reference does not load: " + r.error );
         ++runs;
@@ -218,8 +229,12 @@ int main( int argc, char** argv )
       const Result er = run_circuit( L.id, empty, 1, "standard", true );
       if ( er.loaded ) CHECK_MSG( er.score.value == 0.0 && er.score.parts.count( "criteria_met" ) && er.score.parts.at( "criteria_met" ) == 0.0, std::string( L.id ) + ": the empty bench scores " + std::to_string( er.score.value ) );
     }
-    const int gap = gap_spikes( ref, L.id, 1 );
-    CHECK_MSG( gap >= 0 && gap <= 20, std::string( L.id ) + ": the pools are not cleared between trials: " + std::to_string( gap ) + " spikes in the last 30 ms of the gaps" );
+    int gap = -1;
+    if ( L.trials )
+    {
+      gap = gap_spikes( ref, L.id, 1 );
+      CHECK_MSG( gap >= 0 && gap <= 20, std::string( L.id ) + ": the pools are not cleared between trials: " + std::to_string( gap ) + " spikes in the last 30 ms of the gaps" );
+    }
     std::printf( "%-14s %6d %8.2f %d/%d  (spikes in the late gaps of the quick episode: %d)\n", L.id, cells, check_s, passes, runs, gap );
     CHECK_MSG( check_s < 8.0, std::string( L.id ) + ": CHECK over 8 s" );
   }
@@ -233,6 +248,85 @@ int main( int argc, char** argv )
     for ( long s = 0; s < static_cast< long >( t->duration_ms() ); ++s ) t->step( e, 1.0 );
     const auto b = t->body();
     CHECK_MSG( b.readouts.count( "trials_done" ) && b.readouts.at( "trials_done" ) == 3.0 && b.readouts.count( "r0_choice" ) && b.readouts.count( "r0_rt" ) && b.readouts.at( "r0_c" ) > 0.5, "p_accumulate: the finished trials are published as readouts" );
+  }
+  // the instruments' data: p_gamma publishes the spectrum, the LFP proxy and the phase histograms; p_coincide the epochs and the correlograms
+  {
+    Engine e;
+    CHECK( e.load( load_circuit( "p_gamma" ).dump() ) );
+    auto t = make_task( "p_gamma" );
+    t->set_quick( true );
+    t->reset( 1 );
+    for ( long k = 0; k < static_cast< long >( t->quick_duration_ms() ); ++k ) t->step( e, 1.0 );
+    const auto r = t->body().readouts;
+    auto g = [ & ]( const std::string& k ) { return r.count( k ) ? r.at( k ) : -1e9; };
+    CHECK_MSG( g( "spec_n" ) > 60 && g( "spec_df" ) > 1.9 && g( "spec_df" ) < 2.0 && g( "lfp_n" ) == 200 && g( "lfp_dt" ) == 2.0, "p_gamma publishes the spectrum (0 to 150 Hz) and 400 ms of the LFP proxy" );
+    // the spectrum's largest bin is the judge's peak
+    int arg = 0;
+    for ( int k = 0; k < static_cast< int >( g( "spec_n" ) ); ++k )
+      if ( g( "spec_" + std::to_string( k ) ) > g( "spec_" + std::to_string( arg ) ) && k * g( "spec_df" ) >= 15.0 ) arg = k;
+    CHECK_MSG( std::fabs( arg * g( "spec_df" ) - g( "peak_hz" ) ) < 0.5 && g( "peak_hz" ) >= 30.0 && g( "peak_hz" ) <= 80.0, "p_gamma: the published spectrum peaks where the judge reads the peak" );
+    CHECK_MSG( g( "phe_n" ) > 1000 && g( "phi_n" ) > 1000 && g( "phi_plv" ) > 0.5 && g( "phe_plv" ) > 0.3 && g( "phe_plv" ) <= 1.0, "p_gamma: the phase histograms hold spikes and a locking value" );
+    // the interneurons answer the pyramidal cells: their spikes sit later in the cycle (a mean phase further from the peak than the pyramidal cells')
+    CHECK_MSG( std::fabs( g( "phi_mean" ) ) > std::fabs( g( "phe_mean" ) ), "p_gamma: the interneuron spikes sit later in the cycle than the pyramidal spikes" );
+    double hist_e = 0;
+    for ( int b = 0; b < 12; ++b ) hist_e += g( "phe_" + std::to_string( b ) );
+    CHECK_MSG( hist_e == g( "phe_n" ), "p_gamma: the phase histogram counts the spikes it reports" );
+  }
+  {
+    Engine e;
+    CHECK( e.load( load_circuit( "p_coincide" ).dump() ) );
+    auto t = make_task( "p_coincide" );
+    t->reset( 3 );
+    for ( long k = 0; k < static_cast< long >( t->duration_ms() ); ++k ) t->step( e, 1.0 );
+    const auto r = t->body().readouts;
+    auto g = [ & ]( const std::string& k ) { return r.count( k ) ? r.at( k ) : -1e9; };
+    CHECK_MSG( g( "epochs_done" ) == 6 && g( "epoch_ms" ) == 1500.0 && g( "epochs_total" ) == 6, "p_coincide publishes its layout and the finished epochs" );
+    int n_kind[ 3 ] = { 0, 0, 0 };
+    for ( int k = 0; k < 6; ++k ) ++n_kind[ static_cast< int >( g( "ep" + std::to_string( k ) + "_cond" ) ) ];
+    CHECK_MSG( n_kind[ 0 ] == 2 && n_kind[ 1 ] == 2 && n_kind[ 2 ] == 2, "p_coincide: two epochs of each kind" );
+    // the correlogram of two halves of the input: a narrow peak at lag 0 for synchronous input, none for independent input, a broad low one for jittered input (the shift predictor is subtracted)
+    auto centre = [ & ]( int c ) {
+      const int n = static_cast< int >( g( "cc" + std::to_string( c ) + "_n" ) );
+      const int mid = n / 2;
+      double mid_v = 0, flank = 0;
+      for ( int q = mid - 1; q <= mid + 1; ++q ) mid_v += g( "cc" + std::to_string( c ) + "_cor" + std::to_string( q ) ) / 3.0;
+      for ( int q = 0; q < n; ++q )
+        if ( std::abs( q - mid ) > 15 ) flank += std::fabs( g( "cc" + std::to_string( c ) + "_cor" + std::to_string( q ) ) );
+      return std::pair< double, double >{ mid_v, flank / std::max( 1, n - 31 ) };
+    };
+    const auto a = centre( 0 ), sy = centre( 1 ), ji = centre( 2 );
+    std::printf( "p_coincide correlogram, corrected centre (3 bins) against the mean far flank: independent %.2f / %.2f, synchronous %.2f / %.2f, jittered %.2f / %.2f (coincidences per epoch per bin)\n", a.first, a.second, sy.first, sy.second, ji.first, ji.second );
+    CHECK_MSG( g( "cc1_n" ) == 51 && g( "cc1_trials" ) == 2 && sy.first > 8.0 * std::max( sy.second, 0.05 ), "p_coincide: the synchronous correlogram has a clear peak at lag 0" );
+    CHECK_MSG( a.first < 3.0 * std::max( a.second, 0.2 ), "p_coincide: the independent correlogram has no peak at lag 0" );
+    CHECK_MSG( ji.first < 0.5 * sy.first, "p_coincide: the jittered correlogram's peak is lower than the synchronous one's" );
+  }
+  // p_coincide: the generator matches the mean input rate across seeds (the level scores a floor and a ceiling at matched rates; the sync run's total rate scatters, so the match is read over seeds)
+  {
+    const json ref = load_circuit( "p_coincide" );
+    double sum_s = 0, sum_j = 0, worst = 0;
+    const int n = 10;
+    for ( uint64_t seed = 1; seed <= static_cast< uint64_t >( n ); ++seed )
+    {
+      const Result r = run_circuit( "p_coincide", ref, seed, "standard", true );
+      const double a = r.score.parts.at( "in_async_hz" ), sy = r.score.parts.at( "in_sync_hz" ), ji = r.score.parts.at( "in_jitter_hz" );
+      sum_s += sy / a;
+      sum_j += ji / a;
+      worst = std::max( { worst, std::fabs( sy / a - 1.0 ), std::fabs( ji / a - 1.0 ) } );
+    }
+    std::printf( "p_coincide input rate over %d seeds: mean sync/async %.3f, jittered/async %.3f, worst single run %.0f percent off\n", n, sum_s / n, sum_j / n, 100.0 * worst );
+    CHECK_MSG( std::fabs( sum_s / n - 1.0 ) < 0.05 && std::fabs( sum_j / n - 1.0 ) < 0.05, "p_coincide: the mean input rate of the synchronous and jittered epochs is not within 5 percent of the asynchronous over seeds" );
+    CHECK_MSG( worst < 0.3, "p_coincide: one run's input rates differ by 30 percent or more between kinds of epoch (the level's own matched-rate tolerance)" );
+  }
+  // the trial layout is published, so that the lab does not hardcode it
+  {
+    Engine e;
+    CHECK( e.load( load_circuit( "p_decide" ).dump() ) );
+    auto t = make_task( "p_decide" );
+    t->set_quick( true );
+    t->reset( 1 );
+    t->step( e, 1.0 );
+    const auto b = t->body();
+    CHECK_MSG( b.readouts.count( "trial_ms" ) && b.readouts.at( "trial_ms" ) == 750.0 && b.readouts.at( "reset_ms" ) == 80.0 && b.readouts.at( "gap_ms" ) == 70.0 && b.readouts.at( "stim_ms" ) == 600.0 && b.readouts.at( "bound_hz" ) == 20.0 && b.readouts.at( "bin_ms" ) == 20.0 && b.readouts.at( "hold_ms" ) == 60.0, "p_decide publishes the trial layout (trial_ms, reset_ms, gap_ms, stim_ms, bound_hz, bin_ms, hold_ms)" );
   }
   int digits = 0;
   for ( const auto& s : g_text )

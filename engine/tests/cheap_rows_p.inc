@@ -1,4 +1,4 @@
-// cheap-circuit rows (see tasks_cheap_test.cpp for the format). Owner: the Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md): p_accumulate and p_decide.
+// cheap-circuit rows (see tasks_cheap_test.cpp for the format). Owner: the Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md): p_accumulate, p_decide (first block), p_gamma and p_coincide (second block, below).
 // docs/REQ-0.4.md rule 3 and docs/ROADMAP.md: an empty bench, a single cell, the reference with every weight 0, the reference with the taught mechanism removed, and the cheats the design names:
 // a feed-forward relay (no self-excitation), a hard comparison of the two streams (the evidence reaches interneurons that inhibit the other pool), no inhibition, direct inhibition between
 // the pools, self-excitation too weak to matter (a token wire), fast synapses (no integration), self-excitation or evidence far too strong, and a one-sided bias.
@@ -63,4 +63,67 @@
   CHEAP_ROW( "p_accumulate", "the pools excite each other instead of themselves", cheap::from_ref( "p_accumulate", [ = ]( json& c ) {
     for ( auto& p : c[ "projections" ] ) { const std::string a = p[ "pre" ]; p[ "post" ] = a == "A" ? "B" : "A"; }
   } ) );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// p_gamma and p_coincide (Populations P3). For p_gamma the cheats are: a rhythm put in by the input (a beating drive, with and without the loop), no loop, no inhibition, cells that fire fast and
+// steadily, an inhibition too weak or too strong or too slow or too fast, and a drive too low or too high. For p_coincide: a cell that adds up everything (long membrane time, slow synapses, a threshold
+// below the mean drive, a mean-driven cell), a cell that fires on any input (inputs far too strong, no threshold), a cell that hears nothing (weak, inhibitory), too few inputs, no relay stage, a rate input
+// in place of the synchrony input, and a cell that does not need the spikes to be close in time.
+{
+  auto set_input_kind = []( const std::string& name, json fields, std::vector< std::string > drop ) -> cheap::Mut {   // the input becomes another kind: `drop` removes the keys that kind does not take
+    return [ = ]( json& c ) {
+      for ( auto& i : c[ "inputs" ] )
+        if ( i[ "name" ] == name )
+        {
+          for ( const auto& k : drop ) i.erase( k );
+          for ( auto it = fields.begin(); it != fields.end(); ++it ) i[ it.key() ] = it.value();
+        }
+    };
+  };
+  const json beat = { { "kind", "sinusoidal_poisson" }, { "rate", 1500.0 }, { "amplitude", 1500.0 }, { "freq_hz", 40.0 }, { "phase", 0.0 } };
+  auto no_inhibition = cheap::all( cheap::cut( "I", "E", 0.0 ), cheap::cut( "I", "I", 0.0 ) );
+
+  CHEAP_ROW( "p_gamma", "empty bench", cheap::empty( "p_gamma" ) );
+  CHEAP_ROW( "p_gamma", "one cell, first-connect weights", cheap::single_cell( "p_gamma" ) );
+  CHEAP_ROW( "p_gamma", "reference with every weight 0", cheap::zero_weights( "p_gamma" ) );
+  CHEAP_ROW_V( "p_gamma", "no excitation of the interneurons (no loop)", "excite", cheap::from_ref( "p_gamma", cheap::cut( "E", "I", 0.0 ) ) );
+  CHEAP_ROW_V( "p_gamma", "no inhibition of the pyramidal cells (no loop)", "inhibit", cheap::from_ref( "p_gamma", cheap::cut( "I", "E", 0.0 ) ) );
+  CHEAP_ROW( "p_gamma", "interneurons do not inhibit each other: the pyramidal cells are silenced", cheap::from_ref( "p_gamma", cheap::cut( "I", "I", 0.0 ) ) );
+  CHEAP_ROW( "p_gamma", "no inhibition at all: tonic high-rate cells", cheap::from_ref( "p_gamma", [ = ]( json& c ) { c[ "projections" ][ 1 ][ "synapse" ][ "weight" ] = 0.0; c[ "projections" ][ 2 ][ "synapse" ][ "weight" ] = 0.0; } ) );
+  CHEAP_ROW( "p_gamma", "excitation of the interneurons far too weak (x0.3)", cheap::from_ref( "p_gamma", cheap::cut( "E", "I", 0.3 ) ) );
+  CHEAP_ROW( "p_gamma", "inhibition of the pyramidal cells too weak (x0.4): fast, dense firing", cheap::from_ref( "p_gamma", cheap::cut( "I", "E", 0.4 ) ) );
+  CHEAP_ROW( "p_gamma", "inhibition of the pyramidal cells far too strong (x4)", cheap::from_ref( "p_gamma", cheap::cut( "I", "E", 4.0 ) ) );
+  CHEAP_ROW( "p_gamma", "inhibition between the interneurons far too strong (x4)", cheap::from_ref( "p_gamma", cheap::cut( "I", "I", 4.0 ) ) );
+  CHEAP_ROW( "p_gamma", "drive too weak (x0.5)", cheap::from_ref( "p_gamma", cheap::scale_input( "drive", 0.5 ) ) );
+  CHEAP_ROW( "p_gamma", "drive too strong (x2): tonic high-rate cells", cheap::from_ref( "p_gamma", cheap::scale_input( "drive", 2.0 ) ) );
+  CHEAP_ROW_V( "p_gamma", "a beating drive (40 Hz) with the loop in place: the rhythm is put in", "steady", cheap::from_ref( "p_gamma", set_input_kind( "drive", beat, { "value" } ) ) );
+  CHEAP_ROW_V( "p_gamma", "a beating drive (40 Hz), no loop: cells that follow a clock", "steady", cheap::from_ref( "p_gamma", cheap::all( cheap::cut( "E", "I", 0.0 ), cheap::cut( "I", "E", 0.0 ), set_input_kind( "drive", beat, { "value" } ) ) ) );
+  CHEAP_ROW( "p_gamma", "inhibition decays too slowly (tau_syn_in 30 ms): a rhythm below the gamma band, or none", cheap::from_ref( "p_gamma", cheap::set_params( "E", { { "tau_syn_in", 30.0 } } ) ) );
+  CHEAP_ROW( "p_gamma", "inhibition decays too fast (tau_syn_in 2 ms): a rhythm above the gamma band, or none", cheap::from_ref( "p_gamma", cheap::set_params( "E", { { "tau_syn_in", 2.0 } } ) ) );
+  CHEAP_ROW( "p_gamma", "pyramidal cells with a strong tonic current: clocks at a fast rate", cheap::from_ref( "p_gamma", cheap::set_params( "E", { { "I_e", 400.0 } } ) ) );
+  CHEAP_ROW( "p_gamma", "interneurons with a strong tonic current: they fire at their top rate and silence the pyramidal cells", cheap::from_ref( "p_gamma", cheap::set_params( "I", { { "I_e", 400.0 } } ) ) );
+  CHEAP_ROW( "p_gamma", "no drive on the interneurons: they are silent until the pyramidal cells fire", cheap::from_ref( "p_gamma", [ = ]( json& c ) {
+    json t = json::array();
+    for ( auto& x : c[ "inputs" ][ 0 ][ "targets" ] ) if ( x[ "pop" ] != "I" ) t.push_back( x );
+    c[ "inputs" ][ 0 ][ "targets" ] = t;
+  } ) );
+
+  CHEAP_ROW( "p_coincide", "empty bench", cheap::empty( "p_coincide" ) );
+  CHEAP_ROW( "p_coincide", "one cell, first-connect weights", cheap::single_cell( "p_coincide" ) );
+  CHEAP_ROW( "p_coincide", "reference with every weight 0", cheap::zero_weights( "p_coincide" ) );
+  CHEAP_ROW( "p_coincide", "a slow cell (tau_m 50 ms, mean drive as in the reference): silent for both", cheap::from_ref( "p_coincide", cheap::set_params( "D", { { "tau_m", 50.0 } } ) ) );
+  CHEAP_ROW( "p_coincide", "a very slow cell (tau_m 100 ms): silent for both", cheap::from_ref( "p_coincide", cheap::set_params( "D", { { "tau_m", 100.0 } } ) ) );
+  CHEAP_ROW( "p_coincide", "a high-gain integrator: inputs twice as strong, the cell fires on the rate alone", cheap::from_ref( "p_coincide", cheap::cut( "S", "D", 2.0 ) ) );
+  CHEAP_ROW( "p_coincide", "inputs far too strong (x5): rate-matched, it answers both", cheap::from_ref( "p_coincide", cheap::cut( "S", "D", 5.0 ) ) );
+  CHEAP_ROW( "p_coincide", "no threshold to speak of (V_th just above rest): it answers any input", cheap::from_ref( "p_coincide", cheap::set_params( "D", { { "V_th", -69.5 } } ) ) );
+  CHEAP_ROW( "p_coincide", "a threshold below the mean drive: it fires on asynchronous input", cheap::from_ref( "p_coincide", cheap::set_params( "D", { { "V_th", -62.0 } } ) ) );
+  CHEAP_ROW( "p_coincide", "inputs too weak (x0.4): silent for both", cheap::from_ref( "p_coincide", cheap::cut( "S", "D", 0.4 ) ) );
+  CHEAP_ROW( "p_coincide", "inhibitory inputs: silent for both", cheap::from_ref( "p_coincide", cheap::cut( "S", "D", -1.0 ) ) );
+  CHEAP_ROW( "p_coincide", "slow synapses (tau_syn_ex 50 ms): the cell integrates everything", cheap::from_ref( "p_coincide", cheap::set_params( "D", { { "tau_syn_ex", 50.0 } } ) ) );
+  CHEAP_ROW( "p_coincide", "a long memory with strong inputs (tau_m 40 ms, x0.35): the jittered input is as good as the synchronous one", cheap::from_ref( "p_coincide", cheap::both( cheap::set_params( "D", { { "tau_m", 40.0 } } ), cheap::cut( "S", "D", 0.35 ) ) ) );
+  CHEAP_ROW_V( "p_coincide", "the sensor feeds the answering cells directly: no relay stage", "relay", cheap::from_ref( "p_coincide", [ = ]( json& c ) { c[ "inputs" ][ 0 ][ "targets" ] = json::array( { { { "pop", "D" } } } ); } ) );
+  CHEAP_ROW_V( "p_coincide", "relay cells that select (spiking cells in place of the relays)", "pass", cheap::from_ref( "p_coincide", cheap::set_model( "S", "iaf_psc_exp" ) ) );
+  CHEAP_ROW_V( "p_coincide", "too few inputs converge (four relays)", "converge", cheap::from_ref( "p_coincide", [ = ]( json& c ) { c[ "projections" ][ 0 ][ "indegree" ] = 4; } ) );
+  CHEAP_ROW_V( "p_coincide", "a rate input in place of the synchrony input", "synchrony", cheap::from_ref( "p_coincide", set_input_kind( "spikes", { { "kind", "poisson" }, { "value", 20.0 } }, { "base_hz" } ) ) );
 }
