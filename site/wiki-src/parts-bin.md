@@ -33,7 +33,7 @@ Every model is a real [NEST](https://www.nest-simulator.org/) model, or a custom
 |---|---|---|---|---|
 | Leaky integrate-and-fire (current synapses) | `iaf_psc_alpha` | Integrate-and-fire | Invertebrates | pA |
 | Leaky integrate-and-fire (exponential current synapses) | `iaf_psc_exp` | Integrate-and-fire | Invertebrates | pA |
-| Integrate-and-fire, conductance synapses | `iaf_cond_exp` | Integrate-and-fire | Spinal cord | nS |
+| Integrate-and-fire, conductance synapses | `iaf_cond_exp` | Integrate-and-fire | Invertebrates | nS |
 | Integrate-and-fire, alpha conductance synapses | `iaf_cond_alpha` | Integrate-and-fire | Invertebrates | nS |
 | Adapting integrate-and-fire | `iaf_cond_exp_sfa_rr` | Integrate-and-fire | Spinal cord | nS |
 | Multi-timescale adaptive threshold | `mat2_psc_exp` | Integrate-and-fire | Spinal cord | pA |
