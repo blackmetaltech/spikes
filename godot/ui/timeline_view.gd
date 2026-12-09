@@ -94,7 +94,7 @@ func _draw() -> void:
 	while tt <= dur * 0.001 + 0.001:
 		var x := x0 + w * tt * 1000.0 / dur
 		draw_line(Vector2(x, strip.end.y), Vector2(x, span_bottom), Color(Kit.LINE, 0.4), 1.0)
-		draw_string(f, Vector2(minf(x - 24.0, size.x - 50.0), size.y - 6.0), "%ds" % int(roundf(tt)), HORIZONTAL_ALIGNMENT_CENTER, 48.0, fz, Kit.TEXT_SOFT)
+		draw_string(f, Vector2(minf(x - 24.0, size.x - 62.0), size.y - 6.0), "%ds" % int(roundf(tt)), HORIZONTAL_ALIGNMENT_CENTER, 48.0, fz, Kit.TEXT_SOFT)
 		tt += tick
 	if nb > 0: draw_string(Gfx.serif_italic(), Vector2(10, size.y - 6.0), "0.5 s mean", HORIZONTAL_ALIGNMENT_LEFT, x0 - 40.0, fz, Kit.TEXT_SOFT)
 	var cx := x0 + w * clampf(tnow / dur, 0.0, 1.0)

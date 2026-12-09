@@ -23,6 +23,7 @@ const MARK_WAIT := "•"
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(300, 104 if Layout.phone or Kit.vh < 900.0 else 134); clip_contents = true   # a short window: the stamp shrinks, two criteria rows
+	if not Layout.phone and Kit.vh < 900.0: custom_minimum_size.y = maxf(custom_minimum_size.y, 40.0 + 23.0 + maxf(30.0, Layout.tap()) + 10.0)   # the header, one criteria row and the buttons that go on after a pass, each on its own row (1280x800)
 	_details_btn = Kit.btn("Details", toggle_details, "ghost", 15 if not Layout.phone else 14, Vector2(0, 0)); Kit.ident(_details_btn, "BtnDetails")
 	_details_btn.custom_minimum_size = Vector2(0, 30); _details_btn.tooltip_text = "Every number the score is computed from"
 	add_child(_details_btn)

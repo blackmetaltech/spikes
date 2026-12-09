@@ -100,7 +100,7 @@ func inspect_brief(small: int) -> void:
 	if tid != "" and lab.ext_ok: t = str(Campaign.info(tid)["brief"])
 	var hd := head("BRIEF" if tid != "" else "FREE RUN", Kit.exc(), lab._title() if tid != "" else "build any circuit and watch it run"); add(hd)
 	var txt := t if t != "" else "Add neurons, connect them by dragging from one disc's rim to another, and watch the raster and the voltage traces."
-	var ld := lead(txt, BRIEF_LEAD if not Layout.phone else 200)
+	var ld := lead(txt, (BRIEF_LEAD if Kit.vh >= 900.0 else 240) if not Layout.phone else 200)   # a short window (1280x800): a shorter lead, so what to build and the pass rule fit in the fixed-height panel
 	var short := not lab._brief_full and bool(ld[1])
 	if bool(ld[1]):   # More / Less sits in the header row, not under the text: a long brief (the bosses) never pushes it off the bottom of the screen
 		var mb: Button = Kit.ident(Kit.btn("More…" if short else "Less", func(): lab._brief_full = short; build(), "ghost", 16), "BtnBriefMore"); mb.size_flags_horizontal = Control.SIZE_SHRINK_END

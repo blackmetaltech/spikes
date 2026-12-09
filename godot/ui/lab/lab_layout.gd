@@ -81,15 +81,15 @@ func build() -> void:
 		lab.task_view.visible = false; lab.score_card.visible = false
 		lab.sandbox_panel = SandboxPanel.new().setup(func(): return lab.tele); world.add_child(lab.sandbox_panel)
 	if lab._is_dx(): lab.score_card.visible = false   # the case has no score to watch: the answer is the score
-	world.size_flags_stretch_ratio = 5.6 if has_tl else 3.0
+	world.size_flags_stretch_ratio = ((6.8 if Kit.vh < 900.0 else 5.6) if has_tl else 3.0)   # a short window (1280x800): the body view gets a larger share of the column, the scopes keep their minimum
 	var body_view := has_tl or str(info.get("view", "polyline")) != "polyline"
 	if body_view: lab.task_view.custom_minimum_size.y = 110.0 if phone else (230.0 if Kit.vh >= 900.0 else 136.0)   # a body view needs room for its readouts (less in a short window: 1366x768, Large text)
 	var scopes := VBoxContainer.new(); scopes.size_flags_vertical = Control.SIZE_EXPAND_FILL; scopes.size_flags_stretch_ratio = 3.1 if has_tl else 4.1; scopes.add_theme_constant_override("separation", int(8 * f)); right.add_child(scopes)
 	lab.panels["scopes_only"] = scopes
 	lab.raster = RasterView.new(); lab.raster.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.raster.size_flags_stretch_ratio = 0.8; scopes.add_child(lab.raster)
 	lab.traces = TraceView.new(); lab.traces.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.traces.size_flags_stretch_ratio = 1.3; scopes.add_child(lab.traces)
-	if body_view and not phone: lab.raster.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 70.0; lab.traces.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 86.0   # the scopes give way to the body view and its timeline
-	lab.gauges = GaugeView.new(); lab.gauges.custom_minimum_size = Vector2(0, (40.0 + 30.0 * maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2)) if Kit.vh >= 900.0 else (32.0 + 24.0 * maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2))); scopes.add_child(lab.gauges)
+	if body_view and not phone: lab.raster.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 70.0; lab.traces.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 100.0   # the scopes give way to the body view and its timeline
+	lab.gauges = GaugeView.new(); var n_rates := maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2); lab.gauges.custom_minimum_size = Vector2(0, (40.0 + 30.0 * n_rates) if Kit.vh >= 900.0 else (32.0 + 24.0 * GaugeView.rows_in_col(n_rates))); scopes.add_child(lab.gauges)
 	if tid != "" and not (info.get("modulators", []) as Array).is_empty() and ModDials.available():   # task-driven neuromodulators: read-only gauges
 		if Kit.vh >= 900.0 or phone: lab.mod_dials = ModDials.new().setup(func(): return lab.tele, info["modulators"], false, tid); scopes.add_child(lab.mod_dials)
 		else: lab.gauges.mods = info["modulators"]   # a short window (1366x768, Large text): the levels ride on the motor-output header instead of their own panel
@@ -131,7 +131,7 @@ func fill_bar() -> void:
 				var probe := Kit.btn("Test x5", func(): pass, "green", bs, Vector2(110, 0)); bar.add_child(probe)   # measured in place (the theme is inherited), then dropped
 				var hold := Control.new(); hold.custom_minimum_size = Vector2(110, probe.get_combined_minimum_size().y)
 				bar.remove_child(probe); probe.free(); hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; hold.name = "TestHold"; bar.add_child(hold)
-	if not phone: _add_undo(bar, bs - 2)
+	if not phone and not undo_in_menu(): _add_undo(bar, bs - 2)
 	lab.status = Kit.label("", 17 if not phone else 15, Kit.TEXT_SOFT); lab.status.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lab.status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lab.status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; lab.status.custom_minimum_size.x = 0; lab.status.clip_text = true
 	bar.add_child(lab.status)
@@ -176,7 +176,7 @@ func fill_palette() -> void:
 	for c in palette_row.get_children(): palette_row.remove_child(c); c.queue_free()
 	var sz := 18; var tid := lab.task_id
 	parts_btn = null
-	if not Layout.phone and LabUnlocks.has(tid, "parts"): parts_btn = Kit.btn(part_text(), open_parts, "panel", sz); Kit.ident(parts_btn, "BtnParts"); palette_row.add_child(parts_btn)   # on a phone the parts button lives in the menu
+	if not Layout.phone and LabUnlocks.has(tid, "parts"): parts_btn = Kit.btn(part_text(), open_parts, "panel", sz); Kit.ident(parts_btn, "BtnParts"); palette_row.add_child(parts_btn); sync_parts_btn()   # on a phone the parts button lives in the menu
 	palette_row.add_child(Kit.btn("+ Excitatory", func(): lab._add_neuron("E"), "amber", sz))
 	if LabUnlocks.has(tid, "inhibitory"): palette_row.add_child(Kit.btn("+ Inhibitory", func(): lab._add_neuron("I"), "panel", sz))
 	if tid == "": var nb := Kit.btn("+ Noise", lab._add_noise, "panel", sz); nb.tooltip_text = "A free noise source for the sandbox. Levels are scored on their own sensors only, so a level has no + Noise."; Kit.ident(nb, "BtnNoise"); palette_row.add_child(nb)
@@ -200,7 +200,11 @@ func _reserve_palette() -> void:
 			palette_row.remove_child(probe); probe.free()
 	palette_row.custom_minimum_size.y = maxf(palette_row.custom_minimum_size.y, tall)
 
-## Undo / Redo: on the top bar (desktop), in the palette (phone); not on a diagnosis case (read-only).
+## A window narrower than this (1280x800, a Steam Deck) has no room for Undo / Redo on the top bar: the bar would wrap and cut the read-out. They sit in the More menu there.
+const UNDO_BAR_MIN_W := 1600.0
+func undo_in_menu() -> bool: return not Layout.phone and lab.get_viewport_rect().size.x < UNDO_BAR_MIN_W
+
+## Undo / Redo: on the top bar (desktop), in the More menu (a narrow window), in the palette (phone); not on a diagnosis case (read-only).
 func _add_undo(row: Control, sz: int) -> void:
 	if lab._is_dx(): return
 	undo_btn = Kit.btn("Undo", func(): lab.editor.undo(), "panel", sz); undo_btn.tooltip_text = "Undo the last change (Ctrl+Z)"; row.add_child(undo_btn)
@@ -255,7 +259,9 @@ func sync_connect_btn() -> void:
 
 func part_text() -> String:   # the part the add button makes, by its title (not its catalogue id)
 	var t := str(Catalog.card(lab.part_card).get("title", ""))
-	return "Parts: " + (t.split(" (")[0] if t != "" else lab.part_card)
+	var nm := t.split(" (")[0] if t != "" else lab.part_card
+	if undo_in_menu() and nm.length() > 24 and " with " in nm: nm = nm.split(" with ")[0] + "…"   # a narrow window: the long name would push the palette onto a second row (the button's tooltip has it whole)
+	return "Parts: " + nm
 
 func open_parts() -> void:
 	close_menu(); close_parts()
@@ -276,7 +282,7 @@ func close_parts() -> void:
 	parts_ov = null
 
 func sync_parts_btn() -> void:
-	if parts_btn != null and is_instance_valid(parts_btn): parts_btn.text = part_text()
+	if parts_btn != null and is_instance_valid(parts_btn): parts_btn.text = part_text(); parts_btn.tooltip_text = "Parts: " + str(Catalog.card(lab.part_card).get("title", "")).split(" (")[0]
 
 # ---------- the More menu ----------
 func toggle_menu() -> void:
@@ -349,6 +355,10 @@ func open_menu() -> void:
 			if st != "": Kit.ident(item.call(sl, "Load " + x, func(): slot_load(x)), "BtnLoad" + x)
 			info.append("%s: %s" % [x, slot_summary(st)])
 		var il := Kit.label("   ".join(info), 15, Kit.TEXT_SOFT, true); il.custom_minimum_size.x = mw - 60.0; v.add_child(il)
+	# II c. undo and redo, when the bar has no room for them
+	if undo_in_menu() and not dxm:
+		var ed: HFlowContainer = group.call("Edit")
+		undo_btn = item.call(ed, "Undo", func(): lab.editor.undo()); redo_btn = item.call(ed, "Redo", func(): lab.editor.redo()); sync_undo()
 	# III. tools
 	var tools: HFlowContainer = group.call("Tools")
 	if tid != "" and (lab.lesion_on or lab._lesion_ok()): item.call(tools, "Leave lesions" if lab.lesion_on else "Lesions", lab._lesion_toggle, "amber" if lab.lesion_on else "panel")
@@ -515,7 +525,7 @@ func fit_inspector() -> void:
 	if not lab.is_inside_tree() or lab.insp_scroll == null or lab.insp_body == null: return
 	var want := lab.insp_body.get_combined_minimum_size().y
 	var big := lab.lesion_on or (lab._is_dx() and (lab.editor.sel.is_empty() or not Layout.phone))   # the lesion table and the case card need more room than a neuron's inspector
-	var cap := lab.size.y * ((0.62 if big else 0.46) if Layout.phone else (0.6 if lab.lesion_on else (0.5 if big else 0.29)))
+	var cap := lab.size.y * ((0.62 if big else 0.46) if Layout.phone else (0.6 if lab.lesion_on else ((0.58 if Kit.vh < 900.0 and lab._is_dx() else 0.5) if big else (0.29 if Kit.vh >= 900.0 else 0.35))))
 	if Layout.phone: lab.insp_scroll.custom_minimum_size.y = minf(want, cap)
 	else:   # a fixed height for the layout: what is selected, said or run never changes the size of the bench above it (the content scrolls inside)
 		lab.insp_scroll.custom_minimum_size.y = 0.0; lab.inspector.custom_minimum_size.y = cap

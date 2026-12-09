@@ -803,7 +803,9 @@
     "BtnCopyCircuitAsJson",
     "BtnPasteCircuitJson",
     "BtnImportFromAPassedLevel",
-    "BtnRestoreGivenCircuit"
+    "BtnRestoreGivenCircuit",
+    "BtnUndo",
+    "BtnRedo"
    ],
    "scope": "MoreMenu",
    "modal": true,

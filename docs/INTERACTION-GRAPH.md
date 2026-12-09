@@ -333,7 +333,7 @@ flowchart LR
 | `lab.dx.wrong` | state | Diagnosis: a wrong answer was submitted |  |
 | `lab.dx.solved` | state | Diagnosis: solved (CORRECT card, notebook entry) |  |
 | `lab.dx.revealed` | state | Diagnosis: answer revealed after three wrong tries |  |
-| `lab.more` | modal | More menu (speed, level, tools) | `MoreMenu`, `StepSpeed`, `BtnFit`, `StepMode`, `BtnEmptyBench`, `BtnSkip?`, `StepVariant?`, `BtnTestX5?`, `BtnResults?`, `BtnReference?`, `BtnLesions?`, `BtnLeaveLesions?`, `BtnAnalysis?`, `BtnLoad?`, `BtnSave?`, `BtnRestorePreviousBench?`, `BtnSaveToA?`, `BtnSaveToB?`, `BtnSaveToC?`, `BtnLoadA?`, `BtnLoadB?`, `BtnLoadC?`, `BtnCopyCircuitAsJson?`, `BtnPasteCircuitJson?`, `BtnImportFromAPassedLevel?`, `BtnRestoreGivenCircuit?` |
+| `lab.more` | modal | More menu (speed, level, tools) | `MoreMenu`, `StepSpeed`, `BtnFit`, `StepMode`, `BtnEmptyBench`, `BtnSkip?`, `StepVariant?`, `BtnTestX5?`, `BtnResults?`, `BtnReference?`, `BtnLesions?`, `BtnLeaveLesions?`, `BtnAnalysis?`, `BtnLoad?`, `BtnSave?`, `BtnRestorePreviousBench?`, `BtnSaveToA?`, `BtnSaveToB?`, `BtnSaveToC?`, `BtnLoadA?`, `BtnLoadB?`, `BtnLoadC?`, `BtnCopyCircuitAsJson?`, `BtnPasteCircuitJson?`, `BtnImportFromAPassedLevel?`, `BtnRestoreGivenCircuit?`, `BtnUndo?`, `BtnRedo?` |
 | `lab.parts_modal` | modal | Parts bin (pick the next neuron's type) | `BtnClose`, `PartsBin`, `Use_*`, `Select_*` |
 | `lab.import` | modal | Import from a passed level (your solved circuits, pasted as a group) | `BtnClose`, `Imp_*?` |
 | `lab.endcard` | modal | Test x5 result card (worlds passed, stars, what to try next; Next level after a pass) | `BtnClose`, `BtnNextTask?` |
