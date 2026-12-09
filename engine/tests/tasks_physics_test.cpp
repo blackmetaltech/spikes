@@ -44,6 +44,7 @@ Structure Engine::structure() const { return Structure(); }  // no circuit behin
 std::vector< Engine::Connection > Engine::connections() const { return {}; }
 double Engine::modulator( const std::string& ) const { return 0.0; }
 double Engine::input_param( const std::string&, const std::string& ) const { return std::numeric_limits< double >::quiet_NaN(); }   // p_gate reads the phases the player set; the stub has no circuit
+bool Engine::scale_projection( int32_t, double ) { return false; }   // p_gamma switches a projection off for its two checks of the loop; the stub has no circuit
 bool Engine::set_modulator( const std::string&, double ) { return true; }
 int32_t Engine::neuron_count() const { return 0; }
 std::string Engine::neuron_population( int32_t ) const { return ""; }
