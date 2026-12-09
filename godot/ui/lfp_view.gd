@@ -200,7 +200,7 @@ static func _phases(c: Control, pe: Dictionary, pi: Dictionary, r: Rect2, fz: in
 	var nfoot := clampi(roundi(cap.get_multiline_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - 4.0, 40.0), tf).y / lh), 1, 3)
 	var h := maxf(r.size.y - float(tz) - 8.0 - row * 2.0 - float(nfoot) * lh - 6.0, 30.0) if not compact else maxf(r.size.y - float(tz) - 8.0 - row - 4.0, 24.0)
 	var k := 0
-	for q in [[pe, "pyramidal", Kit.exc(), Kit.EXC_INK], [pi, "interneurons", Kit.inh(), Kit.CYAN]]:
+	for q in [[pe, "pyramidal", Kit.exc(), Kit.TEXT_SOFT], [pi, "interneurons", Kit.inh(), Kit.TEXT_SOFT]]:   # soft ink for both: sienna is for strokes, never small text
 		var d: Dictionary = q[0]
 		var P := Rect2(r.position.x + 4.0 + float(k) * (w + 8.0), r.position.y + float(tz) + 8.0, w, h)
 		c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)

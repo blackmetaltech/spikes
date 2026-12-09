@@ -30,6 +30,11 @@ func _has_readout(ch: String) -> bool:
 
 func rows() -> int: return maxi(1, tele.rates.size() if tele != null else 1)
 
+## A short window (1280x800) sets many channels (a boss has six) in two columns, so the panel does not push the lab off the bottom of the screen.
+static func cols_for(n: int) -> int: return 2 if n > 3 and Kit.vh < 900.0 and not Layout.phone else 1
+## The rows one column holds.
+static func rows_in_col(n: int) -> int: return maxi(1, ceili(float(n) / float(cols_for(n))))
+
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular
 	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
@@ -38,15 +43,16 @@ func _draw() -> void:
 	var unit := ("rate" if not tele.rate_units.is_empty() else "Hz") + ((", whole run" if tele.finished and _any_run_mean() else ", last 0.5 s") if size.x > 420.0 else "")
 	if not mods.is_empty(): unit = "   ".join(mods.map(func(m): return "%s %.2f" % [str(m), tele.modulator_level(str(m))])) + "     " + ("rate" if not tele.rate_units.is_empty() else "Hz")
 	draw_string(Gfx.mono(), Vector2(170, 20), unit, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 184.0, fz, Kit.TEXT_SOFT)
-	var r := 0; var lab_w := float(fz) * 9.0; var bh := minf(18.0, (size.y - 34.0) / float(rows()) - 6.0)
+	var r := 0; var nc := cols_for(rows()); var per := rows_in_col(rows()); var colw := (size.x - 14.0) / float(nc)
+	var lab_w := float(fz) * (9.0 if nc == 1 else 7.0); var bh := minf(18.0, (size.y - 34.0) / float(per) - 6.0)
 	for name in tele.rates:
 		var dv := tele.display(str(name)); var measuring := is_nan(dv)
 		if tele.finished and tele.out_mask.has(name) and not tele.rate_units.has(name) and not _has_readout(str(name)): dv = _run_mean(str(name)); measuring = false   # the run is over: its whole-run mean, not the last half second
 		var v := 0.0 if measuring else dv; var ru: bool = tele.rate_units.has(name); var floor_mx := 1.0 if ru and v < 20.0 else 40.0   # rate units: arbitrary units around 1 (a siegert unit is in Hz)
 		var mx := maxf(float(_max.get(name, floor_mx)) * 0.995, maxf(floor_mx, v * 1.25)); _max[name] = mx
-		var y := 32.0 + r * (bh + 8.0); r += 1
-		draw_string(Gfx.serif_italic(), Vector2(14, y + bh * 0.5 + float(fz) * 0.35), str(name), HORIZONTAL_ALIGNMENT_LEFT, lab_w, fz, Kit.TEXT)
-		var x0 := 14.0 + lab_w; var x1 := size.x - 70.0
+		var y := 32.0 + (r % per) * (bh + 8.0); var cx := colw * float(r / per); r += 1
+		draw_string(Gfx.serif_italic(), Vector2(cx + 14, y + bh * 0.5 + float(fz) * 0.35), str(name), HORIZONTAL_ALIGNMENT_LEFT, lab_w, fz, Kit.TEXT)
+		var x0 := cx + 14.0 + lab_w; var x1 := cx + colw - (70.0 if nc == 1 else 56.0)
 		var rail := Rect2(x0, y + 2.0, x1 - x0, bh - 4.0); var fw := rail.size.x * clampf(v / mx, 0.0, 1.0)
 		draw_rect(rail, Color("#FBF7EE"))
 		if measuring:   # not measured yet: a pale hatched rail and the word, never a bar parked at zero
@@ -58,4 +64,4 @@ func _draw() -> void:
 			var fr := Rect2(rail.position, Vector2(fw, rail.size.y)); draw_rect(fr, Color(Kit.MOTOR, 0.12))
 			Gfx.hatch(self, PackedVector2Array([fr.position, Vector2(fr.end.x, fr.position.y), fr.end, Vector2(fr.position.x, fr.end.y)]), -PI * 0.3, 4.0, Kit.MOTOR, 1.6)
 		draw_rect(rail, Color(Kit.INK, 0.8), false, 1.0)
-		draw_string(Gfx.mono(), Vector2(x1 + 8, y + bh * 0.5 + float(fz) * 0.35), ("%.2f" % v if ru and v < 20.0 else "%d" % int(roundf(v))), HORIZONTAL_ALIGNMENT_RIGHT, 52, fz, Kit.TEXT)
+		draw_string(Gfx.mono(), Vector2(x1 + 8, y + bh * 0.5 + float(fz) * 0.35), ("%.2f" % v if ru and v < 20.0 else "%d" % int(roundf(v))), HORIZONTAL_ALIGNMENT_RIGHT, 40 if nc > 1 else 52, fz, Kit.TEXT)

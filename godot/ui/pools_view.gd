@@ -163,8 +163,6 @@ static func _trial_panel(c: Control, t: Telemetry, r: Rect2, pools: Dictionary, 
 		c.draw_line(Vector2(_x(R, RESET_MS + GAP_MS), P.position.y), Vector2(_x(R, RESET_MS + GAP_MS), P.end.y), Color(Kit.INK, 0.35), 1.0)
 		c.draw_rect(P, Kit.INK, false, 1.2)
 	var cap := Gfx.serif_italic(); var tf := fz
-	c.draw_string(cap, Vector2(R.position.x + 3.0, R.position.y + float(tf) + 1.0), "reset", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Color(Kit.INK_SOFT, 0.8))
-	c.draw_string(cap, Vector2(_x(R, RESET_MS + GAP_MS) + 4.0, R.position.y + float(tf) + 1.0), "evidence", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Color(Kit.INK_SOFT, 0.8))
 	var cols := {"a": Kit.exc(), "b": Kit.MOTOR}
 	# rows: pool a, a hairline, pool b
 	var na := (pools["a"] as PackedInt32Array).size(); var nb := (pools["b"] as PackedInt32Array).size()
@@ -183,6 +181,10 @@ static func _trial_panel(c: Control, t: Telemetry, r: Rect2, pools: Dictionary, 
 			var y := R.position.y + rh * float(rw[0]) + (rh - tick) * 0.5
 			c.draw_line(Vector2(x, y), Vector2(x, y + tick), Color(cols[rw[1]], 0.9), 1.0); drawn += 1
 		i += 1
+	for q in [["reset", R.position.x + 3.0], ["evidence", _x(R, RESET_MS + GAP_MS) + 4.0]]:   # the captions of the raster, on a paper halo over the spikes (they were under the dots)
+		var qp := Vector2(float(q[1]), R.position.y + float(tf) + 1.0)
+		c.draw_string_outline(cap, qp, str(q[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, tf, 5, Color(Gfx.SHEET, 0.95))
+		c.draw_string(cap, qp, str(q[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.INK_SOFT)
 	if na > 0 and nb > 0: c.draw_line(Vector2(R.position.x, R.position.y + rh * float(na)), Vector2(R.end.x, R.position.y + rh * float(na)), Color(Kit.INK, 0.6), 1.0)
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 4.0, R.position.y + rh * float(na) * 0.5 + float(fz) * 0.35), "a", HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.EXC_INK)
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 4.0, R.position.y + rh * (float(na) + float(nb) * 0.5) + float(fz) * 0.35), "b", HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.MOTOR)
@@ -204,7 +206,9 @@ static func _trial_panel(c: Control, t: Telemetry, r: Rect2, pools: Dictionary, 
 		if line.size() > 1: c.draw_polyline(line, cols[key], 2.2, true)
 	var hzt := "Hz per cell, to %d" % int(hi); var hzw := Fonts.regular.get_string_size(hzt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x
 	if hzw + 150.0 < Q.size.x: c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), hzt, HORIZONTAL_ALIGNMENT_CENTER, Q.size.x, tf, Kit.TEXT_SOFT)   # centred in the axis row, off the curves
-	else:   # a narrow panel: no room between "0" and "750 ms", so the scale goes in the top left corner on a paper halo (the rates start low and late)
+	elif Fonts.regular.get_string_size("Hz/cell, to %d" % int(hi), HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x + 110.0 < Q.size.x:   # a narrow panel: the short wording still fits between "0" and "750 ms", off the curves
+		c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), "Hz/cell, to %d" % int(hi), HORIZONTAL_ALIGNMENT_CENTER, Q.size.x, tf, Kit.TEXT_SOFT)
+	else:   # no room even for that, so the scale goes in the top left corner on a paper halo (the rates start low and late)
 		c.draw_string_outline(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), hzt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, 5, Color(Gfx.SHEET, 0.95))
 		c.draw_string(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), hzt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
@@ -251,18 +255,22 @@ static func _plot(c: Control, P: Rect2, pts: Array, slots: Array, ytop: String, 
 	for k in line.size():
 		c.draw_circle(line[k], 5.0, Kit.GAMBOGE); c.draw_arc(line[k], 5.0, 0.0, TAU, 20, Kit.INK, 1.2, true)
 	var taken := []   # the label rectangles already placed
+	var chance_y := P.end.y - P.size.y * 0.5
+	if chance: taken.append(Rect2(P.end.x - 4.0 - Fonts.regular.get_string_size("chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x, chance_y - 3.0 - float(tf), Fonts.regular.get_string_size("chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x, float(tf) + 2.0))   # the word "chance" is in the way too
 	for k in (0 if compact else line.size()):   # the label goes to the side of the point where the line is not (above, left or right of it, else under it)
 		var txt := str(pts[k]["label"])
 		var tw := Fonts.regular.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x
 		var best := Rect2(); var bs := INF
-		var cands := [Vector2(-tw - 8.0, -8.0 - float(tf)), Vector2(-tw * 0.5, -8.0 - float(tf)), Vector2(8.0, -8.0 - float(tf)), Vector2(-tw - 8.0, 6.0), Vector2(8.0, 6.0), Vector2(-tw * 0.5, 7.0)]
+		var cands := [Vector2(-tw - 8.0, -8.0 - float(tf)), Vector2(-tw * 0.5, -8.0 - float(tf)), Vector2(8.0, -8.0 - float(tf)), Vector2(-tw - 8.0, 6.0), Vector2(8.0, 6.0), Vector2(-tw * 0.5, 7.0),
+			Vector2(-tw - 11.0, -float(tf) * 0.5), Vector2(11.0, -float(tf) * 0.5), Vector2(-tw - 10.0, -4.0 - float(tf)), Vector2(10.0, 8.0)]
 		for o in cands:
 			var rc := Rect2(line[k] + o, Vector2(tw, float(tf) + 2.0))
 			var sc := 0.0
 			if rc.position.x < P.position.x + 2.0 or rc.end.x > P.end.x - 2.0 or rc.position.y < P.position.y + 2.0 or rc.end.y > P.end.y - 2.0: sc += 100.0
 			for j in line.size() - 1:   # the line, sampled
-				for u in 9:
-					if rc.grow(2.0).has_point(line[j].lerp(line[j + 1], float(u) / 8.0)): sc += 4.0
+				for u in 13:
+					if rc.grow(4.0).has_point(line[j].lerp(line[j + 1], float(u) / 12.0)): sc += 4.0
+			if chance and rc.position.y - 2.0 < chance_y and rc.end.y + 2.0 > chance_y: sc += 14.0   # the dashed chance line
 			for j in line.size():
 				if j != k and rc.grow(4.0).has_point(line[j]): sc += 20.0
 			for o2 in taken:

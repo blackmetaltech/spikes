@@ -224,7 +224,7 @@ static func _phases(c: Control, t: Telemetry, h: Dictionary, r: Rect2, fz: int, 
 		c.draw_line(Vector2(x, P.position.y), Vector2(x, P.end.y), Color(Kit.exc() if q == 0 else Gfx.VIOLET, 0.95), 2.0)
 		c.draw_string(Fonts.bold, Vector2(x + 3.0, P.position.y + float(tf)), "a" if q == 0 else "b", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.exc() if q == 0 else Gfx.VIOLET)
 	var txt := "receiver spikes: locking %s" % String.num(float(h["plv"]), 2) if int(h["n"]) > 0 else "no receiver spikes yet"
-	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + row - 1.0), Kit.fit_words(Fonts.regular, txt, P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.EXC_INK)
+	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + row - 1.0), Kit.fit_words(Fonts.regular, txt, P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.TEXT_SOFT)   # soft ink: sienna is for strokes, never small text
 	var ay := P.end.y + row * 2.0 - 1.0
 	c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "-pi", HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "0", HORIZONTAL_ALIGNMENT_CENTER, P.size.x, tf, Kit.TEXT_SOFT)

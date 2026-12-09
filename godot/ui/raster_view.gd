@@ -172,18 +172,21 @@ func _draw() -> void:
 	draw_string(Gfx.mono(), Vector2(size.x - 470, 20), wt + (", model time" if size.x > 560 and not heat else ""), HORIZONTAL_ALIGNMENT_RIGHT, 456, fz, Kit.TEXT_SOFT)
 	if tele == null or tele.n == 0: return
 	var g := _gutter(); var last_y := -1e9
-	for b in bands():
+	var bl := bands(); var pitch := 1e9   # the closest two bands (their centres): when the labels would touch, they are set in a smaller italic (down to 11 px) so every band keeps its name
+	for q in range(1, bl.size()): pitch = minf(pitch, (float(bl[q]["y"]) + float(bl[q]["h"]) * 0.5) - (float(bl[q - 1]["y"]) + float(bl[q - 1]["h"]) * 0.5))
+	var lz := fz if pitch >= float(fz) * 1.05 else clampi(int(pitch / 1.05), 11, fz)
+	for b in bl:
 		var y: float = b["y"]; var h: float = b["h"]
 		if y > pl.position.y + 0.5: draw_line(Vector2(pl.position.x - 6, y), Vector2(pl.end.x, y), Color(Kit.INK, 0.28), 1.0)
-		var ly := y + h * 0.5 + float(fz) * 0.35
-		if ly - last_y < float(fz) * 1.05: continue   # bands thinner than a label line: skip a label rather than overprint it
+		var ly := y + h * 0.5 + float(lz) * 0.35
+		if ly - last_y < float(lz) * 1.05: continue   # bands thinner than a label line: skip a label rather than overprint it
 		last_y = ly
 		var lab := str(b["id"]); var n: int = b["cnt"]
 		if n > (b["rows"] as Array).size() and not heat: lab += " ×%d" % n
 		var lw := g - 12.0
 		var fi := Gfx.serif_italic()
-		var txt := lab if fi.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x <= lw else str(b["id"])
-		draw_string(fi, Vector2(8, ly), txt, HORIZONTAL_ALIGNMENT_LEFT, lw, fz, Kit.TEXT)
+		var txt := lab if fi.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, lz).x <= lw else str(b["id"])
+		draw_string(fi, Vector2(8, ly), txt, HORIZONTAL_ALIGNMENT_LEFT, lw, lz, Kit.TEXT)
 
 func _draw_spikes(layer: Control) -> void:
 	if tele == null or tele.n == 0 or _rate_only(): return

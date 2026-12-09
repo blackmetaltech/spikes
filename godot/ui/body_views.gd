@@ -630,7 +630,13 @@ static func _phase(c: Control, t: Telemetry, r: Rect2) -> void:
 		var hd: Vector2 = to.call(clampf(v_now, v_lo, v_hi), clampf(w_now, w_lo, w_hi)); c.draw_circle(hd, 5.5, Kit.GAMBOGE); c.draw_arc(hd, 5.5, 0.0, TAU, 16, Kit.INK, 1.2, true)
 	var txt := ("resting state: " + stable_kind) if stable_kind != "" else "no stable resting state at this current"
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 6.0, r.end.y - 6.0), "current now %s pA   %s" % [String.num(float(pp["i_total"]), 1), txt], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0, fz, Kit.TEXT)
-	if not small: c.draw_string(Gfx.serif_italic(), Vector2(r.position.x + 6.0, r.end.y - float(fz) - 12.0), "sienna: V nullcline; slate: %s nullcline; ink: the path, gamboge: now; filled: stable, ring: unstable, cross: saddle" % wn, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0, fz, Kit.TEXT_SOFT)
+	if not small:   # the key: the whole wording when it fits, else a shorter one (never cut mid-word at the card edge)
+		var keyf := Gfx.serif_italic()
+		var keys := ["sienna: V nullcline; slate: %s nullcline; ink: the path, gamboge: now; filled: stable, ring: unstable, cross: saddle" % wn, "sienna: V nullcline; slate: %s nullcline; ink: the path; gamboge: now" % wn, "sienna: V nullcline; slate: %s nullcline; gamboge: now" % wn, "gamboge: where it is now"]
+		var key: String = keys[keys.size() - 1]
+		for kc in keys:
+			if keyf.get_string_size(kc, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x <= r.size.x - 12.0: key = kc; break
+		c.draw_string(keyf, Vector2(r.position.x + 6.0, r.end.y - float(fz) - 12.0), key, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0, fz, Kit.TEXT_SOFT)
 
 # ---------------------------------------------------------------- rate units (v0.6, Theory wing)
 ## The motor channels of a rate level as scrolling traces on one shared scale: a `rate_value` channel is the mean rate of rate units (arbitrary units, or spikes per second for a siegert

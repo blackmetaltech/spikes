@@ -27,6 +27,7 @@ var _collapsed := false          # the probed cell has no membrane: the panel sh
 var _full_h := -1.0              # the minimum height the lab gave the panel, kept while it is collapsed
 var _full_flags := Control.SIZE_EXPAND_FILL
 const COLLAPSED_H := 34.0
+const COMPACT_LANE_H := 60.0     # a lane shorter than this has its name and voltage on the title line
 
 ## True once every watched cell has been sampled and none of them reports a voltage (a parrot neuron, a spike generator): there is nothing to trace.
 func membraneless() -> bool:
@@ -190,40 +191,52 @@ func _lane_range(nid: int) -> Vector2:
 func _draw_traces(layer: Control) -> void:
 	if tele == null or tele.sim == null or _collapsed: return
 	var span := span_ms()
-	for ln in _lanes():
+	var all_lanes := _lanes()
+	for ln in all_lanes:
 		var r: Rect2 = ln["rect"]; var nid: int = ln["n"]; var col: Color = Kit.inh() if _kind(nid) == "I" else Kit.exc()
 		var rg: Vector2 = _range.get(nid, Vector2(-80, -40)); var lo := rg.x; var hi := rg.y
 		var cols := maxi(int(r.size.x), 2)
 		var mn := _bins.columns(nid, cols, span, 1); var mx := _bins.columns(nid, cols, span, 2)
 		var y := func(v: float) -> float: return r.end.y - r.size.y * (clampf(v, lo, hi) - lo) / (hi - lo)
 		var lines := PackedVector2Array(); var line := PackedVector2Array(); var prev := NAN; var last := Vector2.ZERO
+		var floor_line := PackedVector2Array()   # the lowest voltage of each column: the membrane's own shape under the spikes
 		var poly := _bins.used <= cols
+		var tall := 0; var seen := 0
 		for c in cols:
 			if mn[c] > mx[c]: continue
 			var x := r.position.x + float(c) + 0.5
 			var mid := (mn[c] + mx[c]) * 0.5
-			if poly: line.append(Vector2(x, y.call(mid)))
+			seen += 1
+			if poly: line.append(Vector2(x, y.call(mid))); floor_line.append(Vector2(x, y.call(mn[c])))
 			else:
 				var a := mn[c]; var b := mx[c]
 				if not is_nan(prev): a = minf(a, prev); b = maxf(b, prev)
 				lines.append(Vector2(x, y.call(b))); lines.append(Vector2(x, y.call(a) + 0.8))
+				floor_line.append(Vector2(x, y.call(mn[c])))
+				if y.call(a) - y.call(b) > r.size.y * 0.5: tall += 1
 			prev = mid; last = Vector2(x, y.call(mid))
-		if line.size() > 1: layer.draw_polyline(line, Color(col, 0.95), 1.5, true)
-		if lines.size() > 0: layer.draw_multiline(lines, Color(col, 0.9), 1.0)
-		# spike markers: a vertical needle from the trace to the top of the lane
+		# a fast cell has a spike in nearly every column: the strokes would fill the lane (a slab). Then they are a pale haze and the membrane's floor is drawn as the line, the needles thinned.
 		var sc := _sbins.columns(nid, cols, span)
-		var needles := PackedVector2Array()
+		var spiking := 0
+		for c in cols: spiking += 1 if sc[c] > 0.0 else 0
+		var dense := (seen > 0 and float(tall) > 0.5 * float(seen)) or float(spiking) > 0.4 * float(cols)   # most columns hold a spike or span the lane
+		if line.size() > 1: layer.draw_polyline(line, Color(col, 0.35 if dense else 0.95), 1.5, true)
+		if lines.size() > 0: layer.draw_multiline(lines, Color(col, 0.30 if dense else 0.9), 1.0)
+		if dense and floor_line.size() > 1: layer.draw_polyline(floor_line, Color(col, 0.95), 1.4, true)
+		# spike markers: a vertical needle from the trace to the top of the lane
+		var needles := PackedVector2Array(); var last_n := -100
 		for c in cols:
-			if sc[c] <= 0.0: continue
+			if sc[c] <= 0.0 or (dense and c - last_n < 5): continue
+			last_n = c
 			var x := r.position.x + float(c) + 0.5
 			needles.append(Vector2(x, y.call(mx[c]) if not is_inf(mx[c]) else r.end.y)); needles.append(Vector2(x, r.position.y + 3.0))
-		if needles.size() > 0: layer.draw_multiline(needles, Color(col, 0.95), 1.5)
-		_lane_label(layer, r, nid, col)
+		if needles.size() > 0: layer.draw_multiline(needles, Color(col, 0.55 if dense else 0.95), 1.5)
+		_lane_label(layer, r, nid, col, all_lanes.size() == 1)
 		# the pen: a small nib of ink where the trace is being written
 		if not is_nan(prev): layer.draw_circle(last, 3.0, Color(Gfx.SHEET, 0.9)); layer.draw_circle(last, 2.0, Kit.INK)
 
 ## The lane's name (population, model, index) and its present voltage, on paper chips over the chart (drawn after the trace so the pen never covers them).
-func _lane_label(ci: CanvasItem, r: Rect2, nid: int, col: Color) -> void:
+func _lane_label(ci: CanvasItem, r: Rect2, nid: int, col: Color, alone := false) -> void:
 	var fz := Kit.fs(14); var fi := Gfx.serif_italic()
 	var pop_i: int = tele.pop_of[nid] if nid < tele.pop_of.size() else 0
 	var pops: Array = tele.circuit.get("populations", [])
@@ -231,6 +244,19 @@ func _lane_label(ci: CanvasItem, r: Rect2, nid: int, col: Color) -> void:
 	var label := "%s  %s" % [str(tele.circuit["populations"][pop_i].get("id", "")), str(tele.circuit["populations"][pop_i].get("model", ""))]
 	if tele.circuit["populations"][pop_i].get("n", 1) > 1: label += "  [%d]" % (nid - Circuits.pop_first(tele.circuit, pop_i))
 	var lab_w := fi.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+	if alone and r.size.y < COMPACT_LANE_H:   # a short lane (1280x800): the name and the voltage go on the title line, so no chip covers the trace
+		var title_w := fi.get_string_size("Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.fs(16)).x
+		var vx := 14.0 + title_w + 16.0
+		var av: PackedFloat32Array = tele.volt.get(nid, PackedFloat32Array())
+		var vt := ""
+		if av.size() > 0: vt = ("%.1f mV" % av[av.size() - 1]) if is_finite(av[av.size() - 1]) else "no membrane"
+		var vw := Gfx.mono().get_string_size(vt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x if vt != "" else 0.0
+		var wr := Gfx.mono().get_string_size("whole run", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+		var vend := size.x - 14.0 - wr - 16.0
+		var room := vend - vw - 12.0 - vx
+		ci.draw_string(fi, Vector2(vx, 20.0), Kit.fit_words(fi, label, maxf(room, 40.0), fz), HORIZONTAL_ALIGNMENT_LEFT, maxf(room, 40.0), fz, col.darkened(0.1))
+		if vt != "": ci.draw_string(Gfx.mono(), Vector2(vend - vw, 20.0), vt, HORIZONTAL_ALIGNMENT_RIGHT, vw + 2.0, fz, Kit.TEXT)
+		return
 	var note := ""   # the axis is clamped: said in soft ink after the name, the longer wording when it fits, the short one if not, never cut mid-word
 	if bool(_clipped.get(nid, false)):
 		for cand in ["  (axis clamped to -90 to +40 mV: no voltage floor)", "  (axis clamped to -90 to +40 mV)", "  (axis clamped)"]:
