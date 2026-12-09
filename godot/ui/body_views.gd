@@ -6,7 +6,7 @@ extends RefCounted
 ## draws the numbers: strip charts, the ECG (from the real beat times), the gauges of the dashboard. Everything draws onto a TaskView (a Control) `c`, inside
 ## rect `r`; history comes from Telemetry.hist.
 
-const KINDS := ["limb", "heart", "lungs", "eye", "gut", "dashboard", "compass", "phase", "rates", "memory", "tuning", "pools"]
+const KINDS := ["limb", "heart", "lungs", "eye", "gut", "dashboard", "compass", "phase", "rates", "memory", "tuning", "pools", "lfp", "sync"]
 
 static func ro(t: Telemetry) -> Dictionary: return (t.body.get("readouts", {}) as Dictionary) if t != null else {}
 static func rv(d: Dictionary, k: String, dflt := 0.0) -> float: return float(d.get(k, dflt))
@@ -26,6 +26,8 @@ static func draw(kind: String, c: Control, t: Telemetry, r: Rect2) -> void:
 		"memory": _memory(c, t, r)
 		"tuning": _tuning(c, t, r)
 		"pools": PoolsView.draw(c, t, r)
+		"lfp": LfpView.draw(c, t, r)
+		"sync": SyncView.draw(c, t, r)
 		_: _dashboard(c, t, r)
 
 # ---------------------------------------------------------------- readout names and units (G6)

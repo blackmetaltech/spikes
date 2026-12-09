@@ -6,15 +6,21 @@ extends RefCounted
 ## the size of the coherence (psychometric), and the mean time to commit against the same (reaction time). Bottom: one dot per trial.
 ## Only what the data holds is drawn: the plots use the trials the task has published (readouts r<i>_c, _choice, _rt, _ok, trials_done), nothing else. Called from BodyViews.
 
-## The trial schedule of the engine (engine/src/tasks/pop_trials.h): an inhibitory reset, a silent gap, then the evidence. tests/test_populations.gd checks these
-## against the run's own duration, so a change there fails a test here.
-const RESET_MS := 80.0
-const GAP_MS := 70.0
-const STIM_MS := 600.0
-const TRIAL_MS := RESET_MS + GAP_MS + STIM_MS
-const BOUND_HZ := 20.0          # the judge's bound, per cell
-const BIN_MS := 20.0            # the judge's bin
-const HOLD_MS := 60.0           # how long a pool holds the bound to count as a choice
+## The trial layout. The engine task publishes it (readouts reset_ms, gap_ms, stim_ms, bound_hz, bin_ms, hold_ms: engine/src/tasks/pop_trials.h), and sync_layout() copies it
+## here before anything is read or drawn; the values below are what an old run without those readouts falls back to.
+static var RESET_MS := 80.0
+static var GAP_MS := 70.0
+static var STIM_MS := 600.0
+static var TRIAL_MS := 750.0
+static var BOUND_HZ := 20.0          # the judge's bound, per cell
+static var BIN_MS := 20.0            # the judge's bin
+static var HOLD_MS := 60.0           # how long a pool holds the bound to count as a choice
+
+static func sync_layout(t: Telemetry) -> void:
+	var d := BodyViews.ro(t)
+	if not d.has("trial_ms"): return
+	RESET_MS = float(d.get("reset_ms", RESET_MS)); GAP_MS = float(d.get("gap_ms", GAP_MS)); STIM_MS = float(d.get("stim_ms", STIM_MS)); TRIAL_MS = float(d["trial_ms"])
+	BOUND_HZ = float(d.get("bound_hz", BOUND_HZ)); BIN_MS = float(d.get("bin_ms", BIN_MS)); HOLD_MS = float(d.get("hold_ms", HOLD_MS))
 const MIN_PLOT_H := 60.0
 ## What the last draw used, for the flow tests (the drawing itself leaves nothing to read): {trial, spikes, cells_a, cells_b, finished, psychometric, reaction, rect}.
 static var last := {}
@@ -23,6 +29,7 @@ static var last := {}
 
 ## How many trials the run has: the task's own count once one trial is over, before that the run's length over one trial.
 static func trial_count(t: Telemetry) -> int:
+	sync_layout(t)
 	var d := BodyViews.ro(t)
 	if d.has("trials_total"): return int(d["trials_total"])
 	return maxi(int(floorf(t.duration() / TRIAL_MS)), 1) if t != null else 0
@@ -63,6 +70,7 @@ static func reaction(tr: Array) -> Array:
 
 ## The trial to show: the one running now, or the last when the run is over.
 static func shown_trial(t: Telemetry) -> int:
+	sync_layout(t)
 	var n := trial_count(t)
 	return clampi(int(floorf(t.t_ms / TRIAL_MS)), 0, maxi(n - 1, 0))
 
@@ -80,6 +88,7 @@ static func pool_cells(t: Telemetry) -> Dictionary:
 
 ## Rate per cell (Hz) of a pool in bins of BIN_MS across trial `ti`, up to the present; `nb` bins in all (later ones are 0 and `known` says how many are real).
 static func pool_rate(t: Telemetry, cells: PackedInt32Array, ti: int) -> Dictionary:
+	sync_layout(t)
 	var nb := int(TRIAL_MS / BIN_MS)
 	var r := PackedFloat32Array(); r.resize(nb)
 	var t0 := float(ti) * TRIAL_MS
@@ -112,6 +121,7 @@ static func pct(c: float) -> String: return "%d%%" % int(roundf(c * 100.0))
 # ---------------------------------------------------------------- drawing
 
 static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
+	sync_layout(t)
 	var fz := Kit.fs(14)
 	if t == null or t.sim == null or t.task == null: BodyViews._empty(c, r, "Build the pools: the decision appears here."); return
 	var pools := pool_cells(t)

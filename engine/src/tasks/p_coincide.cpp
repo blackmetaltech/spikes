@@ -180,7 +180,7 @@ Spec spec()
   i.note = { "Integrator or coincidence detector",
     "A cell can act as an integrator, adding up its input over a time as long as the gaps between spikes, or as a coincidence detector, whose short integration time lets it answer mainly input that "
     "arrives together. The same mean input rate can then give very different output, depending on how the spikes are spread in time. The synchronous input here is a statistical model: trains of the "
-    "same rate that share a fraction of their spikes. Real inputs have more structure than that, and the level does not say which mode cortical cells use.",
+    "same rate that share a fraction of their spikes. Recorded inputs have more structure than that, and the level does not say which mode cortical cells use.",
     "Konig P, Engel AK, Singer W (1996) Trends Neurosci 19:130-137, doi:10.1016/s0166-2236(96)80019-1; Kuhn A, Aertsen A, Rotter S (2003) Neural Comput 15:67-101, doi:10.1162/089976603321043702" };
   s.schedule = [ & ]( bool ) { return sched(); };
   s.stimuli = { { "spikes", { { "base_hz", kBaseHz }, { "jitter_ms", 0.0 } } } };

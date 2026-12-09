@@ -7,12 +7,15 @@ extends RefCounted
 ##   data       the pool view's trial, psychometric and reaction-time functions on hand-made readouts (no engine)
 ##   lab        p_accumulate opens with its reference circuit, the run finishes, the pools view draws spikes of both pools and the three trials reach it; a p_decide run gives
 ##              the psychometric and reaction-time plots points; the run's length is whole trials of the engine's schedule
+##   rhythm     p_gamma opens with its reference, the run finishes, and the lfp view draws the raster, the proxy, the spectrum (its peak in the gamma band) and both phase histograms
+##   coincide   p_coincide opens with its reference, the run finishes, six epochs are published, and the sync view draws the raster, six bars and the correlograms of the three kinds
 ##   text       no player-facing string of the new content breaks the text rules (no "real X", no brand, no exclamation mark, no em dash; hints and verdicts carry no number)
 
 var app: Node
 var fails := 0
 var checks := 0
-const LEVELS := ["p_accumulate", "p_decide", "dx_p_decide"]
+const LEVELS := ["p_accumulate", "p_decide", "p_gamma", "p_coincide", "dx_p_decide", "dx_p_gamma"]
+const VIEWS := {"p_accumulate": "pools", "p_decide": "pools", "p_gamma": "lfp", "p_coincide": "sync", "dx_p_decide": "pools", "dx_p_gamma": "lfp"}
 
 static func run(app_: Node) -> void:
 	var t := PopulationsTest.new()
@@ -47,6 +50,8 @@ func _run(app_: Node) -> void:
 	await _campaign()
 	_data()
 	await _lab()
+	await _rhythm()
+	await _coincide()
 	_text()
 	print("POPULATIONS %s (%d checks)" % ["OK" if fails == 0 else "FAILED: %d" % fails, checks])
 	app.get_tree().quit(0 if fails == 0 else 1)
@@ -68,13 +73,15 @@ func _campaign() -> void:
 		if not bool(n["installed"]): continue
 		ids.append(str(n["id"])); if bool(n["spine"]): spine.append(str(n["id"]))
 		parents[str(n["id"])] = str(n["parent"])
-	_check(ids == LEVELS, "the chapter has its three levels in order (got %s)" % str(ids))
-	_check(spine == ["p_accumulate", "p_decide"], "the spine is p_accumulate then p_decide (got %s)" % str(spine))
-	_check(str(parents.get("dx_p_decide", "")) == "p_decide", "dx_p_decide hangs off p_decide (got '%s')" % str(parents.get("dx_p_decide", "")))
+	_check(ids == LEVELS, "the chapter has its six levels in order (got %s)" % str(ids))
+	_check(spine == ["p_accumulate", "p_decide", "p_gamma", "p_coincide"], "the spine is p_accumulate, p_decide, p_gamma, p_coincide (got %s)" % str(spine))
+	_check(str(parents.get("dx_p_decide", "")) == "p_decide" and str(parents.get("dx_p_gamma", "")) == "p_gamma", "the cases hang off their levels (got '%s', '%s')" % [str(parents.get("dx_p_decide", "")), str(parents.get("dx_p_gamma", ""))])
 	for id in LEVELS:
 		var d := Campaign.info(id)
-		_check(bool(d["ok"]) and d["chapter"] == "populations" and d["view"] == "pools", "%s is an engine level of chapter populations with the pools view (got %s, %s)" % [id, d["chapter"], d["view"]])
-	_check(Campaign.info("p_accumulate")["kind"] == "micro" and Campaign.info("p_decide")["kind"] == "task" and Campaign.info("dx_p_decide")["kind"] == "diagnosis", "the kinds are micro, task, diagnosis")
+		_check(bool(d["ok"]) and d["chapter"] == "populations" and d["view"] == VIEWS[id], "%s is an engine level of chapter populations with the %s view (got %s, %s)" % [id, VIEWS[id], d["chapter"], d["view"]])
+	var kinds := {}
+	for id in LEVELS: kinds[id] = Campaign.info(id)["kind"]
+	_check(kinds == {"p_accumulate": "micro", "p_decide": "task", "p_gamma": "micro", "p_coincide": "micro", "dx_p_decide": "diagnosis", "dx_p_gamma": "diagnosis"}, "the kinds are micro, task, micro, micro and two diagnoses (got %s)" % str(kinds))
 	# opening: like the other Theory chapters, after the chapter I spine; then in order
 	_check(not Campaign.chapter_open("populations") and Campaign.chapter_lock_reason("populations").begins_with("Pass the"), "the chapter is closed before chapter I is passed (%s)" % Campaign.chapter_lock_reason("populations"))
 	_check(not Campaign.unlocked("p_accumulate"), "p_accumulate is locked with the chapter")
@@ -93,7 +100,12 @@ func _campaign() -> void:
 	for n in Campaign.needs("p_decide"): met = met or (str(n["level"]) == "p_accumulate" and bool(n["met"]))
 	_check(met, "after the pass the accumulation need reads as met")
 	Progress.record("p_decide", 100.0, true, 3)
-	_check(Campaign.unlocked("dx_p_decide"), "passing p_decide opens the case")
+	_check(Campaign.unlocked("dx_p_decide") and Campaign.unlocked("p_gamma") and not Campaign.unlocked("p_coincide") and not Campaign.unlocked("dx_p_gamma"), "passing p_decide opens its case and p_gamma")
+	var gneeds := {}
+	for n in Campaign.needs("p_gamma"): gneeds[str(n["level"])] = n
+	_check(gneeds.has("r_oscillate") and str(gneeds["r_oscillate"]["concept"]) == "wilson_cowan", "p_gamma needs r_oscillate (got %s)" % str(gneeds.keys()))
+	Progress.record("p_gamma", 100.0, true, 3)
+	_check(Campaign.unlocked("p_coincide") and Campaign.unlocked("dx_p_gamma"), "passing p_gamma opens p_coincide and its case")
 	# the cards: title, brief, kind and the Needs chips on the map's side panel
 	_fresh()
 	for id in Campaign.spine_ids("invertebrates"): Progress.record(str(id), 100.0, true, 3)
@@ -107,8 +119,8 @@ func _campaign() -> void:
 		var d := Campaign.info(id); var lead := str(d["brief"]).substr(0, 40)
 		_check(txt.has(str(d["title"])), "the card of %s shows its title '%s'" % [id, d["title"]])
 		_check(txt.any(func(s): return str(s).contains(lead)), "the card of %s shows the start of its brief" % id)
-		_check(txt.any(func(s): return str(s).to_upper().contains("DIAGNOSIS" if id == "dx_p_decide" else ("MICRO-PUZZLE" if id == "p_accumulate" else "TASK"))), "the card of %s names its kind" % id)
-		_check(txt.any(func(s): return str(s).to_upper().contains("POOLS VIEW")), "the card of %s names the pools view" % id)
+		_check(txt.any(func(s): return str(s).to_upper().contains("DIAGNOSIS" if id.begins_with("dx_") else ("TASK" if id == "p_decide" else "MICRO-PUZZLE"))), "the card of %s names its kind" % id)
+		_check(txt.any(func(s): return str(s).to_upper().contains(str(VIEWS[id]).to_upper() + " VIEW")), "the card of %s names the %s view" % [id, VIEWS[id]])
 	ts.select_node("p_decide"); await _frames(3)
 	var nt: Array = _labels(ts.detail_box, [])
 	_check(nt.any(func(s): return str(s).contains("from Two populations, one winner")) and nt.any(func(s): return str(s).contains("from Evidence that builds up")), "the card of p_decide has the Needs chips for r_choose and p_accumulate")
@@ -136,6 +148,10 @@ func _data() -> void:
 	var rc := PoolsView.reaction(tr)
 	_check(rc.size() == 3 and float(rc[0]["c"]) == 0.0 and is_equal_approx(float(rc[1]["rt"]), 480.0) and is_equal_approx(float(rc[2]["rt"]), 226.6666667), "reaction time is the mean over the trials that committed, by |coherence| (got %s)" % str(rc))
 	_check(PoolsView.psychometric([]).is_empty() and PoolsView.reaction([]).is_empty() and PoolsView.trials(_fake([])).is_empty(), "no finished trial: no points")
+	var t2 := Telemetry.new(); t2.body = {"readouts": {"trial_ms": 500.0, "reset_ms": 50.0, "gap_ms": 50.0, "stim_ms": 400.0, "bound_hz": 15.0, "bin_ms": 10.0, "hold_ms": 40.0}}
+	PoolsView.sync_layout(t2)
+	_check(PoolsView.TRIAL_MS == 500.0 and PoolsView.RESET_MS == 50.0 and PoolsView.BOUND_HZ == 15.0 and PoolsView.HOLD_MS == 40.0, "the pool view takes the trial layout from the task's readouts, not from constants")
+	PoolsView.RESET_MS = 80.0; PoolsView.GAP_MS = 70.0; PoolsView.STIM_MS = 600.0; PoolsView.TRIAL_MS = 750.0; PoolsView.BOUND_HZ = 20.0; PoolsView.BIN_MS = 20.0; PoolsView.HOLD_MS = 60.0
 	_check(PoolsView.smooth(PackedFloat32Array([0.0, 30.0, 0.0, 0.0]), 3)[1] == 10.0, "the smoothing is a three-bin mean over the known bins")
 
 # ---------------------------------------------------------------------------------------------------- the lab
@@ -201,6 +217,63 @@ func _lab() -> void:
 	_check(int(PoolsView.last.get("cells_a", 0)) >= 0, "the pools view draws on the case without error")
 	Telemetry.budget_us = 9000
 
+# ---------------------------------------------------------------------------------------------------- the rhythm and the coincidence levels
+func _finish(lab: LabScreen, secs: float) -> bool:
+	lab.tele.speed = 100.0; lab._toggle_run(); await _frames(20)
+	var ok := await _wait(func(): return lab.tele.finished, secs)
+	await _frames(6)
+	return ok
+
+func _rhythm() -> void:
+	var lab := await _open("p_gamma", true)
+	_check(lab != null and lab.task_id == "p_gamma" and lab.tele != null and lab.tele.sim != null, "the lab opens p_gamma with its reference")
+	if lab == null: return
+	await _frames(4)
+	_check(int(LfpView.last.get("cells_e", 0)) > 0 and int(LfpView.last.get("cells_i", 0)) > 0 and int(LfpView.last.get("spectrum_bins", -1)) == 0, "before the run the lfp view draws with both groups and no spectrum yet (got %s)" % str(LfpView.last))
+	_check(await _finish(lab, 300.0), "the p_gamma run finishes")
+	var sp := LfpView.spectrum(lab.tele)
+	var pk := LfpView.peak_of(sp, 15.0, 150.0)
+	_check((sp["power"] as PackedFloat32Array).size() > 60 and absf(float(sp["df"]) - 1.953) < 0.05, "the spectrum is published, 0 to 150 Hz, about 2 Hz a bin (got %d bins, df %s)" % [(sp["power"] as PackedFloat32Array).size(), str(sp["df"])])
+	_check(pk >= 30.0 and pk <= 80.0 and absf(pk - float(lab.tele.body["readouts"]["peak_hz"])) < 0.5, "the spectrum peaks in the gamma band, where the judge reads it (got %s Hz, judge %s)" % [str(pk), str(lab.tele.body["readouts"].get("peak_hz"))])
+	var lf := LfpView.lfp(lab.tele)
+	_check((lf["v"] as PackedFloat32Array).size() == 200 and float(lf["dt"]) == 2.0, "the LFP proxy holds 400 ms (got %d points)" % (lf["v"] as PackedFloat32Array).size())
+	var pe := LfpView.phase_hist(lab.tele, "e"); var pi := LfpView.phase_hist(lab.tele, "i")
+	var tot := 0.0
+	for x in pe["counts"]: tot += x
+	_check(int(pe["n"]) > 1000 and int(pi["n"]) > 1000 and tot == float(pe["n"]) and float(pe["plv"]) > 0.3 and float(pi["plv"]) > 0.5, "the phase histograms hold the spikes and a locking value (pyramidal %s, interneurons %s)" % [str(pe["plv"]), str(pi["plv"])])
+	var L := LfpView.last
+	_check(int(L.get("spikes_e", 0)) > 20 and int(L.get("spikes_i", 0)) > 20 and int(L.get("lfp_points", 0)) == 200 and int(L.get("spectrum_bins", 0)) > 60, "the lfp view drew the raster, the proxy and the spectrum (got %s)" % str(L))
+	_check(absf(float(L.get("peak_hz", 0.0)) - pk) < 0.5 and float(L.get("plv_e", 0.0)) == float(pe["plv"]), "the view drew the numbers the data holds")
+	_check(bool(lab.tele.task.score().get("passed", false)), "the reference passes p_gamma")
+	lab.tele.running = false
+	if lab.tele.sim != null: lab.tele.sim.stop()
+	var lab2 := await _open("dx_p_gamma", false)
+	_check(lab2 != null and lab2.task_id == "dx_p_gamma" and str(Campaign.info("dx_p_gamma")["view"]) == "lfp", "the case opens in the lab with the lfp view")
+	await _frames(4)
+	_check(int(LfpView.last.get("cells_e", 0)) > 0, "the lfp view draws on the case without error")
+
+func _coincide() -> void:
+	var lab := await _open("p_coincide", true)
+	_check(lab != null and lab.task_id == "p_coincide" and lab.tele != null and lab.tele.sim != null, "the lab opens p_coincide with its reference")
+	if lab == null: return
+	await _frames(4)
+	_check(int(SyncView.last.get("cells_in", 0)) > 0 and int(SyncView.last.get("cells_out", 0)) > 0 and int(SyncView.last.get("bars", -1)) == 0, "before the run the sync view draws with both groups and no finished epoch (got %s)" % str(SyncView.last))
+	_check(await _finish(lab, 400.0), "the p_coincide run finishes")
+	var eps := SyncView.epochs(lab.tele)
+	var kinds := [0, 0, 0]; var out_hz := [0.0, 0.0, 0.0]
+	for e in eps: kinds[int(e["cond"])] += 1; out_hz[int(e["cond"])] += float(e["out_hz"]) / 2.0
+	_check(eps.size() == 6 and kinds == [2, 2, 2], "six epochs, two of each kind (got %s)" % str(kinds))
+	_check(out_hz[1] > 3.0 and out_hz[0] < 1.0 and out_hz[2] < out_hz[1], "the answering cells fire for the synchronous kind and hardly for the independent one (hz by kind %s)" % str(out_hz))
+	var sy := SyncView.correlogram(lab.tele, 1); var ind := SyncView.correlogram(lab.tele, 0)
+	_check(not sy.is_empty() and not ind.is_empty() and (sy["cor"] as PackedFloat32Array).size() == 51 and int(sy["trials"]) == 2, "the correlograms are published, 51 lags, two epochs of each kind")
+	if not sy.is_empty() and not ind.is_empty():
+		_check(float((sy["cor"] as PackedFloat32Array)[25]) > 4.0 * maxf(float((ind["cor"] as PackedFloat32Array)[25]), 0.5), "the corrected correlogram peaks at lag zero for synchronous input only")
+	var L := SyncView.last
+	_check(int(L.get("bars", 0)) == 6 and int(L.get("panels", 0)) == 3 and int(L.get("spikes_in", 0)) > 50 and int(L.get("spikes_out", 0)) > 0, "the sync view drew six bars, three correlograms and the raster (got %s)" % str(L))
+	_check(bool(lab.tele.task.score().get("passed", false)), "the reference passes p_coincide")
+	lab.tele.running = false
+	if lab.tele.sim != null: lab.tele.sim.stop()
+
 # ---------------------------------------------------------------------------------------------------- the text rules
 func _bad(s: String, what: String) -> void:
 	var low := s.to_lower()
@@ -212,7 +285,7 @@ func _text() -> void:
 	var cd := Campaign.chapter_def("populations")
 	texts["chapter title"] = str(cd["title"]); texts["chapter blurb"] = str(cd["blurb"])
 	for pl in Campaign.PLANNED["populations"]: texts["planned " + str(pl[0])] = str(pl[1])
-	for c in ["accumulation", "decision_network"]:
+	for c in ["accumulation", "decision_network", "gamma_loop", "coincidence"]:
 		texts["concept " + c] = Campaign.concept_title(c) + ". " + Campaign.concept_blurb(c)
 		_check(Campaign.concept_blurb(c) != "" and Campaign.concept_title(c) != c, "the glossary has a card for %s" % c)
 	for id in LEVELS:
