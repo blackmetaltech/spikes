@@ -991,16 +991,35 @@ bool parse_circuit( const std::string& text, CircuitSpec& c, std::string& error 
         const json& p = ( *it )[ i ];
         std::string path = at( "inputs", i );
         require_object( p, path );
-        check_keys( p, { "name", "kind", "targets", "weight", "value", "delay", "spike_times", "rate", "amplitude", "freq_hz", "phase", "rate_max", "rate_base", "kappa", "period_deg" }, path );
+        check_keys( p, { "name", "kind", "targets", "weight", "value", "delay", "spike_times", "rate", "amplitude", "freq_hz", "phase", "rate_max", "rate_base", "kappa", "period_deg", "targets_b", "base_hz", "jitter_ms" }, path );
         InputSpec in;
         in.name = get_string( p, "name", path, true );
         if ( in.name.empty() or not names.insert( in.name ).second )
           fail( sub( path, "name" ), "must be non-empty and unique among inputs" );
         in.kind = get_string( p, "kind", path, true );
-        if ( in.kind != "dc" and in.kind != "poisson" and in.kind != "spike_generator" and in.kind != "sinusoidal_poisson" and in.kind != "rate_drive" and in.kind != "tuned_poisson" )
-          fail( sub( path, "kind" ), "unsupported input kind '" + in.kind + "' (supported: dc, poisson, spike_generator, sinusoidal_poisson, rate_drive, tuned_poisson)" );
+        if ( in.kind != "dc" and in.kind != "poisson" and in.kind != "spike_generator" and in.kind != "sinusoidal_poisson" and in.kind != "rate_drive" and in.kind != "tuned_poisson" and in.kind != "evidence_poisson" and in.kind != "sync_poisson" )
+          fail( sub( path, "kind" ), "unsupported input kind '" + in.kind + "' (supported: dc, poisson, spike_generator, sinusoidal_poisson, rate_drive, tuned_poisson, evidence_poisson, sync_poisson)" );
         parse_selector_list( c, need( p, "targets", path ), sub( path, "targets" ), in.targets );
         sort_unique( in.targets );
+        const bool ev = in.kind == "evidence_poisson", sy = in.kind == "sync_poisson";
+        if ( ev )
+        {
+          parse_selector_list( c, need( p, "targets_b", path ), sub( path, "targets_b" ), in.targets_b );
+          sort_unique( in.targets_b );
+          for ( int32_t n : in.targets_b )
+            if ( std::binary_search( in.targets.begin(), in.targets.end(), n ) )
+              fail( sub( path, "targets_b" ), "the two streams of an evidence_poisson input must target different cells (a cell cannot be in both)" );
+        }
+        else if ( p.contains( "targets_b" ) )
+          fail( sub( path, "targets_b" ), "only valid for kind \"evidence_poisson\"" );
+        if ( not ev and not sy )
+          for ( const char* k : { "base_hz", "jitter_ms" } )
+            if ( p.contains( k ) )
+              fail( sub( path, k ), "only valid for kind \"evidence_poisson\" (base_hz) or \"sync_poisson\" (base_hz, jitter_ms)" );
+        if ( not sy and p.contains( "jitter_ms" ) )
+          fail( sub( path, "jitter_ms" ), "only valid for kind \"sync_poisson\"" );
+        std::vector< int32_t > all_targets = in.targets;
+        all_targets.insert( all_targets.end(), in.targets_b.begin(), in.targets_b.end() );
         {  // rate neurons take only rate_drive; every other kind needs spiking (or current-driven) targets
           auto pop_of = [ & ]( int32_t n ) -> const PopSpec& {
             for ( const auto& q : c.pops )
@@ -1008,7 +1027,7 @@ bool parse_circuit( const std::string& text, CircuitSpec& c, std::string& error 
                 return q;
             return c.pops.front();
           };
-          for ( int32_t n : in.targets )
+          for ( int32_t n : all_targets )
           {
             const bool rate = is_rate_model( pop_of( n ).model );
             if ( rate and in.kind != "rate_drive" )
@@ -1027,7 +1046,7 @@ bool parse_circuit( const std::string& text, CircuitSpec& c, std::string& error 
         if ( in.kind != "rate_drive" and in.kind != "tuned_poisson" )
         {
           // an input weight is a synaptic weight onto the targets: same ceiling as a projection; a dc input's current is weight * value
-          for ( int32_t n : in.targets )
+          for ( int32_t n : all_targets )
           {
             const PopSpec* q = nullptr;
             for ( const auto& pp : c.pops )
@@ -1079,6 +1098,26 @@ bool parse_circuit( const std::string& text, CircuitSpec& c, std::string& error 
             fail( sub( path, "kappa" ), "kappa (tuning sharpness) must be >= 0" );
           if ( not( in.period_deg > 0 ) )
             fail( sub( path, "period_deg" ), "period_deg must be > 0 (360 for a direction, 180 for an orientation)" );
+        }
+        if ( ev or sy )
+        {
+          in.base_hz = get_number( p, "base_hz", path, ev ? 40.0 : 20.0 );
+          if ( not( in.base_hz >= 0 ) )
+            fail( sub( path, "base_hz" ), "base_hz must be >= 0 (Hz)" );
+          if ( ev and in.base_hz * 2.0 > kMaxRateHz )
+            fail( sub( path, "base_hz" ), "base_hz " + std::to_string( in.base_hz ) + " Hz: the stronger stream (base_hz x 2) would be above the allowed " + std::to_string( static_cast< long >( kMaxRateHz ) ) + " Hz" );
+          if ( sy and in.base_hz > kMaxSyncRateHz )
+            fail( sub( path, "base_hz" ), "base_hz " + std::to_string( in.base_hz ) + " Hz is above the allowed " + std::to_string( static_cast< long >( kMaxSyncRateHz ) ) + " Hz for sync_poisson" );
+          if ( ev and not( in.value >= -1.0 and in.value <= 1.0 ) )
+            fail( sub( path, "value" ), "the coherence must be between -1 and 1" );
+          if ( sy and not( in.value >= 0.0 and in.value <= 1.0 ) )
+            fail( sub( path, "value" ), "the synchrony must be between 0 and 1" );
+        }
+        if ( sy )
+        {
+          in.jitter_ms = get_number( p, "jitter_ms", path, 0.0 );
+          if ( not( in.jitter_ms >= 0 and in.jitter_ms <= kMaxJitterMs ) )
+            fail( sub( path, "jitter_ms" ), "jitter_ms must be between 0 and " + std::to_string( static_cast< long >( kMaxJitterMs ) ) + " ms" );
         }
         if ( sg )
         {

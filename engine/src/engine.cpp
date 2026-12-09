@@ -11,6 +11,7 @@
 #include <deque>
 #include <limits>
 #include <map>
+#include <random>
 #include <stdexcept>
 #include <gsl/gsl_errno.h>
 
@@ -176,6 +177,91 @@ struct Engine::Impl
     double weight = 1.0;                   // kinds 3: drive = weight * value
     double vmax = 1e300;                   // kinds 0 / 2: the largest |value| set_input accepts (rate: kMaxRateHz; dc: the current cap / |weight|)
     double rate_max = 50, rate_base = 0, kappa = 2, period_deg = 360;
+    // Populations (P1, add-only): kind 5 "evidence_poisson" (gens = {generator of stream A, generator of stream B}; `targets` / `targets_b` the 1-based node ids of the two streams;
+    // value = signed coherence = ev_sign * ev_coh) and kind 6 "sync_poisson" (gens = one spike_generator per train, train k feeds targets[k]; value = synchrony; the spike times of
+    // each step are generated here, before the step, from `rng`: a multiple interaction process, see generate_sync()).
+    std::vector< size_t > targets_b;
+    double base_hz = 0, jitter_ms = 0, ev_coh = 0, ev_sign = 1;
+    std::mt19937_64 rng;
+    bool gen_started = false;
+    double mother_edge = 0;                       // kind 6: the mother process has been generated up to here (ms, model time)
+    std::vector< std::vector< double > > carry;   // kind 6: per train, events already generated that fall after the current step
+    double u01() { return static_cast< double >( rng() >> 11 ) * ( 1.0 / 9007199254740992.0 ); }   // [0, 1); mt19937_64 is specified exactly, so the numbers do not depend on the C++ library
+    double expo( double rate_per_ms ) { return -std::log( 1.0 - u01() ) / rate_per_ms; }
+    double trunc_normal()                           // standard normal limited to +-4
+    {
+      for ( ;; )
+      {
+        const double z = std::sqrt( -2.0 * std::log( 1.0 - u01() ) ) * std::cos( 2.0 * 3.14159265358979323846 * u01() );
+        if ( std::fabs( z ) <= 4.0 )
+          return z;
+      }
+    }
+    /// kind 5: the two streams fire at base_hz (1 + c) and base_hz (1 - c), c = value
+    void apply_evidence() const
+    {
+      for ( int k = 0; k < 2; ++k )
+      {
+        Dictionary v;
+        v[ "rate" ] = std::max( 0.0, base_hz * ( 1.0 + ( k == 0 ? 1.0 : -1.0 ) * ev_sign * ev_coh ) );
+        nest::set_node_status( gens[ k ], v );
+      }
+    }
+    /// kind 6: generate the spike times of (now, now + ms] for every train and hand them to the spike generators.
+    /// Multiple interaction process (Kuhn, Aertsen and Rotter 2003): a mother Poisson process at base_hz / eps; each mother event is copied into each train with probability eps
+    /// (independently per train). Every train is Poisson at base_hz whatever eps is, and two trains share a fraction eps of their events: the pairwise correlation of their counts is eps.
+    /// With jitter_ms > 0 every copy is displaced by a normal deviate (limited to +-4 sd); the mother window then runs 4 sd ahead of the step, so a displaced copy is never in the past
+    /// (the first 4 sd of a run have fewer events). Below eps = 0.001 the trains are independent Poisson trains (the mother rate would be above 1000 x base_hz).
+    void generate_sync( double now, double ms, double res )
+    {
+      const size_t n = gens.size();
+      carry.resize( n );
+      const double eps = value, end_t = now + ms;
+      const bool shared = eps >= 0.001;
+      const double pad = ( shared and jitter_ms > 0 ) ? 4.0 * jitter_ms : 0.0;
+      if ( not gen_started )
+      {
+        mother_edge = now + pad;
+        gen_started = true;
+      }
+      const double win_hi = end_t + pad;
+      auto grid = [ & ]( double t ) { return std::max( now + res, std::ceil( t / res - 1e-9 ) * res ); };
+      if ( base_hz > 0 and win_hi > mother_edge and n > 0 )
+      {
+        if ( not shared )
+        {
+          for ( size_t k = 0; k < n; ++k )
+            for ( double t = mother_edge + expo( base_hz / 1000.0 ); t <= win_hi; t += expo( base_hz / 1000.0 ) )
+              carry[ k ].push_back( grid( t ) );
+        }
+        else
+        {
+          const double lam = base_hz / eps / 1000.0;
+          double budget = 5.0e7;   // random draws per step
+          for ( double t = mother_edge + expo( lam ); t <= win_hi; t += expo( lam ) )
+          {
+            budget -= static_cast< double >( n );
+            if ( budget < 0 )
+              throw std::runtime_error( "sync_poisson: this step needs too many random events (a very short synchrony with many trains over a long step): use shorter steps or a larger synchrony" );
+            for ( size_t k = 0; k < n; ++k )
+              if ( u01() < eps )
+                carry[ k ].push_back( grid( jitter_ms > 0 ? t + jitter_ms * trunc_normal() : t ) );
+          }
+        }
+      }
+      mother_edge = std::max( mother_edge, win_hi );
+      for ( size_t k = 0; k < n; ++k )
+      {
+        auto& c = carry[ k ];
+        std::sort( c.begin(), c.end() );
+        const auto cut = std::upper_bound( c.begin(), c.end(), end_t + 0.5 * res );
+        std::vector< double > now_times( c.begin(), cut );
+        c.erase( c.begin(), cut );
+        Dictionary v;
+        v[ "spike_times" ] = now_times;
+        nest::set_node_status( gens[ k ], v );
+      }
+    }
     /// kind 4: set every generator's rate for a stimulus angle (degrees): von Mises tuning around the preferred angle period_deg * k / N of target k
     void apply_tuning( double angle_deg ) const
     {
@@ -476,6 +562,41 @@ void Engine::Impl::build()
     std::string path = "inputs[" + std::to_string( i ) + "]";
     try
     {
+      if ( in.kind == "evidence_poisson" or in.kind == "sync_poisson" )
+      {
+        // Populations (P1): evidence_poisson = two poisson_generators (one per stream, independent train per target); sync_poisson = one spike_generator per target, filled before each step
+        Dev d{ "", 0, in.value, false };
+        d.weight = in.weight;
+        d.base_hz = in.base_hz;
+        d.jitter_ms = in.jitter_ms;
+        d.rng.seed( ( static_cast< uint64_t >( spec.seed ) * 2654435761ULL + 40503ULL * ( i + 1 ) ) ^ 0x9E3779B97F4A7C15ULL );
+        for ( int32_t t : in.targets )
+          d.targets.push_back( static_cast< size_t >( t ) + 1 );
+        for ( int32_t t : in.targets_b )
+          d.targets_b.push_back( static_cast< size_t >( t ) + 1 );
+        if ( in.kind == "evidence_poisson" )
+        {
+          d.kind = 5;
+          d.ev_sign = in.value < 0 ? -1.0 : 1.0;
+          d.ev_coh = std::fabs( in.value );
+          auto gc = nest::create( "poisson_generator", 2 );
+          d.gens = { ( *gc )[ 0 ], ( *gc )[ 1 ] };
+          d.apply_evidence();
+        }
+        else
+        {
+          d.kind = 6;
+          if ( not d.targets.empty() )
+          {
+            auto gc = nest::create( "spike_generator", d.targets.size() );
+            for ( size_t k = 0; k < d.targets.size(); ++k )
+              d.gens.push_back( ( *gc )[ k ] );
+          }
+        }
+        in_idx[ in.name ] = devs.size();
+        devs.push_back( d );
+        continue;
+      }
       if ( in.kind == "rate_drive" or in.kind == "tuned_poisson" )
       {
         // 0.6: no single device. rate_drive writes `mu` / `mean` of the targets between steps; tuned_poisson is one poisson_generator per target
@@ -733,6 +854,19 @@ void Engine::Impl::build()
       continue;  // unwired channel: the device exists, nothing is connected (rate_drive writes a parameter instead)
     try
     {
+      if ( devs[ i ].kind == 5 )
+      {
+        nest::connect( nest::make_nodecollection( { devs[ i ].gens[ 0 ] } ), nest::make_nodecollection( devs[ i ].targets ), rule, { syn } );
+        if ( not devs[ i ].targets_b.empty() )
+          nest::connect( nest::make_nodecollection( { devs[ i ].gens[ 1 ] } ), nest::make_nodecollection( devs[ i ].targets_b ), rule, { syn } );
+        continue;
+      }
+      if ( devs[ i ].kind == 6 )
+      {
+        rule[ "rule" ] = std::string( "one_to_one" );
+        nest::connect( nest::make_nodecollection( devs[ i ].gens ), nest::make_nodecollection( devs[ i ].targets ), rule, { syn } );
+        continue;
+      }
       if ( devs[ i ].kind == 4 )
       {
         rule[ "rule" ] = std::string( "one_to_one" );
@@ -1124,7 +1258,11 @@ std::vector< ChannelInfo > Engine::inputs() const
 {
   std::vector< ChannelInfo > v;
   for ( const auto& in : impl_->spec.inputs )
-    v.push_back( { in.name, in.kind, in.targets } );
+  {
+    std::vector< int32_t > all = in.targets;
+    all.insert( all.end(), in.targets_b.begin(), in.targets_b.end() );   // evidence_poisson: both streams (A first, then B)
+    v.push_back( { in.name, in.kind, all } );
+  }
   return v;
 }
 
@@ -1157,6 +1295,23 @@ void Engine::set_input( const std::string& channel, double value )
     return;
   }
   // input ranges (parse-time budgets mirror these): rates 0..kMaxRateHz, currents |I| <= kMaxDcPa; rate drives are clamped where they are written
+  if ( d.kind == 5 )   // evidence_poisson: the signed coherence, -1..1 (the sign alone is kept when the coherence is 0)
+  {
+    value = std::max( -1.0, std::min( 1.0, value ) );
+    d.ev_coh = std::fabs( value );
+    if ( value != 0.0 )
+      d.ev_sign = value < 0 ? -1.0 : 1.0;
+    value = d.ev_sign * d.ev_coh;
+    if ( d.value != value )
+      d.dirty = true;
+    d.value = value;
+    return;
+  }
+  if ( d.kind == 6 )   // sync_poisson: the pairwise synchrony, 0..1; read when the next step's spike times are generated
+  {
+    d.value = std::max( 0.0, std::min( 1.0, value ) );
+    return;
+  }
   if ( d.kind == 0 or d.kind == 2 )
     value = d.param == "amplitude" ? std::max( -d.vmax, std::min( d.vmax, value ) ) : std::max( 0.0, std::min( d.vmax, value ) );
   if ( d.value != value )
@@ -1188,6 +1343,75 @@ bool Engine::set_input_param( const std::string& channel, const std::string& key
     slot = value;
     d.dirty = true;
     return true;
+  }
+  if ( d.kind == 5 or d.kind == 6 )
+  {
+    // Populations (P1): evidence_poisson: coherence (0..1), sign (+1 / -1), base_hz; sync_poisson: synchrony (0..1), base_hz, jitter_ms. Take effect from the next step.
+    const bool ev = d.kind == 5;
+    const char* kind_name = ev ? "evidence_poisson" : "sync_poisson";
+    if ( not std::isfinite( value ) )
+    {
+      m.error = "set_input_param: " + key + " must be a finite number";
+      return false;
+    }
+    if ( key == "base_hz" )
+    {
+      const double lim = ev ? kMaxRateHz / 2.0 : kMaxSyncRateHz;
+      if ( not( value >= 0.0 and value <= lim ) )
+      {
+        m.error = "set_input_param: base_hz must be between 0 and " + std::to_string( static_cast< long >( lim ) ) + " Hz";
+        return false;
+      }
+      d.base_hz = value;
+      d.dirty = ev;
+      return true;
+    }
+    if ( ev and key == "coherence" )
+    {
+      if ( not( value >= 0.0 and value <= 1.0 ) )
+      {
+        m.error = "set_input_param: coherence must be between 0 and 1 (the sign is a separate key)";
+        return false;
+      }
+      d.ev_coh = value;
+      d.value = d.ev_sign * d.ev_coh;
+      d.dirty = true;
+      return true;
+    }
+    if ( ev and key == "sign" )
+    {
+      if ( value != 1.0 and value != -1.0 )
+      {
+        m.error = "set_input_param: sign must be +1 or -1";
+        return false;
+      }
+      d.ev_sign = value;
+      d.value = d.ev_sign * d.ev_coh;
+      d.dirty = true;
+      return true;
+    }
+    if ( not ev and key == "synchrony" )
+    {
+      if ( not( value >= 0.0 and value <= 1.0 ) )
+      {
+        m.error = "set_input_param: synchrony must be between 0 and 1";
+        return false;
+      }
+      d.value = value;
+      return true;
+    }
+    if ( not ev and key == "jitter_ms" )
+    {
+      if ( not( value >= 0.0 and value <= kMaxJitterMs ) )
+      {
+        m.error = "set_input_param: jitter_ms must be between 0 and " + std::to_string( static_cast< long >( kMaxJitterMs ) ) + " ms";
+        return false;
+      }
+      d.jitter_ms = value;
+      return true;
+    }
+    m.error = std::string( "set_input_param: unknown parameter '" ) + key + "' for " + kind_name + " (" + ( ev ? "coherence, sign, base_hz" : "synchrony, base_hz, jitter_ms" ) + ")";
+    return false;
   }
   if ( d.kind != 2 )
   {
@@ -1313,6 +1537,19 @@ void Engine::step( double ms )
         d.dirty = false;
         reprep = true;
       }
+      else if ( d.dirty and d.kind == 5 )
+      {
+        d.apply_evidence();
+        d.dirty = false;
+        reprep = true;
+      }
+      if ( d.kind == 6 )
+      {
+        d.generate_sync( now_ms, ms, res );
+        continue;
+      }
+      if ( d.kind == 5 )
+        continue;
       if ( d.dirty and d.kind != 1 )
       {
         Dictionary v;
@@ -1860,7 +2097,18 @@ const Structure& Engine::Impl::structure_of()
     s.groups.push_back( std::move( gi ) );
   }
   for ( const auto& in : sp.inputs )
-    s.inputs.push_back( { in.name, in.kind, pops_of( in.targets ), in.targets, std::string() } );
+  {
+    std::vector< int32_t > all = in.targets;
+    all.insert( all.end(), in.targets_b.begin(), in.targets_b.end() );
+    std::sort( all.begin(), all.end() );
+    ChannelStructure cs{ in.name, in.kind, pops_of( all ), all, std::string() };
+    if ( not in.targets_b.empty() )
+    {
+      cs.neurons_b = in.targets_b;
+      cs.pops_b = pops_of( in.targets_b );
+    }
+    s.inputs.push_back( std::move( cs ) );
+  }
   for ( const auto& o : sp.outputs )
     s.outputs.push_back( { o.name, o.kind, pops_of( o.neurons ), o.neurons, o.kind == "modulator" ? o.modulator : std::string() } );
   for ( const auto& r : sp.modulation )

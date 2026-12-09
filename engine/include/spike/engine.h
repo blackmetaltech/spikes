@@ -24,7 +24,7 @@ struct Spike
 struct ChannelInfo
 {
   std::string name;
-  std::string kind;              // "dc", "poisson", "spike_generator", "sinusoidal_poisson", "rate_drive", "tuned_poisson" for inputs; "rate", "modulator", "population_vector", "rate_value" for outputs
+  std::string kind;              // "dc", "poisson", "spike_generator", "sinusoidal_poisson", "rate_drive", "tuned_poisson", "evidence_poisson", "sync_poisson" for inputs; "rate", "modulator", "population_vector", "rate_value" for outputs
   std::vector< int32_t > neurons; // circuit-level neuron indices it targets / reads
 };
 
@@ -77,6 +77,8 @@ struct ChannelStructure
   std::vector< std::string > pops;            // populations touched (target pops of an input, source pops of an output), file order, unique
   std::vector< int32_t > neurons;             // circuit-level neuron indices
   std::string modulator;                      // 0.5, add-only: outputs of kind "modulator": "NE" | "ACh" | "DA" (empty otherwise)
+  std::vector< std::string > pops_b;          // Populations (P1), add-only: input kind "evidence_poisson": the populations of its second stream (`targets_b`); `pops` / `neurons` list both streams. Empty for every other channel
+  std::vector< int32_t > neurons_b;           // the circuit-level neurons of the second stream (empty otherwise)
 };
 
 /// 0.5, add-only: one row of the circuit's `modulation` table (docs/CIRCUIT-FORMAT.md "The modulation table"), so a task can ask whether a modulator

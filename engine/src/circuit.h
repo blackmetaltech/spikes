@@ -62,6 +62,10 @@ struct InputSpec
   // "tuned_poisson" (value = stimulus angle in degrees; target k of N has preferred angle period_deg * k / N and fires Poisson at
   // rate_base + (rate_max - rate_base) * exp(kappa * (cos(2 pi (angle - pref) / period_deg) - 1)) Hz).
   double rate_max = 50.0, rate_base = 0.0, kappa = 2.0, period_deg = 360.0;
+  // Populations (P1, add-only): kind "evidence_poisson" (targets = stream A, targets_b = stream B; value = signed coherence c in [-1, 1]; A fires at base_hz (1 + c), B at base_hz (1 - c))
+  // and "sync_poisson" (one train per target, each at base_hz; value = pairwise synchrony in [0, 1], a multiple interaction process; jitter_ms spreads the copies of a shared event).
+  std::vector< int32_t > targets_b;
+  double base_hz = 0.0, jitter_ms = 0.0;
 };
 
 struct OutputSpec
@@ -111,6 +115,8 @@ constexpr long kMaxNeurons = 20000;           // total over all populations
 constexpr double kMaxConnections = 2.0e6;     // estimated total number of synapses
 constexpr double kMaxDelayMs = 1000.0;
 constexpr double kMaxRateHz = 1.0e5;          // poisson / sinusoidal / tuned rates
+constexpr double kMaxSyncRateHz = 1000.0;     // sync_poisson: per-train rate (its mother process runs at rate / synchrony)
+constexpr double kMaxJitterMs = 100.0;        // sync_poisson: spread of the copies of a shared event
 constexpr double kMaxDcPa = 1.0e5;            // constant current (inputs, I_e)
 constexpr double kMaxGapNs = 100.0;           // gap-junction conductance
 constexpr int kMaxJsonDepth = 32;
