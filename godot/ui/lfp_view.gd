@@ -12,8 +12,8 @@ const WINDOW_MS := 400.0
 const BAND_LO := 30.0
 const BAND_HI := 80.0
 const SPEC_MAX_HZ := 150.0
-const MAX_ROWS_E := 80
-const MAX_ROWS_I := 30
+const MAX_ROWS_E := 44   # fewer, taller rows: a tick of the pyramidal raster is 2 px wide and as tall as its row, not a 1 px speck
+const MAX_ROWS_I := 14
 
 # ---------------------------------------------------------------- data (no drawing: tests call these)
 
@@ -74,34 +74,35 @@ static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
 	var fz := Kit.fs(14)
 	if t == null or t.sim == null or t.task == null: BodyViews._empty(c, r, "Build the two groups of cells: the rhythm appears here."); return
 	var cells := group_cells(t)
-	var wide := r.size.x >= 600.0
+	var compact := r.size.y < float(fz) * 21.0 or r.size.x < 600.0   # a short panel (a 1280x800 window): the raster takes the left column alone, the instruments keep their plots and lose the footnotes
+	var wide := r.size.x >= 600.0 or (compact and r.size.x >= 380.0)
 	var left: Rect2; var right: Rect2
 	if wide:
-		var lw := r.size.x * 0.55
+		var lw := r.size.x * (0.4 if compact else 0.55)
 		left = Rect2(r.position.x, r.position.y, lw - 8.0, r.size.y); right = Rect2(r.position.x + lw + 8.0, r.position.y, r.size.x - lw - 8.0, r.size.y)
 	else:
 		left = Rect2(r.position.x, r.position.y, r.size.x, r.size.y * 0.5); right = Rect2(r.position.x, r.position.y + r.size.y * 0.5 + 4.0, r.size.x, r.size.y * 0.5 - 4.0)
-	var drawn := _raster_and_lfp(c, t, left, cells, fz)
+	var drawn := _raster_and_lfp(c, t, left, cells, fz, compact)
 	var sp := spectrum(t)
 	var pe := phase_hist(t, "e"); var pi := phase_hist(t, "i")
 	var top := Rect2(right.position.x, right.position.y, right.size.x, right.size.y * 0.5 - 4.0)
 	var bottom := Rect2(right.position.x, right.position.y + right.size.y * 0.5 + 4.0, right.size.x, right.size.y * 0.5 - 4.0)
-	_spectrum(c, sp, BodyViews.rv(BodyViews.ro(t), "peak_hz"), top, fz)
-	_phases(c, pe, pi, bottom, fz)
+	_spectrum(c, sp, BodyViews.rv(BodyViews.ro(t), "peak_hz"), top, fz, compact)
+	_phases(c, pe, pi, bottom, fz, compact)
 	last = {"spikes_e": drawn[0], "spikes_i": drawn[1], "cells_e": (cells["e"] as PackedInt32Array).size(), "cells_i": (cells["i"] as PackedInt32Array).size(), "lfp_points": (lfp(t)["v"] as PackedFloat32Array).size(),
 		"spectrum_bins": (sp["power"] as PackedFloat32Array).size(), "peak_hz": BodyViews.rv(BodyViews.ro(t), "peak_hz"), "plv_e": float(pe["plv"]), "plv_i": float(pi["plv"]), "rect": r}
 
 ## The raster (pyramidal cells over interneurons) and under it the LFP proxy. Returns [pyramidal spikes drawn, interneuron spikes drawn].
-static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionary, fz: int) -> Array:
-	var tf := maxi(fz - 3, 11)
+static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionary, fz: int, compact := false) -> Array:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
 	var win := window(t)
-	var head := float(fz) + 6.0
-	var ras_h := maxf((r.size.y - head) * 0.55, 40.0)
+	var head := float(tz) + 6.0
+	var ras_h := maxf((r.size.y - head) * 0.55, 40.0) if not compact else maxf(r.size.y - head - 2.0, 40.0)
 	var R := Rect2(r.position.x + 22.0, r.position.y + head, r.size.x - 26.0, ras_h)
-	var Q := Rect2(R.position.x, R.end.y + 8.0, R.size.x, maxf(r.end.y - R.end.y - 8.0 - float(tf) - 8.0, 40.0))
-	c.draw_string(cap, Vector2(r.position.x, r.position.y + float(fz)), Kit.fit_words(cap, "The last 400 ms", r.size.x, fz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
-	for P in [R, Q]:
+	var Q := Rect2(R.position.x, R.end.y + 8.0 + float(tf) + 4.0, R.size.x, maxf(r.end.y - R.end.y - 8.0 - float(tf) * 2.0 - 12.0, 40.0))
+	c.draw_string(cap, Vector2(r.position.x, r.position.y + float(tz)), Kit.fit_words(cap, "The last 400 ms", r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	for P in ([R] if compact else [R, Q]):
 		c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
 	var ne := (cells["e"] as PackedInt32Array).size(); var ni := (cells["i"] as PackedInt32Array).size()
 	# a sample of the cells (every k-th), so a large group stays readable: the rows are the cells in index order
@@ -114,7 +115,7 @@ static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionar
 		if k % step_i == 0: rowof[int(cells["i"][k])] = [rows_e + rows_i, "i"]; rows_i += 1
 	var rows := maxi(rows_e + rows_i, 1)
 	var rh := R.size.y / float(rows)
-	var tick := clampf(rh * 0.8, 1.0, 5.0)
+	var tick := clampf(rh * 0.8, 2.0, 6.0)
 	var de := 0; var di := 0
 	var i := t.sp_t.bsearch(win.x)
 	while i < t.sp_t.size() and t.sp_t[i] < win.y and t.sp_t[i] <= t.t_ms:
@@ -123,7 +124,7 @@ static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionar
 			var x := R.position.x + R.size.x * (t.sp_t[i] - win.x) / (win.y - win.x)
 			var rw: Array = rowof[id]
 			var y := R.position.y + rh * float(rw[0]) + (rh - tick) * 0.5
-			c.draw_line(Vector2(x, y), Vector2(x, y + tick), Color(Kit.exc() if rw[1] == "e" else Kit.inh(), 0.9), 1.0)
+			c.draw_line(Vector2(x, y), Vector2(x, y + tick), Color(Kit.exc() if rw[1] == "e" else Kit.inh(), 0.9), 2.0)
 			if rw[1] == "e": de += 1
 			else: di += 1
 		i += 1
@@ -131,6 +132,7 @@ static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionar
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 4.0, R.position.y + rh * float(rows_e) * 0.5 + float(fz) * 0.35), "e", HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.EXC_INK)
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 4.0, R.position.y + rh * (float(rows_e) + float(rows_i) * 0.5) + float(fz) * 0.35), "i", HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.CYAN)
 	if ne + ni == 0: c.draw_string(cap, Vector2(R.position.x + 6.0, R.get_center().y), "No cells are read by 'e' or 'i' yet.", HORIZONTAL_ALIGNMENT_LEFT, R.size.x - 12.0, fz, Kit.TEXT_SOFT)
+	if compact: return [de, di]   # (the proxy needs a taller panel)
 	# the LFP proxy
 	var l := lfp(t)
 	var v: PackedFloat32Array = l["v"]
@@ -144,24 +146,25 @@ static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionar
 		c.draw_polyline(line, Kit.exc(), 2.0, true)
 	else:
 		c.draw_string(cap, Vector2(Q.position.x + 6.0, mid + float(tf) * 0.4), "The proxy appears after about a second.", HORIZONTAL_ALIGNMENT_LEFT, Q.size.x - 12.0, tf, Kit.TEXT_SOFT)
-	c.draw_string(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), "LFP proxy: the rate of 'e' through an offline zero-phase filter, gamma band", HORIZONTAL_ALIGNMENT_LEFT, Q.size.x - 6.0, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.position.y - 4.0), Kit.fit_words(Fonts.regular, "LFP proxy: rate of 'e', gamma band, zero-phase", Q.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, Q.size.x, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), "%d ms" % int(win.x), HORIZONTAL_ALIGNMENT_LEFT, 90.0, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.end.x - 90.0, Q.end.y + float(tf) + 2.0), "%d ms" % int(win.y), HORIZONTAL_ALIGNMENT_RIGHT, 90.0, tf, Kit.TEXT_SOFT)
 	return [de, di]
 
-## The spectrum of the pyramidal rate with the gamma band shaded and the peak marked.
-static func _spectrum(c: Control, sp: Dictionary, peak: float, r: Rect2, fz: int) -> void:
-	var tf := maxi(fz - 3, 11)
+## The spectrum of the pyramidal rate with the gamma band shaded and the peak marked. Rows: title, the plot, the tick row (numbers only), the caption row (the unit and the shaded band).
+static func _spectrum(c: Control, sp: Dictionary, peak: float, r: Rect2, fz: int, compact := false) -> void:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(fz)), "Spectrum of the pyramidal rate", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
-	var P := Rect2(r.position.x + 4.0, r.position.y + float(fz) + 8.0, r.size.x - 8.0, maxf(r.size.y - float(fz) - 8.0 - float(tf) - 8.0, 40.0))
+	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(tz)), Kit.fit_words(cap, "Spectrum of the pyramidal rate", r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	var row := float(tf) + 5.0
+	var P := Rect2(r.position.x + 4.0, r.position.y + float(tz) + 8.0, r.size.x - 8.0, maxf(r.size.y - float(tz) - 8.0 - row * (1.0 if compact else 2.0) - 4.0, 30.0))
 	c.draw_rect(P, Color(Gfx.SHEET, 0.9))
 	var bx0 := P.position.x + P.size.x * BAND_LO / SPEC_MAX_HZ; var bx1 := P.position.x + P.size.x * BAND_HI / SPEC_MAX_HZ
 	c.draw_rect(Rect2(bx0, P.position.y, bx1 - bx0, P.size.y), Color(Kit.GAMBOGE, 0.16))
 	c.draw_rect(P, Kit.INK, false, 1.2)
 	var p: PackedFloat32Array = sp["power"]; var df := float(sp["df"])
 	if p.size() < 3 or df <= 0.0:
-		c.draw_string(cap, Vector2(P.position.x + 6.0, P.get_center().y), "The spectrum appears after about a second.", HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
+		c.draw_string(cap, Vector2(P.position.x + 6.0, P.get_center().y), Kit.fit_words(cap, "The spectrum appears after about a second.", P.size.x - 12.0, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
 	else:
 		var top := 1e-9
 		for k in range(1, p.size()): top = maxf(top, p[k])   # (the 0 Hz bin is left out: the mean is removed)
@@ -170,25 +173,36 @@ static func _spectrum(c: Control, sp: Dictionary, peak: float, r: Rect2, fz: int
 		c.draw_polyline(line, Kit.exc(), 2.0, true)
 		if peak > 0.0:
 			var px := P.position.x + P.size.x * peak / SPEC_MAX_HZ
-			c.draw_line(Vector2(px, P.position.y + 14.0), Vector2(px, P.end.y), Color(Kit.INK, 0.5), 1.0)
-			c.draw_string(Fonts.regular, Vector2(clampf(px - 40.0, P.position.x, P.end.x - 80.0), P.position.y + float(tf) + 1.0), "peak %d Hz" % int(roundf(peak)), HORIZONTAL_ALIGNMENT_CENTER, 80.0, tf, Kit.TEXT)
+			c.draw_line(Vector2(px, P.position.y + float(tf) + 4.0), Vector2(px, P.end.y), Color(Kit.INK, 0.5), 1.0)
+			var pt := "peak %d Hz" % int(roundf(peak)); var pw := Fonts.regular.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x
+			if px + 6.0 + pw < P.end.x: c.draw_string(Fonts.regular, Vector2(px + 6.0, P.position.y + float(tf) + 1.0), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT)   # beside the peak, not over it
+			else: c.draw_string(Fonts.regular, Vector2(px - 6.0 - pw, P.position.y + float(tf) + 1.0), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT)
 	for f in [0, 50, 100, 150]:
 		var x := P.position.x + P.size.x * float(f) / SPEC_MAX_HZ
 		c.draw_line(Vector2(x, P.end.y), Vector2(x, P.end.y + 4.0), Kit.INK, 1.0)
-		c.draw_string(Fonts.regular, Vector2(x - 20.0, P.end.y + float(tf) + 4.0), "%d" % f, HORIZONTAL_ALIGNMENT_CENTER, 40.0, tf, Kit.TEXT_SOFT)
-	c.draw_string(Fonts.regular, Vector2(P.end.x - 130.0, P.end.y + float(tf) + 4.0), "Hz   shaded: gamma", HORIZONTAL_ALIGNMENT_RIGHT, 130.0, tf, Kit.TEXT_SOFT)
+		var al := HORIZONTAL_ALIGNMENT_CENTER
+		var tx := x - 20.0
+		if f == 0: al = HORIZONTAL_ALIGNMENT_LEFT; tx = x
+		elif f == 150: al = HORIZONTAL_ALIGNMENT_RIGHT; tx = x - 40.0
+		c.draw_string(Fonts.regular, Vector2(tx - (24.0 if compact and f == 150 else 0.0), P.end.y + row - 1.0), ("%d Hz" % f) if compact and f == 150 else ("%d" % f), al, 40.0 + (24.0 if compact and f == 150 else 0.0), tf, Kit.TEXT_SOFT)
+	if not compact: c.draw_string(cap, Vector2(P.position.x, P.end.y + row * 2.0 - 1.0), Kit.fit_words(cap, "Hz. Shaded: the gamma band.", P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.TEXT_SOFT)
 
 ## The spike-phase histograms of the two groups, side by side: where in the cycle of the rhythm their spikes fall (0 is the peak), and the locking value.
-static func _phases(c: Control, pe: Dictionary, pi: Dictionary, r: Rect2, fz: int) -> void:
-	var tf := maxi(fz - 3, 11)
+## Rows under the plots: the locking readout, the axis row (-pi, 0, pi), the footnote; each has its own row in the layout.
+static func _phases(c: Control, pe: Dictionary, pi: Dictionary, r: Rect2, fz: int, compact := false) -> void:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(fz)), "Where in the cycle the spikes fall", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
+	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(tz)), Kit.fit_words(cap, "Cycle phase and its locking" if compact else "Where in the cycle the spikes fall", r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	var row := float(tf) + 4.0
 	var w := (r.size.x - 16.0) * 0.5
-	var h := maxf(r.size.y - float(fz) - 8.0 - float(tf) * 2.0 - 10.0, 40.0)
+	var foot := "Number: locking. The proxy is made from e, so e's locking is partly built in."
+	var lh := cap.get_height(tf)
+	var nfoot := clampi(roundi(cap.get_multiline_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - 4.0, 40.0), tf).y / lh), 1, 3)
+	var h := maxf(r.size.y - float(tz) - 8.0 - row * 2.0 - float(nfoot) * lh - 6.0, 30.0) if not compact else maxf(r.size.y - float(tz) - 8.0 - row - 4.0, 24.0)
 	var k := 0
 	for q in [[pe, "pyramidal", Kit.exc(), Kit.EXC_INK], [pi, "interneurons", Kit.inh(), Kit.CYAN]]:
 		var d: Dictionary = q[0]
-		var P := Rect2(r.position.x + 4.0 + float(k) * (w + 8.0), r.position.y + float(fz) + 8.0, w, h)
+		var P := Rect2(r.position.x + 4.0 + float(k) * (w + 8.0), r.position.y + float(tz) + 8.0, w, h)
 		c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
 		var counts: PackedFloat32Array = d["counts"]
 		var top := 1.0
@@ -198,8 +212,12 @@ static func _phases(c: Control, pe: Dictionary, pi: Dictionary, r: Rect2, fz: in
 			var bh := (P.size.y - 4.0) * counts[b] / top
 			c.draw_rect(Rect2(P.position.x + bw * float(b) + 1.0, P.end.y - bh, bw - 2.0, bh), Color(q[2], 0.85))
 		c.draw_line(Vector2(P.get_center().x, P.position.y), Vector2(P.get_center().x, P.end.y), Color(Kit.INK, 0.25), 1.0)
-		var txt := "%s: locking %s" % [q[1], String.num(float(d["plv"]), 2)] if int(d["n"]) > 0 else "%s: no spikes yet" % q[1]
-		c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + float(tf) + 3.0), Kit.fit_words(Fonts.regular, txt, P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, q[3])
-		c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + float(tf) * 2.0 + 6.0), "-pi            0            pi", HORIZONTAL_ALIGNMENT_CENTER, P.size.x, tf, Kit.TEXT_SOFT)
+		var txt := "%s %s" % [q[1], String.num(float(d["plv"]), 2)] if int(d["n"]) > 0 else "%s: no spikes" % q[1]
+		c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + row - 1.0), Kit.fit_words(Fonts.regular, txt, P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, q[3])
+		var ay := P.end.y + row * 2.0 - 1.0
+		if not compact:
+			c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "-pi", HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.TEXT_SOFT)
+			c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "0", HORIZONTAL_ALIGNMENT_CENTER, P.size.x, tf, Kit.TEXT_SOFT)
+			c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "pi", HORIZONTAL_ALIGNMENT_RIGHT, P.size.x, tf, Kit.TEXT_SOFT)
 		k += 1
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.end.y - 1.0), Kit.fit_words(cap, "The proxy is made from the pyramidal spikes, so their locking is partly built in.", r.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
+	if not compact: c.draw_multiline_string(cap, Vector2(r.position.x + 2.0, r.end.y - 3.0 - float(nfoot - 1) * lh), foot, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 4.0, tf, nfoot, Kit.TEXT_SOFT)
