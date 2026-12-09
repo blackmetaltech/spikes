@@ -223,7 +223,7 @@ PhaseHistogram spike_phase_histogram( const std::vector< double >& spikes, const
   h.mean_phase = std::atan2( cy, cx );
   if ( h.n >= 2 )
   {
-    // Rayleigh test with Zar's small-sample correction (Zar 1999, eq. 27.4)
+    // Rayleigh test with the usual small-sample correction of the p value
     const double Z = n * R * R;
     const double p = std::exp( std::sqrt( 1 + 4 * n + 4 * ( n * n - Z * n ) ) - ( 1 + 2 * n ) );
     h.rayleigh_p = std::min( 1.0, std::max( 0.0, p ) );

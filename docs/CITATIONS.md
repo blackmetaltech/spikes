@@ -10,7 +10,7 @@ Every reference in the notebooks, concept cards, lesion hints and docs is listed
 
 Run `python3 tools/citations/check.py` (offline) or `--online` (Crossref DOI, title, author, year, volume and page check).
 
-Counts: 196 entries; 34 unverified, 110 verified, 52 verified-locus.
+Counts: 197 entries; 34 unverified, 111 verified, 52 verified-locus.
 
 ## Corrections (wrong citations found and fixed)
 
@@ -141,6 +141,7 @@ Counts: 196 entries; 34 unverified, 110 verified, 52 verified-locus.
 | `kirchheim1976` | Kirchheim HR (1976) Systemic arterial baroreceptor reflexes. Physiol Rev 56:100-177 | [10.1152/physrev.1976.56.1.100](https://doi.org/10.1152/physrev.1976.56.1.100) | verified | docs/body/heart.md<br>docs/circuits/baroreflex.md<br>docs/circuits/boss_autonomic_exam.md<br>engine/src/tasks/baroreflex.cpp (+2) |
 | `kobayashi2009` | Kobayashi R et al. (2009) Made-to-order spiking neuron model equipped with a multi-timescale adaptive threshold. Front Comput Neurosci 3:9 | [10.3389/neuro.10.009.2009](https://doi.org/10.3389/neuro.10.009.2009) | verified | engine/src/catalog/catalog.cpp<br>godot/catalog/citations.json |
 | `krogh1913` | Krogh A & Lindhard J (1913) The regulation of respiration and circulation during the initial stages of muscular work. J Physiol 47:112-136 | [10.1113/jphysiol.1913.sp001616](https://doi.org/10.1113/jphysiol.1913.sp001616) | verified-locus | docs/circuits/m_feedforward.md<br>engine/src/tasks/m_feedforward.cpp<br>godot/catalog/citations.json |
+| `kuhn2003` | Kuhn A et al. (2003) Higher-order statistics of input ensembles and the response of simple model neurons. Neural Comput 15:67-101 | [10.1162/089976603321043702](https://doi.org/10.1162/089976603321043702) | verified | docs/CIRCUIT-FORMAT.md<br>engine/src/engine.cpp |
 | `kunitomo2013` | Kunitomo H et al. (2013) Concentration memory-dependent synaptic plasticity of a taste circuit regulates salt concentration chemotaxis in Caenorhabditis elegans. Nat Commun 4:2210 | [10.1038/ncomms3210](https://doi.org/10.1038/ncomms3210) | verified | docs/circuits/worm.md<br>engine/src/tasks/worm.cpp<br>godot/catalog/citations.json |
 | `kurata2002` | Kurata Y et al. (2002) Dynamical description of sinoatrial node pacemaking: improved mathematical model for primary pacemaker cell. Am J Physiol Heart Circ Physiol 283:H2074-H2101 |  | verified-locus | docs/models/README.md<br>docs/models/sa_node_pacemaker.md<br>godot/catalog/citations.json |
 | `lahiri1975` | Lahiri S & DeLaney RG (1975) Stimulus interaction in the responses of carotid body chemoreceptor single afferent fibers. Respir Physiol 24:249-266 |  | verified-locus | docs/body/lungs.md<br>docs/circuits/breathing.md<br>godot/catalog/citations.json |
@@ -255,6 +256,7 @@ Counts: 196 entries; 34 unverified, 110 verified, 52 verified-locus.
 - `janczewski2013`: FIXED: docs/circuits/breathing.md cited J Neurosci 33:3045 (not found); correct locus 33:5454.
 - `janig2006`: Book; not checkable via PubMed/Crossref journal records.
 - `kernell1965`: Not in PubMed (locus search failed); title/pages from memory.
+- `kuhn2003`: multiple interaction process behind the sync_poisson input
 - `lapicque1907`: Classic; translation and commentary is brunel2007 (verified).
 - `liddell1924`: Not in PubMed; title/pages from memory.
 - `lighthill1960`: Not in PubMed; title/pages from memory. The repo uses it as inspiration only.

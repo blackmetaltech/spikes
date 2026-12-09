@@ -158,7 +158,7 @@ def compare(c, m):
         out.append("title differs (%.2f): crossref %r" % (sim, t))
     au = m.get("author") or []
     if au and c["authors"]:
-        fam = norm(au[0].get("family", ""))
+        fam = norm(strip_accents(au[0].get("family", "")))
         mine = surname_key(c["authors"][0])
         if fam and mine and mine not in fam and fam.split(" ")[-1] != mine:
             out.append("first author differs: crossref %r, registry %r" % (au[0].get("family"), c["authors"][0]))

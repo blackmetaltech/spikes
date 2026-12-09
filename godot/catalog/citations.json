@@ -4810,6 +4810,29 @@
     "docs/WHAT-IS-REAL.md",
     "docs/circuits/bestiary_a.md"
    ]
+  },
+  {
+   "id": "kuhn2003",
+   "authors": [
+    "Kuhn A",
+    "Aertsen A",
+    "Rotter S"
+   ],
+   "year": 2003,
+   "title": "Higher-order statistics of input ensembles and the response of simple model neurons",
+   "journal": "Neural Comput",
+   "volume": "15",
+   "pages": "67-101",
+   "doi": "10.1162/089976603321043702",
+   "pmid": "12590820",
+   "status": "verified",
+   "verified_by": "PubMed record read 2026-12-09 (PMID 12590820): title, authors, journal, year, volume, pages and DOI match; Crossref agrees",
+   "match": "Kuhn, Aertsen (&|and) Rotter|Kuhn A|Kuhn et al\\.? \\(?2003",
+   "note": "multiple interaction process behind the sync_poisson input",
+   "used_in": [
+    "docs/CIRCUIT-FORMAT.md",
+    "engine/src/engine.cpp"
+   ]
   }
  ]
 }
