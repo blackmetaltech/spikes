@@ -62,6 +62,7 @@ func _ready() -> void:
 	if OS.get_environment("SP_CHECK_EXPORT") != "": Settings.no_save = true; await CheckExport.run(self); return   # scripts/package.sh: CHECK from the exported zip
 	if OS.get_environment("SP_UIGRAPH") != "": Settings.no_save = true; await UiGraphTest.run(self); return   # tests/ui_graph_test.gd walks tests/interaction_graph.json (scripts/ui_graph_test.sh)
 	if OS.get_environment("SP_PLAY2") != "": Settings.no_save = true; await Play2Test.run(self); return   # tests/play2_test.gd (scripts/play2_test.sh)
+	if OS.get_environment("SP_POPULATIONS") != "": Settings.no_save = true; await PopulationsTest.run(self); return   # tests/populations_test.gd (scripts/populations_test.sh)
 	if OS.get_environment("SP_SMOKE") != "": Kit.instant = true; Settings.no_save = true; await _smoke(); return
 	if OS.get_environment("SP_SHOT") != "": Kit.instant = true   # screenshots show the settled frame, not a transition
 	if OS.get_environment("SP_CHAPTER") != "": campaign_chapter = OS.get_environment("SP_CHAPTER")

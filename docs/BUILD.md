@@ -87,6 +87,7 @@ Every `engine/tests/*.cpp` is one ctest entry named after the file, except the t
 | `godot_polish` | Lab chrome logic (`test_polish.gd`): time labels, score parts, latches | godot only |
 | `godot_wiring` | The Analysis screen's wiring matrix, path finder and null-model bench (`test_wiring.gd`) | godot and the extension (skips without) |
 | `godot_atlas` | The Atlas worm chapter's game side (`test_atlas.gd`): wing gating, glossary, silencing control, bet panel, right and wrong bets through the engine | godot and the extension (skips without) |
+| `populations` | The Populations chapter's game side (`populations_test.gd`, run in the exported game like `play2`): the chapter and its gating, the level cards, the pool view's data, the lab running the reference circuits through to the plots, the text rules | godot and the extension (skips without) |
 | `art_specimens` | The lab's specimen layers match the plate drawings they are cut from (`tools/art/check_specimens.py`) | pycairo (skips without) |
 
 The seven Godot tests share one project folder (`godot/`), so they take a ctest resource lock and run one after another even with `-j`. Plain `pytest python` skips the PyNEST tests when PyNEST is absent.
