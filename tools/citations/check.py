@@ -21,7 +21,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 REG = os.path.join(ROOT, "catalog", "citations.json")
 MD = os.path.join(ROOT, "docs", "CITATIONS.md")
 SCAN = ["engine/src", "docs", "godot/game", "python", "README.md", "CHANGELOG.md"]
-SKIP_FILES = ("REVIEW-HARSH", "CRITIQUE", "CITATIONS", "REQ-0.", "PLAN.md", "NOVICE")
+SKIP_FILES = ("REVIEW-HARSH", "CRITIQUE", "CITATIONS", "REQ-0.", "PLAN.md", "NOVICE", "ROADMAP")   # plans: their reading lists are not claims the game makes
 EXT = (".cpp", ".h", ".md", ".gd", ".py", ".ipynb")
 DOI_RE = re.compile(r"^10\.\d{4,9}/\S+$")
 # "Surname I, Surname J (1999)", "Surname & Surname 1999", "Surname et al. 1999", "Surname (1999)"
