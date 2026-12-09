@@ -224,6 +224,15 @@ static void test_sinusoidal_poisson()
     e = load_error( circuit( p ) );
     CHECK_MSG( has( e, "inputs[0].amplitude" ) and has( e, "sinusoidal_poisson" ), e );
   }
+  // Engine::input_param reads back what the circuit gave and what set_input_param set last (the phase of a sender the player chose); NaN for anything else
+  {
+    Engine e;
+    CHECK( e.load( circuit( sine( 12.0, 7.0, 25.0, 40.0 ), 3 ).dump() ) );
+    CHECK( e.input_param( "s", "rate" ) == 12.0 and e.input_param( "s", "amplitude" ) == 7.0 and e.input_param( "s", "freq_hz" ) == 25.0 and e.input_param( "s", "phase" ) == 40.0 );
+    CHECK( e.set_input_param( "s", "phase", 200.0 ) );
+    CHECK_MSG( e.input_param( "s", "phase" ) == 200.0 and e.input_param( "s", "freq_hz" ) == 25.0, "the phase set between steps reads back, the other keys are unchanged" );
+    CHECK( std::isnan( e.input_param( "s", "weight" ) ) and std::isnan( e.input_param( "nope", "phase" ) ) );
+  }
   // the structure report lists the new kinds with their target populations
   {
     Engine e;

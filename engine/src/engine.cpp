@@ -1901,6 +1901,19 @@ double Engine::input_value( const std::string& channel ) const
   return it == impl_->in_idx.end() ? 0.0 : impl_->devs[ it->second ].value;
 }
 
+double Engine::input_param( const std::string& channel, const std::string& key ) const
+{
+  auto it = impl_->in_idx.find( channel );
+  if ( it == impl_->in_idx.end() ) return std::numeric_limits< double >::quiet_NaN();
+  const auto& d = impl_->devs[ it->second ];
+  if ( d.kind != 2 ) return std::numeric_limits< double >::quiet_NaN();
+  if ( key == "rate" ) return d.value;
+  if ( key == "amplitude" ) return d.amplitude;
+  if ( key == "freq_hz" ) return d.freq_hz;
+  if ( key == "phase" ) return d.phase;
+  return std::numeric_limits< double >::quiet_NaN();
+}
+
 double Engine::input_weight( const std::string& channel ) const
 {
   for ( const auto& in : impl_->spec.inputs )

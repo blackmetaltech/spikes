@@ -85,6 +85,7 @@ public:
     double gain = 0.05;          // outputs of kind "modulator": concentration added per spike
     double tau_ms = 1000.0;      // outputs of kind "modulator": decay time constant
     double weight = 0;           // v0.3, inputs: sensible default synaptic weight for the first connect in the lab (0 = unset, the lab picks its own)
+    bool free_phase = false;     // Populations P4 (add-only), inputs of kind "sinusoidal_poisson": the player sets this sensor's phase in the lab (the level reads it from the circuit); false: the level owns the phase
   };
   virtual std::map< std::string, ChannelKind > channel_kinds() const { return {}; }
 

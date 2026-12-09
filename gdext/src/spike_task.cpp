@@ -144,6 +144,7 @@ Dictionary SpikeTask::channel_kinds() const
       d[ "kind" ] = S( it->second.kind );
       d[ "value" ] = it->second.value;
       d[ "weight" ] = it->second.weight;  // v0.3: default first-connect weight, 0 = unset
+      d[ "free_phase" ] = it->second.free_phase;  // Populations P4: the player sets the phase of this rhythm sensor
       in[ S( name ) ] = d;
     }
     for ( const auto& name : task_->motor_channels() )
