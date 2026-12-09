@@ -72,7 +72,8 @@ static func wave_phase(t: Telemetry, who: int) -> float:
 static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
 	var fz := Kit.fs(14)
 	if t == null or t.sim == null or t.task == null: BodyViews._empty(c, r, "Build the senders' relay cells and the receiver: the rhythms appear here."); return
-	var wide := r.size.x >= 600.0
+	var compact := r.size.y < float(fz) * 21.0 or r.size.x < 600.0   # a short panel (a 1280x800 window): footnotes, the second row of the key and the axis row go, titles shorten
+	var wide := r.size.x >= 600.0 or (compact and r.size.x >= 380.0)
 	var left: Rect2; var right: Rect2
 	if wide:
 		var lw := r.size.x * 0.52
@@ -80,29 +81,32 @@ static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
 	else:
 		left = Rect2(r.position.x, r.position.y, r.size.x, r.size.y * 0.5); right = Rect2(r.position.x, r.position.y + r.size.y * 0.5 + 4.0, r.size.x, r.size.y * 0.5 - 4.0)
 	var eps := epochs(t)
-	var drawn := _waves_and_bars(c, t, left, eps, fz)
+	var drawn := _waves_and_bars(c, t, left, eps, fz, compact)
 	var top := Rect2(right.position.x, right.position.y, right.size.x, right.size.y * 0.45 - 4.0)
 	var bottom := Rect2(right.position.x, right.position.y + right.size.y * 0.45 + 4.0, right.size.x, right.size.y * 0.55 - 4.0)
 	var g := gains(t)
-	_gains(c, g, top, fz)
+	_gains(c, g, top, fz, compact)
 	var h := phase_hist(t)
-	_phases(c, t, h, bottom, fz)
+	_phases(c, t, h, bottom, fz, compact)
 	last = {"epoch": shown_epoch(t), "spikes_out": drawn[0], "cells_out": out_cells(t).size(), "bars": eps.size(), "gains": g.size(), "hist_n": int(h["n"]), "rect": r}
 
 ## The rhythms of the last 200 ms of the shown epoch, the receiver's raster under them, and one bar per finished epoch. Returns [receiver spikes drawn].
-static func _waves_and_bars(c: Control, t: Telemetry, r: Rect2, eps: Array, fz: int) -> Array:
-	var tf := maxi(fz - 3, 11)
+static func _waves_and_bars(c: Control, t: Telemetry, r: Rect2, eps: Array, fz: int, compact := false) -> Array:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
 	var d := BodyViews.ro(t)
 	var ei := shown_epoch(t)
 	var freq := float(d.get("freq_hz", 40.0))
 	var msg := int(d.get("cur_message", 0))
-	var title := "Epoch %d of %d: %s, %s" % [ei + 1, int(d.get("epochs_total", 6)), "your phases" if int(d.get("cur_setting", 0)) == 0 else "phases swapped", MESSAGES[clampi(msg, 0, 2)]]
-	c.draw_string(cap, Vector2(r.position.x, r.position.y + float(fz)), Kit.fit_words(cap, title, r.size.x, fz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
-	var head := float(fz) + 6.0
-	var W := Rect2(r.position.x + 22.0, r.position.y + head, r.size.x - 26.0, maxf((r.size.y - head) * 0.3, 44.0))
-	var R := Rect2(W.position.x, W.end.y + 6.0, W.size.x, maxf((r.size.y - head) * 0.27, 36.0))
-	var B := Rect2(W.position.x, R.end.y + 12.0 + float(tf), W.size.x, maxf(r.end.y - R.end.y - 12.0 - float(tf) * 2.0 - 14.0, 30.0))
+	var title := "Epoch %d of %d" % [ei + 1, int(d.get("epochs_total", 6))] if compact else "Epoch %d of %d: %s, %s" % [ei + 1, int(d.get("epochs_total", 6)), "your phases" if int(d.get("cur_setting", 0)) == 0 else "phases swapped", MESSAGES[clampi(msg, 0, 2)]]
+	c.draw_string(cap, Vector2(r.position.x, r.position.y + float(tz)), Kit.fit_words(cap, title, r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	var head := float(tz) + 6.0
+	var row := float(tf) + 4.0
+	# the rows that are not plots: the caption of the bars, two rows of key under them (the swatches, then what the outline means), and the gaps
+	var avail := maxf(r.size.y - head - 6.0 - 12.0 - row * (2.0 if compact else 3.0) - 6.0, 90.0)
+	var W := Rect2(r.position.x + 34.0, r.position.y + head, r.size.x - 38.0, avail * (0.3 if compact else 0.34))
+	var R := Rect2(W.position.x, W.end.y + 6.0, W.size.x, avail * (0.2 if compact else 0.22))
+	var B := Rect2(W.position.x, R.end.y + 12.0 + row, W.size.x, maxf(avail * (0.5 if compact else 0.44) - row, 30.0))
 	var t1 := minf(t.t_ms, (float(ei) + 1.0) * epoch_ms(t)); var t0 := t1 - WINDOW_MS
 	for P in [W, R]:
 		c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
@@ -139,36 +143,46 @@ static func _waves_and_bars(c: Control, t: Telemetry, r: Rect2, eps: Array, fz: 
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 2.0, R.get_center().y + float(tf) * 0.35), "out", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.EXC_INK)
 	if n == 0: c.draw_string(cap, Vector2(R.position.x + 6.0, R.get_center().y), "No cells are read by 'out' yet.", HORIZONTAL_ALIGNMENT_LEFT, R.size.x - 12.0, fz, Kit.TEXT_SOFT)
 	# one bar per finished epoch
-	c.draw_string(cap, Vector2(B.position.x, B.position.y - 4.0), "Rate of the receiver, per epoch", HORIZONTAL_ALIGNMENT_LEFT, B.size.x, tf, Kit.TEXT)
+	c.draw_string(cap, Vector2(B.position.x, B.position.y - 4.0), Kit.fit_words(Fonts.regular, "Rate. Outlined: swapped" if compact else "Rate of the receiver, per epoch", B.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, B.size.x, tf, Kit.TEXT)
 	c.draw_rect(B, Color(Gfx.SHEET, 0.9)); c.draw_rect(B, Kit.INK, false, 1.2)
 	var top := 5.0
 	for e in eps: top = maxf(top, float(e["hz"]))
 	var nb := maxi(int(d.get("epochs_total", 6)), 1)
 	var bw := B.size.x / float(nb)
+	var room := B.size.y - float(tf) - 6.0   # the tallest bar leaves a row for its value inside the frame
 	for e in eps:
-		var h := (B.size.y - 4.0) * float(e["hz"]) / top
+		var h := room * float(e["hz"]) / top
 		var x := B.position.x + bw * float(int(e["i"]))
 		c.draw_rect(Rect2(x + 3.0, B.end.y - h, bw - 6.0, h), Color(msg_color(int(e["message"])), 0.85))
 		if int(e["setting"]) == 1: c.draw_rect(Rect2(x + 3.0, B.end.y - h, bw - 6.0, h), Color(Kit.INK, 0.5), false, 1.4)
 		c.draw_string(Fonts.regular, Vector2(x, B.end.y - h - 2.0), "%d" % int(roundf(float(e["hz"]))), HORIZONTAL_ALIGNMENT_CENTER, bw, tf, Kit.TEXT)
 	var lx := B.position.x
+	var ky := B.end.y + 6.0
+	var keys: Array = ["none", "a", "b"] if compact else MESSAGES
 	for k in 3:
-		c.draw_rect(Rect2(lx, B.end.y + 5.0, 10.0, 10.0), msg_color(k))
-		c.draw_string(Fonts.regular, Vector2(lx + 14.0, B.end.y + 5.0 + float(tf) - 2.0), MESSAGES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
-		lx += 14.0 + Fonts.regular.get_string_size(MESSAGES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x + 14.0
-	c.draw_string(Fonts.regular, Vector2(lx, B.end.y + 5.0 + float(tf) - 2.0), "outlined: swapped", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
+		var wk := 14.0 + Fonts.regular.get_string_size(keys[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x + 12.0
+		if lx + wk > B.end.x and lx > B.position.x: lx = B.position.x; ky += row   # the key wraps rather than run out of its column
+		c.draw_rect(Rect2(lx, ky + 1.0, 10.0, 10.0), msg_color(k))
+		c.draw_string(Fonts.regular, Vector2(lx + 14.0, ky + float(tf) - 2.0), keys[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
+		lx += wk
+	if compact: return [drawn]   # (the outline is explained in the caption of the bars)
+	if lx + Fonts.regular.get_string_size("outlined: swapped", HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x > B.end.x and lx > B.position.x: lx = B.position.x; ky += row
+	c.draw_string(cap, Vector2(lx, ky + float(tf) - 2.0), "outlined: swapped", HORIZONTAL_ALIGNMENT_LEFT, B.end.x - lx, tf, Kit.TEXT_SOFT)
 	return [drawn]
 
-## The gain of the receiver to a message of each sender, as the phases were set and swapped.
-static func _gains(c: Control, g: Dictionary, r: Rect2, fz: int) -> void:
-	var tf := maxi(fz - 3, 11)
+## The gain of the receiver to a message of each sender, as the phases were set and swapped. Rows: title, plot, the two group names, the footnote.
+static func _gains(c: Control, g: Dictionary, r: Rect2, fz: int, compact := false) -> void:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(fz)), "How much each sender's message gets through", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
-	var P := Rect2(r.position.x + 4.0, r.position.y + float(fz) + 8.0, r.size.x - 8.0, maxf(r.size.y - float(fz) - 8.0 - float(tf) * 2.0 - 10.0, 40.0))
+	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(tz)), Kit.fit_words(cap, "Gain to each sender" if compact else "How much each sender's message gets through", r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	var row := float(tf) + 4.0
+	var foot := "Gain: Hz per cell added when that sender sends."
+	var P := Rect2(r.position.x + 4.0, r.position.y + float(tz) + 8.0, r.size.x - 8.0, maxf(r.size.y - float(tz) - 8.0 - row * (1.0 if compact else 2.0) - 6.0, 28.0))
 	c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
 	var top := 5.0
 	for k in g: top = maxf(top, absf(float(g[k])))
 	var gw := P.size.x / 2.0
+	var room := P.size.y - float(tf) - 8.0   # the tallest bar leaves a row for its value under the frame's top edge
 	var any := false
 	for s in 2:
 		var tag := "own" if s == 0 else "swap"
@@ -177,21 +191,24 @@ static func _gains(c: Control, g: Dictionary, r: Rect2, fz: int) -> void:
 			if not g.has(key): continue
 			any = true
 			var v := float(g[key])
-			var h := (P.size.y - 6.0) * clampf(v, 0.0, top) / top
+			var h := room * clampf(v, 0.0, top) / top
 			var x := P.position.x + gw * float(s) + gw * (0.2 + 0.32 * float(w))
 			c.draw_rect(Rect2(x, P.end.y - h, gw * 0.26, h), Color(Kit.exc() if w == 0 else Gfx.VIOLET, 0.85))
 			c.draw_string(Fonts.regular, Vector2(x - 6.0, P.end.y - h - 2.0), String.num(v, 1), HORIZONTAL_ALIGNMENT_CENTER, gw * 0.26 + 12.0, tf, Kit.TEXT)
-	if not any: c.draw_string(cap, Vector2(P.position.x + 6.0, P.get_center().y + 4.0), "A setting needs its three epochs.", HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
-	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + float(tf) + 3.0), "your phases (a, b)", HORIZONTAL_ALIGNMENT_CENTER, gw, tf, Kit.TEXT_SOFT)
-	c.draw_string(Fonts.regular, Vector2(P.position.x + gw, P.end.y + float(tf) + 3.0), "phases swapped (a, b)", HORIZONTAL_ALIGNMENT_CENTER, gw, tf, Kit.TEXT_SOFT)
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.end.y - 1.0), Kit.fit_words(cap, "Gain: the rise in the receiver's rate (Hz per cell) when that sender sends more.", r.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
+	if not any: c.draw_string(cap, Vector2(P.position.x + 6.0, P.get_center().y + 4.0), Kit.fit_words(cap, "A setting needs its three epochs.", P.size.x - 12.0, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + row - 1.0), "yours" if compact else "your phases (a, b)", HORIZONTAL_ALIGNMENT_CENTER, gw, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(P.position.x + gw, P.end.y + row - 1.0), "swapped" if compact else "swapped (a, b)", HORIZONTAL_ALIGNMENT_CENTER, gw, tf, Kit.TEXT_SOFT)
+	if not compact: c.draw_string(cap, Vector2(r.position.x + 2.0, r.end.y - 2.0), Kit.fit_words(cap, foot, r.size.x - 2.0, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
 
 ## Where in the cycle of the reference the receiver's spikes fall, with the peak of each sender's wave marked (0 is the reference's peak; its inhibition is strongest a little after).
-static func _phases(c: Control, t: Telemetry, h: Dictionary, r: Rect2, fz: int) -> void:
-	var tf := maxi(fz - 3, 11)
+## Rows under the plot: the locking readout, the axis row (-pi, 0, pi), the footnote.
+static func _phases(c: Control, t: Telemetry, h: Dictionary, r: Rect2, fz: int, compact := false) -> void:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(fz)), "Where in the reference cycle the receiver fires", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
-	var P := Rect2(r.position.x + 4.0, r.position.y + float(fz) + 8.0, r.size.x - 8.0, maxf(r.size.y - float(fz) - 8.0 - float(tf) * 2.0 - 14.0, 40.0))
+	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(tz)), Kit.fit_words(cap, "Receiver spikes in the cycle" if compact else "Where in the reference cycle the receiver fires", r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	var row := float(tf) + 4.0
+	var foot := "Lines: where each sender's wave peaks in that cycle."
+	var P := Rect2(r.position.x + 4.0, r.position.y + float(tz) + 8.0, r.size.x - 8.0, maxf(r.size.y - float(tz) - 8.0 - row * (2.0 if compact else 3.0) - 6.0, 28.0))
 	c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
 	var counts: PackedFloat32Array = h["counts"]
 	var top := 1.0
@@ -207,6 +224,9 @@ static func _phases(c: Control, t: Telemetry, h: Dictionary, r: Rect2, fz: int) 
 		c.draw_line(Vector2(x, P.position.y), Vector2(x, P.end.y), Color(Kit.exc() if q == 0 else Gfx.VIOLET, 0.95), 2.0)
 		c.draw_string(Fonts.bold, Vector2(x + 3.0, P.position.y + float(tf)), "a" if q == 0 else "b", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.exc() if q == 0 else Gfx.VIOLET)
 	var txt := "receiver spikes: locking %s" % String.num(float(h["plv"]), 2) if int(h["n"]) > 0 else "no receiver spikes yet"
-	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + float(tf) + 3.0), Kit.fit_words(Fonts.regular, txt, P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.EXC_INK)
-	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + float(tf) * 2.0 + 6.0), "-pi            0            pi", HORIZONTAL_ALIGNMENT_CENTER, P.size.x, tf, Kit.TEXT_SOFT)
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.end.y - 1.0), Kit.fit_words(cap, "Lines: where each sender's wave peaks in that cycle.", r.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(P.position.x, P.end.y + row - 1.0), Kit.fit_words(Fonts.regular, txt, P.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.EXC_INK)
+	var ay := P.end.y + row * 2.0 - 1.0
+	c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "-pi", HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "0", HORIZONTAL_ALIGNMENT_CENTER, P.size.x, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(P.position.x, ay), "pi", HORIZONTAL_ALIGNMENT_RIGHT, P.size.x, tf, Kit.TEXT_SOFT)
+	if not compact: c.draw_string(cap, Vector2(r.position.x + 2.0, r.end.y - 2.0), Kit.fit_words(cap, foot, r.size.x - 2.0, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
