@@ -177,6 +177,8 @@ Every term the game and this wiki use, in alphabetical order. Concept entries na
 
 **Persistence.** Cells that excite each other keep firing after the input that started them has gone. Taught in Worm: holding a reversal.
 
+**Phase gating (communication through coherence).** If a receiver's inhibition beats, spikes that arrive in the quiet part of the cycle get through and spikes that arrive in the loud part are shut out, so the phase of a sender decides whether it is heard. A disputed idea; the level shows what is possible. Taught in `p_gate`.
+
 **Phase lag.** A follower inhibited by a pacemaker and firing by rebound bursts after the pacemaker's burst in the cycle. Taught in Crab: phase from rebound.
 
 **Phase plane.** A picture of a cell with its voltage on one axis and a recovery variable on the other.

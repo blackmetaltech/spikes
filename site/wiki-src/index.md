@@ -15,7 +15,7 @@ New here? Read [Getting started](getting-started.md), then play [Your first hour
 
 ## Where things live
 
-The title screen leads to the **campaign**: 87 levels in four wings of chapters drawn as atlas plates: the body chapters, the Bestiary of model organisms, the Theory wing and the Atlas wing of measured wiring. Each chapter pins its levels to the plate. A level opens the **lab**: the bench on the left, the body and scopes on the right, the brief underneath. **Check** scores your circuit headless over several worlds (seeds). The **lesion lab** and the **Analysis** screen take a circuit apart. The **parts bin** lists every cell type with its measured f-I curve. The **notebook** collects the findings you unlock. **What is real** says, layer by layer, what is NEST's own maths and what was tuned.
+The title screen leads to the **campaign**: 94 levels in four wings of chapters drawn as atlas plates: the body chapters, the Bestiary of model organisms, the Theory wing and the Atlas wing of measured wiring. Each chapter pins its levels to the plate. A level opens the **lab**: the bench on the left, the body and scopes on the right, the brief underneath. **Check** scores your circuit headless over several worlds (seeds). The **lesion lab** and the **Analysis** screen take a circuit apart. The **parts bin** lists every cell type with its measured f-I curve. The **notebook** collects the findings you unlock. **What is real** says, layer by layer, what is NEST's own maths and what was tuned.
 
 > [!NOTE]
 > Spike is in alpha and changes quickly. When this wiki and the game disagree, the game is right. Tell us in [the issues](https://github.com/blackmetaltech/spikes/issues) and we will fix the page.

@@ -23,7 +23,7 @@ Linux x86_64 with glibc 2.39 or newer, and macOS on Apple Silicon (not notarized
 
 ### How long does it take to finish?
 
-The campaign has 87 levels: the body chapters (20 micro-puzzles, 14 tasks, 2 bosses and 6 diagnosis cases), the Bestiary, the Theory wing and the Atlas wing (8 levels). A micro-puzzle takes minutes. A boss can take much longer. Stars give you a reason to return.
+The campaign has 94 levels: the body chapters (20 micro-puzzles, 14 tasks, 2 bosses and 6 diagnosis cases), the Bestiary, the Theory wing and the Atlas wing (8 levels). A micro-puzzle takes minutes. A boss can take much longer. Stars give you a reason to return.
 
 ### What licence is it under?
 

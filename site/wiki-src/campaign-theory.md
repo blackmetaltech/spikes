@@ -7,7 +7,7 @@ summary: Fifteen levels in five chapters that turn a computational-neuroscience 
 
 # The Theory wing
 
-The Theory wing asks "what does the mathematics of a neuron say?" instead of "which body does it drive?". It has four chapters of three levels: **Dynamics**, **Rate models**, **Attractor memory** and **Tuning and decoding**. Each chapter starts with two small puzzles (one idea each) and ends with a larger scored task, like every other chapter. A fifth chapter, **Populations**, has a puzzle, a task and a diagnosis case, and is the first of the wing's chapters to run many trials in one level.
+The Theory wing asks "what does the mathematics of a neuron say?" instead of "which body does it drive?". It has four chapters of three levels: **Dynamics**, **Rate models**, **Attractor memory** and **Tuning and decoding**. Each chapter starts with two small puzzles (one idea each) and ends with a larger scored task, like every other chapter. A fifth chapter, **Populations**, has three puzzles, two tasks and two diagnosis cases (decision, rhythm, coincidence and gating), and is the first of the wing's chapters to run many trials in one level.
 
 The wing opens when you pass the Invertebrates spine (the Touch reflex, Salt-seeking worm and Swimming lamprey levels), like the [Bestiary](campaign-bestiary.html). Before that the Theory tab is locked and says "Pass the Invertebrates spine first". Unlike the Bestiary, the Theory chapters have no further gate between them. Once the wing is open, all five chapters are open and you can start with any. It is not part of the body chapters' unlock chain, and nothing in it gates anything else. Inside a chapter, a level opens when the one before it is passed. You can start with Theory, with the body chapters, or jump between them.
 
@@ -27,10 +27,11 @@ The Theory levels use the same [lab](how-to-read-the-lab.html) as the rest of th
 | Pattern grid | World panel of the Attractor memory levels | The cells the level reads, laid out on a grid and lit by their own spikes. Cells that a sensor reaches are ringed and named by the sensor. |
 | Tuning dial, bars and curve | World panel of the Tuning levels | A dial for the stimulus shown, a bar per cell, a single cell's tuning curve, and a decoded-direction arrow. |
 | Population-vector readout | Output kind of `t_decode` | A motor channel that turns a ring of cells into one angle. |
-| Pool raster and ramp view | World panel of the Populations levels | The spikes of the two pools of a decision, the rate of each pool against the bound, and across trials how often the choice was right and how long it took. |
+| Pool raster and ramp view | World panel of `p_accumulate` and `p_decide` | The spikes of the two pools of a decision, the rate of each pool against the bound, and across trials how often the choice was right and how long it took. |
 | LFP proxy and spectrum | World panel of `p_gamma` | A raster of the pyramidal cells over the interneurons for the last 400 ms, the band-passed rate of the pyramidal cells under it, and the spectrum of that rate with the gamma band shaded. |
 | Spike-phase histogram | World panel of `p_gamma` | Where in the cycle of the rhythm the spikes of each group fall, with a locking value from 0 (no preference) to 1 (always at one phase). |
 | Shuffle-corrected cross-correlogram | World panel of `p_coincide` | How often two halves of the input fire within a few milliseconds of each other, with the count the rates alone would give subtracted. |
+| Gate view | World panel of `p_gate` | The reference rhythm and the two senders' waves, the receiver's spikes under them, the rate of the receiver in each epoch, how much each sender's message got through, and where in the reference cycle the receiver fires. |
 | Evidence input | Input kind of the Populations levels | Two streams of spikes, one for each answer, one a little faster than the other. |
 | STA tab | Analysis screen | Spike-triggered average: what the input looked like just before the cell fired. Reachable from the More menu once the campaign has reached the chapters that open analysis. |
 
@@ -49,7 +50,7 @@ The wing runs on real simulator models, but several things are simplified so you
 
 ## Levels at a glance
 
-None of the fifteen levels has challenge variants or an energy clause. Par is a neuron count. Stars follow the usual rules. One star for a pass. Two when CHECK passes all five worlds (seeds 101 to 105) in Standard or Researcher mode. Three when the level's visible challenge is also met (here: stay at or under par) and, in Standard, the recipe was not opened. Guided mode stops at two stars. A Researcher pass of all five worlds under physiological noise also earns the Researcher seal. See [stars, par and the hint ladder](stars-and-hints.html).
+None of the levels here has challenge variants or an energy clause. Par is a neuron count. Stars follow the usual rules. One star for a pass. Two when CHECK passes all five worlds (seeds 101 to 105) in Standard or Researcher mode. Three when the level's visible challenge is also met (here: stay at or under par) and, in Standard, the recipe was not opened. Guided mode stops at two stars. A Researcher pass of all five worlds under physiological noise also earns the Researcher seal. See [stars, par and the hint ladder](stars-and-hints.html).
 
 | Chapter | Level | Kind | Par |
 |---|---|---|---|
@@ -71,6 +72,7 @@ None of the fifteen levels has challenge variants or an energy clause. Par is a 
 | Populations | A rhythm from a loop (`p_gamma`) | micro-puzzle | 500 |
 | Populations | Spikes that arrive together (`p_coincide`) | micro-puzzle | 50 |
 | Populations | The rhythm that is gone (`dx_p_gamma`) | diagnosis | none |
+| Populations | Which sender is heard (`p_gate`) | task | 320 |
 
 ---
 
@@ -430,6 +432,24 @@ A cell that adds up everything it hears answers the rate, which is the same in e
 ## The rhythm that is gone (`dx_p_gamma`)
 
 A model of a rhythm circuit has one broken connection. There is no peak in the gamma band, the pyramidal cells fire many times faster than they should, and the interneurons faster still. Name the connection. It is a case on a model, not a patient.
+
+## Which sender is heard (`p_gate`)
+
+**The idea.** If the inhibition of a receiving area beats, every cycle has a quiet moment and a loud one. A spike that arrives in the quiet moment gets through, and one that arrives in the loud moment is shut out. Two senders with the same rate then differ, for the receiver, only by the phase of their rhythms, and swapping the phases swaps the sender that is heard. This is the idea of **communication through coherence** (Fries 2005, 2015).
+
+**A model, not a claim.** The idea is disputed. Critics find that the rhythms in recordings are too irregular and too weak to act as a clock, and that other things change with the rhythm as well (Ray and Maunsell 2015). Here the clock is a reference rhythm that the level supplies, so the level shows what a circuit can do with a clock. It does not show what the brain does.
+
+**The goal.** Three rhythm sensors, each a wave of 40 beats a second: `sa` and `sb` are the two senders, and `ref` is the rhythm of the receiver's own inhibition. You set the phase of `sa` and of `sb` in the inspector of each sensor, and build the receiver: relay cells for each sender, receiver cells that listen to both relays, and inhibitory cells that `ref` drives and that inhibit the receiver. `out` reads the receiver. A run has six stretches of 2.5 seconds. In each, one sender sends a little more than the other, or neither does (the message), and the phases are either as you set them or swapped.
+
+**What the pass rule asks.** The receiver's rate rises when the message comes from one sender and hardly at all when it comes from the other. With the phases swapped, the other sender is the one heard. The sender that is heard is the receiver's own choice: any circuit that makes the phase decide passes. The structure check reads the circuit: the senders feed relay cells, both reach the receiver by excitation, and the reference drives cells that inhibit the receiver. A receiver that hears one sender only, or both alike, fails: the check swaps the phases at equal rates, so wiring cannot pass it.
+
+**What is simplified.** The receiver's rhythm is fixed by the level and not made by a circuit. The senders are artificial waves, not recorded cells. Phases that are about half a cycle apart and straddle the quiet part of the inhibition work; the lab shows where the receiver fires in the reference cycle and where each sender's wave peaks.
+
+**Par:** 320 cells.
+
+### Stuck?
+
+Inhibition that beats leaves a quiet moment in every cycle. Let `ref` drive inhibitory cells that inhibit the receiver, wire both senders to it alike, and set the two phases so that one wave peaks in the quiet part and the other in the loud part.
 
 ---
 
