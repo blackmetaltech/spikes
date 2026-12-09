@@ -95,7 +95,7 @@ Conventions
 
 **NEST can.** `sinusoidal_poisson` already exists (`set_input_param` sets the phase between steps).
 
-**[not run].** No feasibility run for `p_gate` in P1. It is the riskiest level (contested science and the largest engine need); the design already says it is dropped if it does not pass the honesty contract. Whether a phase swap changes the receiver's response at equal rates in a spiking model is a P4 question, to be answered first with a small run.
+**[run in P4, section 10].** Whether a phase swap changes the receiver's response in a spiking model was the P4 question, and it does (section 10): the level is built.
 
 **What the level may say.** It shows what is possible in a model. It does not say what the brain does.
 
@@ -189,7 +189,7 @@ Reading it:
 
 ## 8. Open points for P2 to P4
 
-- `p_gate` has no feasibility run yet (section 4).
+- `p_gate`: done in P4 (section 10).
 - `p_coincide`: the criterion (section 6.2), the jitter needed, and the cheap rows.
 - `p_gamma`: the check time (section 6.1), and which readout is scored (spectrum and sparse irregular firing, not the pyramidal phase locking).
 - `p_decide`: done in P2 (6.3). Left over: a mild one-sided bias (about 1.15 times, even 70/30) is not detected with this many trials; only about 4 in 5 is. Science review (P3 follow-up): the "sense" criterion scores 0.12 alone because the reference is right on about 7 in 10 of the 0.04 trials and telling that from chance would need about 46 trials at 0.04; RT is the mean over committed trials (conditional on commitment); the zero and 0.04 trials are pooled for the bias test.
@@ -200,6 +200,20 @@ Reading it:
 - The urgency account of decisions: named in the notebooks without a citation, no source checked here. (Drift-diffusion is cited through Roitman and Shadlen 2002 and Gold and Shadlen 2007, section 1.)
 - NMDA voltage dependence in `ht_neuron` and the multisynapse model: stated from the NEST model list, not from a paper.
 - The construction of the multiple interaction process (mother process with a copy probability): the usual definition, not read in the full text of Kuhn et al. 2003.
+
+## 10. Phase gating (P4) [run]
+
+Source: `engine/tests/test_gate_feasibility.cpp` (key=value arguments for exploration; with its defaults it runs as the CTest `test_gate_feasibility`, like `test_decision_feasibility`) and the level itself (`engine/src/tasks/p_gate.cpp`, reference `circuits/p_gate.json`).
+
+**Network.** Two senders and a reference, all `sinusoidal_poisson` at 40 Hz. Each sender feeds 100 `parrot_neuron` relays (2 Hz mean rate, depth 100). The receiver is 100 `iaf_cond_exp` cells (g_L 50 nS): each hears 50 relays of each sender at 2.4 nS. 20 inhibitory `iaf_cond_exp` cells are driven by the reference (300 Hz mean, depth 300, weight 12 nS) and inhibit the receiver (20 inputs per cell, -60 nS, tau_syn_in 3 ms). Epochs of 2.5 s, 300 ms dropped, six of them: a phase setting (the player's or the two exchanged) and a message (none, a, b; the sender's rate and depth times 1.3).
+
+**Probe design.** The gain of a sender is the receiver's rate with its message minus the rate without a message, in the same phase setting. A circuit passes when the heard sender's gain is at least 5 Hz (standard mode) and the other's at most 0.35 of it, in both settings and with the roles exchanged. Deviation from the design text: the message makes the two senders' rates unequal in the message epochs (the baselines are equal). The baseline of the same setting is what keeps the comparison honest.
+
+**Results (10 seeds, standard).** With the senders half a cycle apart: phases 90/270 give a worst ratio of the unheard to the heard gain of 0.15 (smallest heard gain 14.5 Hz), 135/315 gives 0.13 (10.1 Hz), 45/225 gives 0.35, and 0/180 and 180/0 select poorly. The same phase for both gives 1.33, and no inhibition gives 1.17. Inhibition with tau_syn_in 60 ms gives no selection; weaker inhibition (w 10 nS) gives 0.42, stronger (200 nS) 0.05 with a heard gain of 6.7 Hz; a slower receiver membrane (g_L 25 nS) still selects at about 0.40. The level run on seeds 1-5 gives ratios of 0.0009 to 0.13 and heard gains of 13.8 to 17.9 Hz in about 2.8 s a run; the held-out check (`tasks_heldout_test p_gate`, 35 seeds, three modes, quick and full) passes 35 of 35 in all six combinations.
+
+**Cheap circuits.** 27 rows fail, with their verdicts (`engine/tests/cheap_rows_p.inc`). Two candidates were dropped because they pass honestly: inhibition at 0.15 of the reference (passes on 3 of 7 seeds) and a tonic current of 300 pA on the receiver (passes on all 7). Both still select by phase.
+
+**Wording.** The level says it shows what a circuit can do with a clock, and the notebook names the critics (Ray and Maunsell 2015).
 
 ## Sources
 
