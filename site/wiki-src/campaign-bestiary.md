@@ -24,7 +24,7 @@ Six chapters:
 
 ## How the wing works
 
-**Open after chapter I.** The wing selector (Body, Bestiary, Theory) on the campaign map switches the row of chapter tabs. The Bestiary opens when you pass the spine of chapter I (Invertebrates), because it uses ideas from there. Inside it, three chapters wait for more:
+**Open after chapter I.** The wing selector (Body, Bestiary, Theory, Atlas) on the campaign map switches the row of chapter tabs. The Bestiary opens when you pass the spine of chapter I (Invertebrates), because it uses ideas from there. Inside it, three chapters wait for more:
 
 | Chapter | Waits for |
 |---|---|

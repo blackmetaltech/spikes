@@ -41,6 +41,8 @@ summary: Every clip and screenshot of the game, captured from the released build
 
 ![The phase plane of one neuron: the current steps past onset and the trajectory circles a loop of repeated firing](../assets/media/phase.webm "The phase plane on Where firing starts. Nullclines and fixed points come from the cell's live parameters. Once the current passes onset the resting state is gone (the readout says so) and the trajectory runs round a loop of repeated firing. 0.05x, so you can follow the loop.")
 
+![A rhythm from a loop: a raster of pyramidal cells and interneurons, the gamma-band rate and its spectrum](../assets/media/populations.webm "A rhythm from a loop, in Populations. Pyramidal cells excite interneurons and are inhibited back. Under steady drive the rate peaks near 50 Hz. 1x.")
+
 ![CHECK on a hand-built lamprey circuit: a toast reports the pass and the gauge marks the check](../assets/media/check.webm "CHECK. The circuit is scored headless, in five worlds, while the live run carries on. The verdict arrives as a toast and says in words what the circuit did. 1x.")
 
 ![A CHECK result card: not passed, left and right are not alternating](../assets/media/check-fail.webp "A failing verdict: the same lamprey without its crossed inhibition. It names the missing mechanism, never a number to aim for.")
@@ -95,7 +97,7 @@ summary: Every clip and screenshot of the game, captured from the released build
 
 ![The score card after a pass](../assets/media/score-card.webp "The score card after a pass: PASSED, the score out of 100, the stars and the buttons Next level, Results, Lesion lab and Analysis.")
 
-![The campaign map on a fresh save](../assets/media/map-fresh.webp "The campaign map: the three wings, one chapter row and Continue to the next open level.")
+![The campaign map on a fresh save](../assets/media/map-fresh.webp "The campaign map: the four wings, one chapter row and Continue to the next open level.")
 
 </div>
 

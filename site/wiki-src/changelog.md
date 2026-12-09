@@ -9,6 +9,14 @@ summary: What changed in each version of Spike, in plain words and newest first,
 
 This is a player's summary of `CHANGELOG.md` in the repository. It is newest first. The game's title screen shows the version of the build you run.
 
+## 0.6.1 (2026-12-10): Populations
+
+- **A fifth Theory chapter, Populations**: two pools that decide between two noisy streams of evidence, a rhythm made by a loop of excitatory and inhibitory cells, a cell that answers spikes arriving together, and a receiver that hears one of two senders by the phase of their rhythm. Five levels and two diagnosis cases; the campaign has 94 levels in four wings.
+- **New lab views** for the chapter: the pool raster and ramps, the rhythm and its spectrum, the coincidence histogram and the gate view.
+- **The lab and the map fit at 1280x800**: a one-row bar, a taller body view, a right column that fits on a boss and on a Theory level.
+- **Fixed**: a system Godot no longer crashes with the extension loaded; the lab no longer draws stale rows after a circuit changes.
+- **Known gaps**: the "vent" row on the boss bench is clipped at 1920x1080; at 1280x800 the boss bench zoom drifts and the NEEDS chips on the map are not checked.
+
 ## 0.5.0 (2026-11-22): the Bestiary, the Theory wing, and stars that mean something
 
 The campaign now has 79 levels in three wings. There is no separate 0.6: the Theory wing ships in 0.5.

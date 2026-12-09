@@ -10,7 +10,7 @@
 <link rel="canonical" href="https://spike.blackmetal.tech/">
 <meta property="og:site_name" content="Spike">
 <meta property="og:title" content="Spike: wire neurons, run a body">
-<meta property="og:description" content="Wire spiking circuits from real NEST models. Swim a lamprey, steady a heart, beat a leech heart. Puzzles that cannot be faked, a Bestiary of model organisms, a Theory wing.">
+<meta property="og:description" content="Wire spiking circuits from real NEST models. Swim a lamprey, steady a heart, beat a leech heart. Puzzles that cannot be faked, a Bestiary of model organisms, a Theory wing and an Atlas of measured wiring.">
 <meta property="og:url" content="https://spike.blackmetal.tech/">
 <meta property="og:image" content="https://spike.blackmetal.tech/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -84,7 +84,7 @@
   </div>
   <div class="wrap">
     <dl class="facts" aria-label="At a glance">
-      <div><dt>15</dt><dd>chapters in three wings: Body, Bestiary, Theory</dd></div>
+      <div><dt>94</dt><dd>levels in four wings: Body, Bestiary, Theory, Atlas</dd></div>
       <div><dt>29</dt><dd>cell types, from integrate-and-fire to Hodgkin-Huxley</dd></div>
       <div><dt>1 ms</dt><dd>per step. Circuit and body move together.</dd></div>
       <div><dt>0</dt><dd>numbers in a verdict. It names what is missing, not the answer.</dd></div>
@@ -166,7 +166,7 @@
 <section class="s" id="wings">
   <div class="wrap">
     <p class="kicker">The campaign</p>
-    <h2>Three wings</h2>
+    <h2>Four wings</h2>
     <p class="sub">Each chapter is a hand-inked plate with its levels pinned to the anatomy: micro-puzzles that teach one idea each, a scored task, and diagnosis cases. Three modes, <b>Guided</b>, <b>Standard</b> and <b>Researcher</b>, change tolerance and noise. They never change the circuit.</p>
 
     <div class="wing">
@@ -214,9 +214,9 @@
 
     <div class="wing">
       <header class="winghead">
-        <p class="runhead">Plates XII–XV</p>
+        <p class="runhead">Plates XII–XVI</p>
         <h3>Theory</h3>
-        <p>A computational-neuroscience course in four chapters of three levels. Each has its own lab view: a live phase plane, rate strips, a pattern grid, a tuning ring. Plus a spike-triggered average in the Analysis screen.</p>
+        <p>A computational-neuroscience course in five chapters. Each has its own lab view: a live phase plane, rate strips, a pattern grid, a tuning ring, a pool raster. Plus a spike-triggered average in the Analysis screen.</p>
       </header>
       <div class="plates">
         <figure><button class="zoom" type="button" data-zoom="assets/plates/dynamics.webp" data-cap="Plate XII. Dynamics: the phase plane, a stable focus below the bifurcation and a limit cycle above it."><img src="assets/plates/dynamics-640.webp" srcset="assets/plates/dynamics-640.webp 640w, assets/plates/dynamics.webp 1200w" sizes="(max-width: 700px) 92vw, (max-width: 1100px) 46vw, 380px" width="1200" height="750" loading="lazy" decoding="async" alt="Plate of two phase-plane diagrams computed from the FitzHugh-Nagumo model: a stable focus, and a limit cycle around an unstable fixed point"></button>
@@ -227,7 +227,21 @@
           <figcaption><b>XIV.</b> Attractor memory. A whole recalled from a part, two memories without blends, a memory written by plasticity.</figcaption></figure>
         <figure><button class="zoom" type="button" data-zoom="assets/plates/tuning.webp" data-cap="Plate XV. Tuning and decoding: a tuned cell, sharpening, the population vector."><img src="assets/plates/tuning-640.webp" srcset="assets/plates/tuning-640.webp 640w, assets/plates/tuning.webp 1200w" sizes="(max-width: 700px) 92vw, (max-width: 1100px) 46vw, 380px" width="1200" height="750" loading="lazy" decoding="async" alt="Plate of von Mises tuning curves and a population vector diagram"></button>
           <figcaption><b>XV.</b> Tuning and decoding. A cell tuned by its inputs, tuning sharpened by competition, a direction read from a crowd.</figcaption></figure>
+        <figure><button class="zoom" type="button" data-zoom="assets/plates/populations.webp" data-cap="Plate XVI. Populations: two pools that decide, a loop that makes a rhythm, spikes that arrive together, a phase that opens a gate."><img src="assets/plates/populations-640.webp" srcset="assets/plates/populations-640.webp 640w, assets/plates/populations.webp 1200w" sizes="(max-width: 700px) 92vw, (max-width: 1100px) 46vw, 380px" width="1200" height="750" loading="lazy" decoding="async" alt="Plate of population figures: a pool that adds up evidence towards a bound, a raster of two pools, accuracy and time to commit against evidence, a gamma peak, a peak of paired spikes at lag zero, and inhibition waves that let spikes through"></button>
+          <figcaption><b>XVI.</b> Populations. Two pools that decide, a loop that makes a rhythm, cells that hear spikes arriving together, a receiver that hears one of two senders by phase.</figcaption></figure>
       </div>
+    </div>
+
+    <div class="wing">
+      <header class="winghead">
+        <p class="runhead">The Atlas</p>
+        <h3>The Atlas</h3>
+        <p>Measured wiring that you cannot edit. You read it, test it and bet on it. Two chapters, eight levels. Opens once you pass chapter I.</p>
+        <ol class="chapters">
+          <li><span>Reading wiring</span><i>the touch circuit of <em>C. elegans</em>: a route, a motif against chance, a lesion, a worm to diagnose</i></li>
+          <li><span>A ring from wiring</span><i>the fly compass, 148 cells: set the signs, count the directions it holds, balance the inhibition</i></li>
+        </ol>
+      </header>
     </div>
   </div>
 </section>
@@ -275,9 +289,14 @@
         <figcaption><b>Fig. 9.</b> The pyloric rhythm. Conductance-based STG cells start up and the raster fills with the triphasic pattern.</figcaption>
       </figure>
       <figure>
+        <div class="frame clip" data-clip><video width="744" height="420" muted loop playsinline controls preload="none" poster="assets/media/populations-poster.webp" aria-label="The rhythm level: a raster of pyramidal cells and interneurons, the gamma-band rate of the pyramidal cells and its spectrum with a peak near 50 Hz">
+          <source src="assets/media/populations.webm" type="video/webm"><source src="assets/media/populations.mp4" type="video/mp4"></video><button class="play" type="button" aria-label="Play the clip"></button></div>
+        <figcaption><b>Fig. 10.</b> A rhythm from a loop. Pyramidal cells excite interneurons and are inhibited back; under steady drive the population peaks near 50 Hz.</figcaption>
+      </figure>
+      <figure>
         <div class="frame clip" data-clip><video width="1280" height="720" muted loop playsinline controls preload="none" poster="assets/media/check-poster.webp" aria-label="CHECK on a hand-built lamprey circuit: the episode is scored headless and a result card lands with a pass, a star and what to try next">
           <source src="assets/media/check.webm" type="video/webm"><source src="assets/media/check.mp4" type="video/mp4"></video><button class="play" type="button" aria-label="Play the clip"></button></div>
-        <figcaption><b>Fig. 10.</b> CHECK. The episode is scored headless over the level's seeds and the result lands like a stamp.</figcaption>
+        <figcaption><b>Fig. 11.</b> CHECK. The episode is scored headless over the level's seeds and the result lands like a stamp.</figcaption>
       </figure>
     </div>
     <p class="more"><a href="wiki/see-it-in-action.html">Every clip and screenshot, with notes &rarr;</a></p>
@@ -300,7 +319,7 @@
         <button class="frame zoom" type="button" data-zoom="assets/media/check-fail.webp" data-cap="A failing CHECK: the verdict names the missing mechanism, not a number to aim for.">
           <img src="assets/media/check-fail-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The CHECK result card on a lamprey circuit without crossed inhibition: Not passed, left and right are not alternating, the bursts overlap too much">
         </button>
-        <figcaption><b>Fig. 11.</b> The same lamprey without its crossed inhibition: not passed, and the verdict says why.</figcaption>
+        <figcaption><b>Fig. 12.</b> The same lamprey without its crossed inhibition: not passed, and the verdict says why.</figcaption>
       </figure>
     </div>
     <div class="real plate">
@@ -329,6 +348,8 @@
       <li><button class="zoom" type="button" data-zoom="assets/media/title.webp" data-cap="The title: Spike, beside procedurally inked Golgi cells."><img src="assets/media/title-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The title screen: the word Spike with a sienna full stop, a numbered menu, and Golgi-stained cells in ink, sienna and blue"><span>Title</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/map-bestiary.webp" data-cap="The Bestiary map: the leech plate with its levels pinned to the nerve cord."><img src="assets/media/map-bestiary-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The campaign map on the leech chapter of the Bestiary, with level labels pinned to the engraved leech"><span>The Bestiary</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/map-theory.webp" data-cap="The Theory map: the dynamics plate, phase planes computed from FitzHugh-Nagumo."><img src="assets/media/map-theory-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The campaign map on the dynamics chapter of the Theory wing, with phase-plane figures and pinned levels"><span>Theory</span></button></li>
+      <li><button class="zoom" type="button" data-zoom="assets/media/map-populations.webp" data-cap="The Populations chapter: seven figures on the plate, five levels and two diagnosis cases pinned to them."><img src="assets/media/map-populations-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The campaign map on the Populations chapter: a plate of figures about pools that decide, a rhythm from a loop, spikes that arrive together and a gate by phase, with level pins along a line"></button></li>
+      <li><button class="zoom" type="button" data-zoom="assets/media/populations.webp" data-cap="Which sender is heard: waves, raster, rates, gains and the spike-phase histogram of the gate level."><img src="assets/media/populations-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The gate level in the lab: two senders and a reference rhythm, the receiver built from excitatory and inhibitory populations, and the gate view with bars of how much each sender gets through"></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/limb.webp" data-cap="The stretch reflex: a joint with spindles and tendon organs, and its angle against the target."><img src="assets/media/limb-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The stretch reflex level: Ia afferent and interneuron pools, a drawn limb with agonist and antagonist muscles and a joint-angle plot"><span>Stretch reflex</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/baroreflex.webp" data-cap="The baroreflex: mean arterial pressure held through standing, lying down and a haemorrhage."><img src="assets/media/baroreflex-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The baroreflex level: a mean pressure gauge near 97 mmHg, an events strip with stand up, lie down and haemorrhage, and the brainstem circuit"><span>Baroreflex</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/compass.webp" data-cap="The fly compass in the dark: the ring, the shifting cells and the heading dial."><img src="assets/media/compass-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The fly compass level: sixteen landmark cue sensors, a ring of compass cells with two rings of shifting cells, and a heading dial"><span>Fly compass</span></button></li>
@@ -340,7 +361,7 @@
       <li><button class="zoom" type="button" data-zoom="assets/media/tutorial.webp" data-cap="Plate 0, the tutorial: one step at a time, the control to press lit and the rest dimmed."><img src="assets/media/tutorial-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The interactive tutorial on the first level: the lab dimmed except the sensor card, and a banner reading step 6 of 12, click the sensor card and raise the weight until the cell spikes"><span>Tutorial</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/editor-large.webp" data-cap="A large circuit: two hundred Kenyon cells drawn as one stained ellipse in the fly's mushroom body."><img src="assets/media/editor-large-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The mushroom body level: projection neurons and two hundred Kenyon cells drawn as stained ellipses, an inhibitory APL cell and output neurons, beside the fly specimen view"><span>Large circuits</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/score-card.webp" data-cap="The score card after a pass: PASSED, the score out of 100, the stars and the buttons Next level, Results, Lesion lab and Analysis."><img src="assets/media/score-card-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The score card on the right of the lab after a pass on a hand-built lamprey circuit: PASSED, the score out of 100, the stars, the next star explained and the buttons Next level, Results, Lesion lab and Analysis"><span>Score card</span></button></li>
-      <li><button class="zoom" type="button" data-zoom="assets/media/map-fresh.webp" data-cap="The campaign map on a fresh save: the Body, Bestiary and Theory wings, one chapter row and Continue."><img src="assets/media/map-fresh-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The campaign map on a new save: wing buttons Body, Bestiary and Theory, the chapter row with Invertebrates open, the worm plate with numbered pins and the level card for Threshold"><span>Campaign map</span></button></li>
+      <li><button class="zoom" type="button" data-zoom="assets/media/map-fresh.webp" data-cap="The campaign map on a fresh save: the Body, Bestiary, Theory and Atlas wings, one chapter row and Continue."><img src="assets/media/map-fresh-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The campaign map on a new save: wing buttons Body, Bestiary and Theory, the chapter row with Invertebrates open, the worm plate with numbered pins and the level card for Threshold"><span>Campaign map</span></button></li>
     </ul>
   </div>
 </section>

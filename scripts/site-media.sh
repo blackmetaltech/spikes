@@ -93,6 +93,8 @@ still tutorial       1920x1080 SP_TUTORIAL=1 SP_TUT_STEP=6 SP_SHOT_AT=30
 still editor-large   1920x1080 SP_SCREEN=lab SP_TASK=fly_mb SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=1500 SP_SHOT_AT=3
 still score-card     1920x1080 SP_SCREEN=lab SP_TASK=lamprey SP_CIRCUIT=@WORK@/lamprey-mine.json SP_SPEED=2 SP_SHOT_AT=16
 still map-fresh      1920x1080 SP_SCREEN=tasks SP_SHOT_AT=2
+still map-populations 1920x1080 SP_SCREEN=tasks SP_CHAPTER=populations SP_UNLOCK_ALL=1 SP_PROGRESS=p_accumulate:3:95,p_gamma:2:88,p_coincide:3:92 SP_SHOT_AT=2
+still populations    1920x1080 SP_SCREEN=lab SP_TASK=p_gate SP_REF=1 SP_SPEED=100 SP_SIM_UNTIL=15000 SP_SHOT_AT=2
 clip  lamprey        1920x1080 20 200 90  -                  1280 SP_SCREEN=lab SP_TASK=lamprey SP_REF=1 SP_SPEED=1
 clip  heart          1920x1080 20 300 120 744x420+1160+76   744  SP_SCREEN=lab SP_TASK=heart_autonomic SP_REF=1 SP_SPEED=2
 clip  baroreflex     1920x1080 20 200 40  744x420+1160+76   744  SP_SCREEN=lab SP_TASK=baroreflex SP_REF=1 SP_SPEED=4
@@ -102,6 +104,7 @@ clip  compass        1920x1080 20 176 40  1556x756+344+70   1280 SP_SCREEN=lab S
 clip  phase          1920x1080 20 1160 1000 744x420+1160+76  744  SP_SCREEN=lab SP_TASK=d_class SP_REF=1 SP_SPEED=0.05
 clip  raster         1920x1080 20 140 10  744x226+1160+700  744  SP_SCREEN=lab SP_TASK=crab_pyloric SP_REF=1 SP_SPEED=1
 clip  check          1920x1080 20 200 10  -                  1280 SP_SCREEN=lab SP_TASK=lamprey SP_CIRCUIT=@WORK@/lamprey-mine.json SP_SPEED=1 SP_CHECK=1
+clip  populations   1920x1080 20 200 20  744x420+1160+76   744  SP_SCREEN=lab SP_TASK=p_gamma SP_REF=1 SP_SPEED=1
 wiki  first-hour-lab        1920x1080 -                SP_SCREEN=lab SP_TASK=m_threshold SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=2500 SP_SHOT_AT=3
 wiki  lab-annotated         1920x1080 -                SP_SCREEN=lab SP_TASK=reflex SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=5200 SP_SHOT_AT=3 @PINS=1200,40;300,92;700,330;1110,1000;1860,150;1500,372;1420,512;1870,780;1870,1030
 wiki  score-card            1920x1080 744x150+1160+350  SP_SCREEN=lab SP_TASK=lamprey SP_CIRCUIT=@WORK@/lamprey-mine.json SP_SPEED=1 SP_SHOT_AT=14
