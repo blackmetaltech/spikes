@@ -1149,6 +1149,15 @@ func _live_ensemble(p: Dictionary, col: Color, isel: bool, ihov: bool, silenced:
 		var sr := Gfx.ellipse(c, rx + 7.0, ry + 7.0, 64); sr.append(sr[0]); draw_polyline(sr, Color(Kit.GAMBOGE, 0.95), 2.6, true)
 		var sr2 := Gfx.ellipse(c, rx + 10.0, ry + 10.0, 64); sr2.append(sr2[0]); draw_polyline(sr2, Color(Gfx.INK, 0.5), 1.0, true)
 
+## In a level that draws the two pools (the pools view) pool b is plum in the raster and the plots; its letter on the bench wears a plum tick so the two tie. Pool a is sienna in both.
+func _is_pool_b(id: String) -> bool:
+	if tele == null or tele.task_id == "" or str(Campaign.info(tele.task_id).get("view", "")) != "pools": return false
+	var outs: Array = circuit.get("outputs", [])
+	if outs.size() < 2: return false
+	for tg in outs[1].get("neurons", []):
+		if str(tg.get("pop", "")) == id: return true
+	return false
+
 func _draw_label(p: Dictionary, fz: int) -> void:
 	var lr: Rect2 = p["lab"]; var id: String = p["id"]; var n: int = p["n"]
 	var isel: bool = sel.get("t", "") == "pop" and sel.get("id", "") == id
@@ -1158,6 +1167,7 @@ func _draw_label(p: Dictionary, fz: int) -> void:
 		var y1 := lr.position.y + float(lz)
 		var p1 := Vector2((p["c"] as Vector2).x - nw * 0.5, y1)
 		draw_string_outline(fi, p1, id, HORIZONTAL_ALIGNMENT_LEFT, -1, lz, 6, halo); draw_string(fi, p1, id, HORIZONTAL_ALIGNMENT_LEFT, -1, lz, Kit.TEXT)
+		if _is_pool_b(id): draw_line(p1 + Vector2(0.0, 4.0), p1 + Vector2(nw, 4.0), Gfx.VIOLET, 3.0)
 		var ct := "×%d" % n; var cw := fi.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
 		var p2 := Vector2((p["c"] as Vector2).x - cw * 0.5, y1 + float(fz) + 3.0)
 		draw_string_outline(fi, p2, ct, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, 6, halo); draw_string(fi, p2, ct, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.TEXT_SOFT)
@@ -1168,6 +1178,7 @@ func _draw_label(p: Dictionary, fz: int) -> void:
 		draw_string_outline(fi, lp, id, HORIZONTAL_ALIGNMENT_LEFT, -1, lz, 6, halo)
 		if mult != "": draw_string_outline(fi, lp + Vector2(nw2, 0), mult, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, 6, halo)
 		draw_string(fi, lp, id, HORIZONTAL_ALIGNMENT_LEFT, -1, lz, Kit.TEXT if isel else Color(Kit.TEXT, 0.88))
+		if _is_pool_b(id): draw_line(lp + Vector2(0.0, 4.0), lp + Vector2(nw2, 4.0), Gfx.VIOLET, 3.0)
 		if mult != "": draw_string(fi, lp + Vector2(nw2, 0), mult, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.TEXT_SOFT)
 	if isel:
 		var pm: Dictionary = circuit["populations"][int(p["pi"])]
