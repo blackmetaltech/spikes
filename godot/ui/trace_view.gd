@@ -185,6 +185,8 @@ func _draw_traces(layer: Control) -> void:
 func _lane_label(ci: CanvasItem, r: Rect2, nid: int, col: Color) -> void:
 	var fz := Kit.fs(14); var fi := Gfx.serif_italic()
 	var pop_i: int = tele.pop_of[nid] if nid < tele.pop_of.size() else 0
+	var pops: Array = tele.circuit.get("populations", [])
+	if pop_i >= pops.size(): return   # a neuron of a circuit that has just been replaced: no label rather than a wrong one
 	var label := "%s  %s" % [str(tele.circuit["populations"][pop_i].get("id", "")), str(tele.circuit["populations"][pop_i].get("model", ""))]
 	if tele.circuit["populations"][pop_i].get("n", 1) > 1: label += "  [%d]" % (nid - Circuits.pop_first(tele.circuit, pop_i))
 	if bool(_clipped.get(nid, false)): label += "  (axis clamped to -90…+40 mV: this model has no voltage floor)"

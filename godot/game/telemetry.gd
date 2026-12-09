@@ -87,6 +87,19 @@ func setup(c: Dictionary, tid: String, ext_ok: bool) -> bool:
 		configure(task, mode, variant)
 		task.reset(int(c.get("seed", 1))); body = task.body(); score = task.score()
 	n = Circuits.neuron_count(c); kinds = Circuits.kind_per_neuron(c)
+	# The per-neuron tables belong to THIS circuit and are built before any early return below: a bench with nothing in it, or one the engine rejects, must not
+	# leave the population map and the watch list of the circuit before it (the views index them with ids of the new one).
+	pop_of = PackedInt32Array(); out_projs = []
+	var pops_c: Array = c.get("populations", []); var projs_c: Array = c.get("projections", [])
+	for pi in pops_c.size():
+		out_projs.append([])
+		for k in Circuits.pop_n(pops_c[pi]): pop_of.append(pi)
+	for i in projs_c.size():
+		var pre := Circuits.pop_index(c, Circuits.proj_pop(projs_c[i].get("pre", "")))
+		if pre >= 0: out_projs[pre].append(i)
+	pulses = []; pulses.resize(projs_c.size())
+	for i in pulses.size(): pulses[i] = PackedFloat64Array()
+	watched = Circuits.default_watch(c)
 	rates = {}
 	for ch in c.get("outputs", []): rates[str(ch.get("name", ""))] = 0.0
 	_apply_issue()
@@ -95,16 +108,6 @@ func setup(c: Dictionary, tid: String, ext_ok: bool) -> bool:
 	if not sim.load_circuit(Circuits.to_json(sanitized(c))):
 		error = str(sim.error()); sim = null; _apply_issue(); return false
 	n = int(sim.neuron_count())
-	pop_of = PackedInt32Array(); out_projs = []
-	for pi in c["populations"].size():
-		out_projs.append([])
-		for k in Circuits.pop_n(c["populations"][pi]): pop_of.append(pi)
-	for i in c["projections"].size():
-		var pre := Circuits.pop_index(c, Circuits.proj_pop(c["projections"][i].get("pre", "")))
-		if pre >= 0: out_projs[pre].append(i)
-	pulses = []; pulses.resize(c["projections"].size())
-	for i in pulses.size(): pulses[i] = PackedFloat64Array()
-	watched = Circuits.default_watch(c)
 	reset()
 	return true
 

@@ -10,6 +10,7 @@ var _rbins := RunBins.new()      # rate units: the highest and lowest rate per b
 var _cols := {}                  # the columns drawn, rebuilt a few times a second
 var _cols_ms := -1000
 var _cols_w := 0
+var _cols_n := -1   # the neuron count the cached columns were made for: a lab circuit that changes under the same Telemetry must not reuse them
 var _rate_t := -1000.0
 var _layer: Control
 
@@ -83,8 +84,9 @@ func _feed() -> void:
 ## Spike counts per pixel column over the whole run, per drawn neuron: {neuron: PackedFloat32Array}. Rebuilt at most ten times a second (`force`: now).
 func spike_columns(force := false) -> Dictionary:
 	var w := maxi(int(_plot().size.x), 8)
-	if not force and w == _cols_w and Time.get_ticks_msec() - _cols_ms < 100: return _cols
-	_cols_ms = Time.get_ticks_msec(); _cols_w = w; _cols = {}
+	var n_now := tele.n if tele != null else 0
+	if not force and w == _cols_w and n_now == _cols_n and Time.get_ticks_msec() - _cols_ms < 100 and _cols.size() == _row_y.size(): return _cols
+	_cols_ms = Time.get_ticks_msec(); _cols_w = w; _cols_n = n_now; _cols = {}
 	var span := span_ms()
 	for id in _row_y.keys(): _cols[id] = _bins.columns(int(id), w, span)
 	return _cols
@@ -193,6 +195,7 @@ func _draw_spikes(layer: Control) -> void:
 	var lines_e := PackedVector2Array(); var lines_i := PackedVector2Array()
 	var cols := spike_columns()
 	for id in cols.keys():
+		if not _row_y.has(id) or int(id) >= tele.kinds.size(): continue   # columns of a circuit that has just been replaced
 		var a: PackedFloat32Array = cols[id]; var y: float = _row_y[id]; var inh: bool = tele.kinds[id] == "I"
 		var dst := lines_i if inh else lines_e
 		for c in a.size():
