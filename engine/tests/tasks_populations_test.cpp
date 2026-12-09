@@ -428,6 +428,48 @@ int main( int argc, char** argv )
     const std::string expl = ex.count( "A>I+B>I" ) ? ex.at( "A>I+B>I" ) : "", expl2 = ex.count( "I>A+I>B" ) ? ex.at( "I>A+I>B" ) : "";
     CHECK_MSG( !expl.empty() && !expl2.empty() && expl != expl2, "A>I+B>I and I>A+I>B have different explanations" );
   }
+  // dx_p_gamma: the symptoms and the explanations in engine/src/tasks/dx_p_gamma.cpp were measured on the lesioned circuits (the table "Lesions of the shipped circuit" in docs/circuits/populations.md,
+  // finding 2 of the science review of the synchrony levels); this pins what they say. The patient: pyramidal cells fast and steady (many times the healthy rate, the intervals vary less), the
+  // interneurons faster still, no peak in the gamma band. I>E+I>I: the interneurons at nearly their top rate. E>I: slow interneurons, pyramidal cells still fast. I>I: the pyramidal cells nearly silent.
+  {
+    const json ref = load_circuit( "p_gamma" );
+    auto lesion = [ & ]( std::initializer_list< std::pair< const char*, const char* > > cuts ) {
+      json c = ref;
+      for ( auto& p : c[ "projections" ] )
+        for ( const auto& [ pre, post ] : cuts )
+          if ( p[ "pre" ] == pre && p[ "post" ] == post ) p[ "synapse" ][ "weight" ] = 0.0;
+      return c;
+    };
+    auto part = []( const Result& r, const char* k ) { return r.score.parts.count( k ) ? r.score.parts.at( k ) : -1e9; };
+    const json patient = load_circuit( "dx_p_gamma" );
+    for ( auto [ seed, quick ] : { std::pair< uint64_t, bool >{ 1, true }, { 2, true }, { 101, true }, { 1, false } } )
+    {
+      const Result h = run_circuit( "p_gamma", ref, seed, "standard", quick ), r = run_circuit( "p_gamma", patient, seed, "standard", quick );
+      const std::string w = "dx_p_gamma patient seed " + std::to_string( seed ) + ( quick ? " quick" : " full" ) + ": ";
+      CHECK_MSG( !( part( r, "peak_hz" ) >= 30.0 && part( r, "peak_hz" ) <= 80.0 && part( r, "prominence" ) >= 15.0 ), w + "no peak in the gamma band that stands out (peak " + std::to_string( part( r, "peak_hz" ) ) + " Hz, prominence " + std::to_string( part( r, "prominence" ) ) + ")" );
+      CHECK_MSG( part( r, "e_rate_hz" ) >= 8.0 * part( h, "e_rate_hz" ), w + "the pyramidal cells fire many times their healthy rate (" + std::to_string( part( r, "e_rate_hz" ) ) + " Hz against " + std::to_string( part( h, "e_rate_hz" ) ) + ")" );
+      CHECK_MSG( part( r, "cv" ) > 0 && part( r, "cv" ) < part( h, "cv" ), w + "the intervals of a pyramidal cell vary less than in the healthy circuit, and they are not a clock's (CV " + std::to_string( part( r, "cv" ) ) + " against " + std::to_string( part( h, "cv" ) ) + ")" );
+      CHECK_MSG( part( r, "cv" ) >= 0.3, w + "the pyramidal intervals still vary (CV at least 0.3: not clock-like)" );
+      CHECK_MSG( part( r, "i_rate_hz" ) > part( r, "e_rate_hz" ), w + "the interneurons fire faster than the pyramidal cells" );
+    }
+    {
+      const double e_pat = part( run_circuit( "p_gamma", patient, 1, "standard", true ), "e_rate_hz" ), i_pat = part( run_circuit( "p_gamma", patient, 1, "standard", true ), "i_rate_hz" );
+      const Result ei = run_circuit( "p_gamma", lesion( { { "E", "I" } } ), 1, "standard", true );
+      CHECK_MSG( part( ei, "i_rate_hz" ) < 0.25 * i_pat && part( ei, "i_rate_hz" ) < 15.0 && part( ei, "e_rate_hz" ) > 20.0, "E>I: the interneurons hear only the drive and fire slowly, the pyramidal cells are still held down a little (I " + std::to_string( part( ei, "i_rate_hz" ) ) + " Hz, E " + std::to_string( part( ei, "e_rate_hz" ) ) + " Hz)" );
+      CHECK_MSG( part( ei, "e_rate_hz" ) < e_pat, "E>I: the pyramidal cells fire less than in the patient (" + std::to_string( part( ei, "e_rate_hz" ) ) + " against " + std::to_string( e_pat ) + ")" );
+      const Result ii = run_circuit( "p_gamma", lesion( { { "I", "I" } } ), 1, "standard", true );
+      CHECK_MSG( part( ii, "e_rate_hz" ) < 1.0 && part( ii, "silent_share" ) > 0.5, "I>I: the pyramidal cells hardly fire at all and most are silent (E " + std::to_string( part( ii, "e_rate_hz" ) ) + " Hz, silent " + std::to_string( part( ii, "silent_share" ) ) + ")" );
+      const Result b = run_circuit( "p_gamma", lesion( { { "I", "E" }, { "I", "I" } } ), 1, "standard", true );
+      CHECK_MSG( part( b, "i_rate_hz" ) > 1.4 * i_pat && part( b, "i_rate_hz" ) >= 0.7 * 500.0 && part( b, "e_rate_hz" ) > 50.0, "I>E+I>I: both groups fire fast, the interneurons at nearly their top rate (I " + std::to_string( part( b, "i_rate_hz" ) ) + " Hz, E " + std::to_string( part( b, "e_rate_hz" ) ) + " Hz)" );
+      const Result l = run_circuit( "p_gamma", lesion( { { "E", "I" }, { "I", "E" } } ), 1, "standard", true );
+      CHECK_MSG( part( l, "i_rate_hz" ) < 15.0 && part( l, "e_rate_hz" ) > 50.0, "E>I+I>E: the interneurons hear only the drive and fire slowly, the pyramidal cells fire fast (I " + std::to_string( part( l, "i_rate_hz" ) ) + " Hz, E " + std::to_string( part( l, "e_rate_hz" ) ) + " Hz)" );
+    }
+    auto dx = make_task( "dx_p_gamma" );
+    const auto ex = dx ? dx->diagnosis().explain : std::map< std::string, std::string >{};
+    std::set< std::string > texts;
+    for ( const auto& [ k, v ] : ex ) texts.insert( v );
+    CHECK_MSG( ex.size() == 5 && texts.size() == 5, "dx_p_gamma: five candidates, five different explanations" );
+  }
   // the checks of the loop of p_gamma (finding 1): they switch the I>E and E>I projections off in turn and give every weight back at the end; the reference loses its peak in both
   {
     Engine e;
