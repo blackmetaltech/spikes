@@ -30,7 +30,7 @@ Conventions
 
 **NEST cannot, or not cheaply.** The voltage-dependent NMDA block is only in those two models. Cell counts are limited by the 20000-neuron budget and the time budget of a check.
 
-**[not run].** No decision network was simulated in P1. P2 starts with the reference circuit and must show that the pools reach a bound and that the psychometric curve is monotone, with a time budget of short trials.
+**[run in P2].** A decision network was simulated in P2 (section 6.3): the pools reach a bound, the psychometric curve rises and the reaction time falls with coherence, in short trials.
 
 **Lesions.** Weaken self-excitation (`dx_p_decide`): no commitment, chance accuracy at low coherence, short flat reaction time. Cut the inhibition: both pools ramp together and there is no winner.
 
@@ -156,6 +156,28 @@ Reading it:
 - **The design's expectation about the "high-gain integrator" did not hold in this form.** The design says such a cell keeps its response ratio near one. In these runs a slow cell with a modest mean drive is silent for both inputs, so the ratio is 0/0, not near one. A ratio near one (1.6 here) appears only for a cell that fires on the mean drive alone (14 mV of 15). So a response ratio cannot be the criterion on its own: with async 0.00 Hz it is infinite. **Recommendation for P3:** score the synchronous response above a floor (for example at least 3 Hz) and the asynchronous response below a ceiling (for example under 0.5 Hz) at matched input rate, and keep the ratio as a hint only. The two cheap circuits that must fail are then a slow cell (silent for both) and a mean-driven cell (fires for both).
 - **The jitter has a weak effect at 2 ms** (6.03 to 5.33 Hz). A larger jitter (10 ms or more) is needed to show that the answer needs the spikes to be close in time; the level should try it before it claims this.
 
+### 6.3 Decision network (P2) [run]
+
+Source: `engine/tests/test_decision_feasibility.cpp` (about 5.5 s wall time for 60 trials and 45 s of model time, one thread; the same file with `key=value` arguments is the exploration tool). The levels `p_accumulate` and `p_decide` (`engine/src/tasks/`) run this network.
+
+Cells `iaf_cond_exp` as in 6.1 (`C_m` 250 pF, `g_L` 25 nS, membrane time constant 10 ms, `E_ex` 0, `E_in` -80 mV), `tau_syn_ex` 40 ms in the two decision pools (the slow part: it stands for NMDA recurrence) and 5 ms in the interneurons. Pools A and B of 40 cells each and an interneuron pool I of 20. `pairwise_bernoulli` in the test (the reference circuit file uses `fixed_indegree` with the same mean in-degree), delay 1 ms: A to A and B to B at p 0.5 and 0.3 nS; A to I and B to I at p 0.5 and 1.5 nS; I to A and I to B at p 0.5 and -4 nS. No connection between A and B. `evidence_poisson` at base 40 Hz, one train per cell, weight 3 nS: stream A to pool A, stream B to pool B. A trial is a reset (every cell held at -800 pA for 80 ms, evidence off), a silent gap of 70 ms, then 600 ms of evidence. A pool commits when its rate is at least 20 Hz per cell for 60 ms (20 ms bins) while the other pool is under half of it. Twelve trials per coherence, the stronger stream alternating.
+
+| coherence | trials | commit | right (of committed) | reaction time |
+|---|---|---|---|---|
+| 0 | 12 | 0.83 | share of A choices 0.80 | 356 ms |
+| 0.04 | 12 | 1.00 | 0.92 | 328 ms |
+| 0.12 | 12 | 1.00 | 1.00 | 182 ms |
+| 0.30 | 12 | 1.00 | 1.00 | 133 ms |
+| 0.70 | 12 | 1.00 | 1.00 | 65 ms |
+
+Reading it:
+- **The psychometric and the reaction-time shape both come out.** Accuracy rises from 0.92 at coherence 0.04 to 1.00 from 0.12; the time to commit falls from 356 ms (no evidence) and 328 ms (0.04) to 65 ms at 0.70. The pool that gets the stronger stream climbs to about 85 to 95 Hz per cell and the other is held near 0.
+- **At coherence 0 the pools still commit** in most trials, by noise, and the choice is not biased in this circuit (symmetric wiring). In the level the scoring is a two-sided exact binomial test at probability 1/2 on the committed zero-coherence trials: 24 trials in the full episode and 10 in the quick one. A bias that the test catches is strong: with 24 trials about 20 of 24 choices (83 percent) are needed at p below 0.005, so a mild bias (pool A excites itself 1.15 times harder, or is inhibited 0.8 times as much) is not detected and passes the level; at 1.3 times the bias also breaks accuracy at high coherence (measured, `engine/tests/cheap_rows_p.inc`).
+- **Cost.** Wall time is about 0.12 s of wall time per second of model time for 100 cells on one thread. One quick check of `p_decide` is 26 trials, 19.5 s of model time and about 2.5 s of wall time; the full episode is 48 trials, 36 s of model time and about 5 s. `p_accumulate` is three trials (2.3 s of model time, about 0.25 s of wall time).
+- **Reset and gap.** With these cells the reset and the 70 ms gap leave no spike in the last 30 ms before the evidence (`tasks_populations_test` counts them on the quick episode: 0). With `tau_syn_ex` 100 ms and the same reset the pools restarted high (above 100 Hz in the first bin) in the exploration runs, so the reset length in the level is tied to a slow synapse of about 40 ms.
+- **A ramp for `p_accumulate`.** Two pools of 40 cells with self-excitation at 0.1 nS (p 0.5), no inhibition and no interneurons, and the same input weight, give a pool that climbs from 0 to about 200 Hz per cell over the 600 ms when its stream is the stronger (coherence 0.6) and stays under 10 Hz when it is the weaker; at coherence 0.2 it reaches about 10 Hz. At 0.2 nS the pools ignite on their own. Pools of 20 cells ramped erratically (two of the first three seeds failed the ramp criterion, one with a late rate below the early rate), so the references use 40.
+- **Honest references.** Both levels' reference circuits pass seeds 1 to 5 and 101 to 105 in all three modes (60 runs, `tasks_populations_test`).
+
 ## 7. What failed on the way
 
 - First PING try (drive weight 1 nS at 1500 Hz): mean drive too small, no cell fired.
@@ -170,7 +192,7 @@ Reading it:
 - `p_gate` has no feasibility run yet (section 4).
 - `p_coincide`: the criterion (section 6.2), the jitter needed, and the cheap rows.
 - `p_gamma`: the check time (section 6.1), and which readout is scored (spectrum and sparse irregular firing, not the pyramidal phase locking).
-- `p_decide`: trial count and the binomial coin-flip test (design), and a first reference circuit.
+- `p_decide`: done in P2 (6.3). Left over: a mild one-sided bias (about 1.15 times) is not detected with this many trials.
 - The Python package does not build any of these kinds (as the design says).
 
 ## 9. Not cited

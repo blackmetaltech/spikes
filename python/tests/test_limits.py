@@ -65,6 +65,14 @@ def test_theory_wing_kinds_are_refused_plainly():
     C.check_supported(base())
 
 
+def test_populations_kinds_are_refused_plainly():
+    for kind in ("evidence_poisson", "sync_poisson"):
+        e = err(C.check_supported, base(inputs=[{"name": "e", "kind": kind, "targets": ["A"]}]))
+        assert kind in e and "not supported by the Python package yet" in e
+    e = err(C.check_supported, base(outputs=[{"name": "l", "kind": "lfp_proxy", "neurons": ["A"]}]))
+    assert "lfp_proxy" in e and "not supported by the Python package yet" in e
+
+
 def test_every_reference_circuit_passes_the_limits():
     from pathlib import Path
     for f in sorted((Path(__file__).resolve().parents[2] / "circuits").glob("*.json")):

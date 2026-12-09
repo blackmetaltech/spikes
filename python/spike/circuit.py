@@ -242,11 +242,14 @@ def _is_rate_model(model: str) -> bool:
 
 
 def check_supported(spec: dict) -> None:
-    """The Theory wing's rate inputs and populations (input kinds `rate_drive` and `tuned_poisson`, rate models and `siegert_neuron`, their projections) are not
+    """The Theory wing's rate inputs and populations (input kinds `rate_drive` and `tuned_poisson`, the Populations inputs `evidence_poisson` and `sync_poisson` and output `lfp_proxy`, rate models and `siegert_neuron`, their projections) are not
     supported by this package yet. Say so plainly, instead of failing inside NEST: such a circuit runs in the C++ engine (spike-run, the game)."""
     for i, inp in enumerate(spec.get("inputs", [])):
-        if inp.get("kind") in ("rate_drive", "tuned_poisson"):
-            raise CircuitError(f"inputs[{i}].kind: '{inp['kind']}' (a Theory-wing input) is not supported by the Python package yet; run this circuit with the C++ engine (spike-run or the game)")
+        if inp.get("kind") in ("rate_drive", "tuned_poisson", "evidence_poisson", "sync_poisson"):
+            raise CircuitError(f"inputs[{i}].kind: '{inp['kind']}' (a Theory-wing or Populations input) is not supported by the Python package yet; run this circuit with the C++ engine (spike-run or the game)")
+    for i, o in enumerate(spec.get("outputs", [])):
+        if o.get("kind") == "lfp_proxy":
+            raise CircuitError(f"outputs[{i}].kind: 'lfp_proxy' (a Populations output) is not supported by the Python package yet; run this circuit with the C++ engine (spike-run or the game)")
     for i, p in enumerate(spec.get("populations", [])):
         if _is_rate_model(str(p.get("model", ""))):
             raise CircuitError(f"populations[{i}].model: the rate model '{p['model']}' (a Theory-wing population) is not supported by the Python package yet; run this circuit with the C++ engine (spike-run or the game)")

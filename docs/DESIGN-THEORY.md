@@ -4,7 +4,7 @@
 - **The wing is not open from the start.** Like the Bestiary it opens after the Invertebrates (chapter I) spine is passed; there is no further gate inside the Theory wing (`WING_GATES` has no Theory entry). The levels inside a chapter open in order.
 - Every level card has "Needs" chips for the concepts it uses that another level teaches. Guided mode drops in-wing waits only (there are none in Theory).
 - Star rules are those of the other levels: CHECK runs five worlds, star 3 is a per-level challenge, Guided caps at two stars.
-- The Python package was not extended: it lacks the `rate_drive` and `tuned_poisson` input kinds, the `rate_value` output and the rate populations. A Theory circuit runs in the game and in `spike-run`, not in `spike.build`.
+- The Python package was not extended: it lacks the `rate_drive` and `tuned_poisson` input kinds (and, for the Populations chapter, `evidence_poisson`, `sync_poisson` and the `lfp_proxy` output: it refuses them with a plain message), the `rate_value` output and the rate populations. A Theory circuit runs in the game and in `spike-run`, not in `spike.build`.
 - Cheap-circuit rows for the wing are in `engine/tests/cheap_rows_f.inc`.
 
 ## Idea

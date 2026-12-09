@@ -11,7 +11,7 @@ The `spike` Python package is the research side of the project. It builds the [c
 
 Python has no tasks, bodies or scoring. To score a circuit on a level, use the game or the [spike-run command line](spike-run.html).
 
-> **Note:** The Python package covers the classic part of the circuit format only: spiking populations, projections, the `dc`, `poisson`, `spike_generator` and `sinusoidal_poisson` inputs, and the neuromodulator table. It lacks the Theory wing's pieces: no `rate_drive` or `tuned_poisson` input (they raise `CircuitError: unsupported input kind`), no rate populations or mean-field links, and no `rate_value` output. It builds no outputs at all (`rate`, `modulator`, `population_vector`). By default it records the spikes of every cell and you read what you need from them. A circuit that uses these will not build in Python. A Theory level that uses only spiking cells and the classic inputs builds as usual.
+> **Note:** The Python package covers the classic part of the circuit format only: spiking populations, projections, the `dc`, `poisson`, `spike_generator` and `sinusoidal_poisson` inputs, and the neuromodulator table. It lacks the Theory wing's pieces: no `rate_drive`, `tuned_poisson`, `evidence_poisson` or `sync_poisson` input and no `lfp_proxy` output (they raise a `CircuitError` that says the kind is not supported), no rate populations or mean-field links, and no `rate_value` output. It builds no outputs at all (`rate`, `modulator`, `population_vector`). By default it records the spikes of every cell and you read what you need from them. A circuit that uses these will not build in Python. A Theory level that uses only spiking cells and the classic inputs builds as usual.
 
 ## Install
 

@@ -190,7 +190,7 @@ The tests include a corpus of hostile circuits (`fuzz_circuits`). Every one must
 
 ## Determinism and parity
 
-The engine and PyNEST give the same spikes, step for step, when they use the same NEST commit, the same thread count and the same file. The Theory wing's rate units, mean-field links, `rate_drive` and `tuned_poisson` inputs and `rate_value` outputs are engine-only. The Python package does not build them. See [Use your circuit in Python](python.html).
+The engine and PyNEST give the same spikes, step for step, when they use the same NEST commit, the same thread count and the same file. The Theory wing's rate units, mean-field links, `rate_drive` and `tuned_poisson` inputs and `rate_value` outputs, and the Populations chapter's `evidence_poisson` and `sync_poisson` inputs and `lfp_proxy` output, are engine-only. The Python package does not build them. See [Use your circuit in Python](python.html).
 
 > **Note:** A circuit file does not carry a "this is the reference" flag. The game decides whether your bench is a copy of a level's reference by comparing structure and numbers with the reference file. A circuit you type from scratch with round numbers is never flagged. See [stars, par and the hint ladder](stars-and-hints.html).
 
