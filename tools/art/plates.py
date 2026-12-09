@@ -1568,7 +1568,7 @@ def populations():
     pl.label("shut out", (zx + zw + 10, by + 26), SOFT, 13, "l", slip=0.55)
     pl.keep_rect(120, 100, 1760, 460, 25)
     pl.keep_rect(1330, 660, 580, 480, 25)
-    pl.keep_rect(400, 745, 740, 380, 25)
+    pl.keep_rect(400, 745, 740, 380, 60)   # the network: a label plate sits in the band above it or elsewhere, not on its cells
     pl.keep_rect(70, 665, 410, 420, 25)
     return pl
 
