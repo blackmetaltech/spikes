@@ -21,7 +21,7 @@ Conventions
 **Scorable behaviour.**
 - The pool that gets the stronger stream ramps and crosses a bound; the ramp slope grows with coherence (Roitman and Shadlen 2002 [V]).
 - Accuracy rises with coherence and the time to commit lengthens as coherence falls.
-- At coherence 0 the choice is a coin flip with no bias.
+- At coherence 0 the choice has no strong bias (a coin flip in the limit). The check can only reject a strong favourite, see section 6.3.
 - Tools in P1: `pool_ramp` (slope, fit quality), `commit_time` (first time a pool holds above a bound), `evidence_poisson` (the stimulus).
 
 **Minimum circuit.** Two self-exciting pools and an interneuron pool. A relay with no recurrent connection follows the input and has an integration time near the membrane time constant, so it fails the ramp check; a hard threshold on the input difference fails because it does not integrate over time (the spec's anti-goal).
@@ -34,7 +34,7 @@ Conventions
 
 **Lesions.** Weaken self-excitation (`dx_p_decide`): no commitment, chance accuracy at low coherence, short flat reaction time. Cut the inhibition: both pools ramp together and there is no winner.
 
-**Contested [V for the accounts named].** Wang 2002 is an attractor account. Gold and Shadlen 2007 treat decision formation more generally. Drift-diffusion and urgency accounts are in the design document, but no paper for them was checked here, so the notebook must not cite them until one is.
+**Contested [V for the accounts named].** Wang 2002 is an attractor account. Roitman and Shadlen 2002 (PMID 12417672, abstract read in PubMed) report that LIP neurons integrate signals and accumulate evidence, and that a threshold level of LIP activity appears to mark the completion of the decision: that is the bounded-accumulator (drift-diffusion) reading. Gold and Shadlen 2007 (PMID 17600525) review decision formation, deliberation and commitment, in general. The notebooks of `p_accumulate`, `p_decide` and `dx_p_decide` name drift-diffusion (a bounded accumulator), competing attractor pools and urgency, and cite these three papers. Urgency has no source checked here and is not cited.
 
 ## 2. Gamma from an excitatory-inhibitory loop (PING)
 
@@ -171,9 +171,9 @@ Cells `iaf_cond_exp` as in 6.1 (`C_m` 250 pF, `g_L` 25 nS, membrane time constan
 | 0.70 | 12 | 1.00 | 1.00 | 65 ms |
 
 Reading it:
-- **The psychometric and the reaction-time shape both come out.** Accuracy rises from 0.92 at coherence 0.04 to 1.00 from 0.12; the time to commit falls from 356 ms (no evidence) and 328 ms (0.04) to 65 ms at 0.70. The pool that gets the stronger stream climbs to about 85 to 95 Hz per cell and the other is held near 0.
+- **The psychometric and the reaction-time shape both come out.** Accuracy rises from 0.92 at coherence 0.04 to 1.00 from 0.12 (this table is the exploration circuit; the level's reference circuit, measured later over 36 seeds, is right on about 7 in 10 of the 0.04 trials, a non-committing trial counted as wrong, and on all but about 1 in 25 runs of the 0.12 trials); the time to commit falls from 356 ms (no evidence) and 328 ms (0.04) to 65 ms at 0.70. The pool that gets the stronger stream climbs to about 85 to 95 Hz per cell and the other is held near 0.
 - **At coherence 0 the pools still commit** in most trials, by noise, and the choice is not biased in this circuit (symmetric wiring). In the level the scoring is a two-sided exact binomial test at probability 1/2 on the committed zero-coherence trials: 24 trials in the full episode and 10 in the quick one. A bias that the test catches is strong: with 24 trials about 20 of 24 choices (83 percent) are needed at p below 0.005, so a mild bias (pool A excites itself 1.15 times harder, or is inhibited 0.8 times as much) is not detected and passes the level; at 1.3 times the bias also breaks accuracy at high coherence (measured, `engine/tests/cheap_rows_p.inc`).
-- **Cost.** Wall time is about 0.12 s of wall time per second of model time for 100 cells on one thread. One quick check of `p_decide` is 26 trials, 19.5 s of model time and about 2.5 s of wall time; the full episode is 48 trials, 36 s of model time and about 5 s. `p_accumulate` is three trials (2.3 s of model time, about 0.25 s of wall time).
+- **Cost.** Wall time is about 0.12 s of wall time per second of model time for 100 cells on one thread. One quick check of `p_decide` is 28 trials (10 at 0, 4 at 0.04, 8 at 0.12, 3 each at 0.3 and 0.7; 21 s of model time, about 2.7 s of wall time); the full episode is 48 trials, 36 s of model time and about 5 s. `p_accumulate` is three trials (2.3 s of model time, about 0.25 s of wall time).
 - **Reset and gap.** With these cells the reset and the 70 ms gap leave no spike in the last 30 ms before the evidence (`tasks_populations_test` counts them on the quick episode: 0). With `tau_syn_ex` 100 ms and the same reset the pools restarted high (above 100 Hz in the first bin) in the exploration runs, so the reset length in the level is tied to a slow synapse of about 40 ms.
 - **A ramp for `p_accumulate`.** Two pools of 40 cells with self-excitation at 0.1 nS (p 0.5), no inhibition and no interneurons, and the same input weight, give a pool that climbs from 0 to about 200 Hz per cell over the 600 ms when its stream is the stronger (coherence 0.6) and stays under 10 Hz when it is the weaker; at coherence 0.2 it reaches about 10 Hz. At 0.2 nS the pools ignite on their own. Pools of 20 cells ramped erratically (two of the first three seeds failed the ramp criterion, one with a late rate below the early rate), so the references use 40.
 - **Honest references.** Both levels' reference circuits pass seeds 1 to 5 and 101 to 105 in all three modes (60 runs, `tasks_populations_test`).
@@ -192,12 +192,12 @@ Reading it:
 - `p_gate` has no feasibility run yet (section 4).
 - `p_coincide`: the criterion (section 6.2), the jitter needed, and the cheap rows.
 - `p_gamma`: the check time (section 6.1), and which readout is scored (spectrum and sparse irregular firing, not the pyramidal phase locking).
-- `p_decide`: done in P2 (6.3). Left over: a mild one-sided bias (about 1.15 times) is not detected with this many trials.
+- `p_decide`: done in P2 (6.3). Left over: a mild one-sided bias (about 1.15 times, even 70/30) is not detected with this many trials; only about 4 in 5 is. Science review (P3 follow-up): the "sense" criterion scores 0.12 alone because the reference is right on about 7 in 10 of the 0.04 trials and telling that from chance would need about 46 trials at 0.04; RT is the mean over committed trials (conditional on commitment); the zero and 0.04 trials are pooled for the bias test.
 - The Python package does not build any of these kinds (as the design says).
 
 ## 9. Not cited
 
-- Drift-diffusion and urgency accounts of decisions: named in the design, no source checked here.
+- The urgency account of decisions: named in the notebooks without a citation, no source checked here. (Drift-diffusion is cited through Roitman and Shadlen 2002 and Gold and Shadlen 2007, section 1.)
 - NMDA voltage dependence in `ht_neuron` and the multisynapse model: stated from the NEST model list, not from a paper.
 - The construction of the multiple interaction process (mother process with a copy probability): the usual definition, not read in the full text of Kuhn et al. 2003.
 

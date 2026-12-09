@@ -359,7 +359,7 @@ In the lab the **pool view** shows the trial that is running, or the last one th
 | Level | What it teaches | Know first | The science | Citation |
 |---|---|---|---|---|
 | Evidence that builds up | Accumulation by recurrent excitation | Excitation | During a decision the rate of cells in a parietal area climbs, steeper for clearer evidence, and the answer follows when it reaches a level. A pool that excites itself keeps what it has heard and so integrates. | Roitman and Shadlen 2002, J Neurosci 22:9475, doi:10.1523/JNEUROSCI.22-21-09475.2002 |
-| Two pools, one decision | Competition through shared inhibition | Accumulation, two populations that compete, inhibition | In a network of two self-exciting pools with shared inhibition, accuracy rises with coherence, the time to commit grows as coherence falls, and at zero coherence the choice is a coin flip. Other accounts, a single accumulator or an urgency signal, give the same curves. | Wang 2002, Neuron 36:955, doi:10.1016/s0896-6273(02)01092-9 |
+| Two pools, one decision | Competition through shared inhibition | Accumulation, two populations that compete, inhibition | In a network of two self-exciting pools with shared inhibition, accuracy rises with coherence, the time to commit grows as coherence falls, and at zero coherence neither answer is a strong favourite. Other accounts, a single accumulator or an urgency signal, give the same curves. | Wang 2002, Neuron 36:955, doi:10.1016/s0896-6273(02)01092-9 |
 
 ## Evidence that builds up (`p_accumulate`)
 
@@ -379,11 +379,11 @@ A pool that excites itself keeps what it has heard and adds to it, so its rate c
 
 ## Two pools, one decision (`p_decide`)
 
-**The idea.** Two pools that each add up their own stream will both climb. If they also drive a shared pool of inhibitory cells that holds both down, the pool that is ahead pulls away and the other falls silent. Clearer evidence gives a more accurate and faster choice. With no evidence the choice is a coin flip.
+**The idea.** Two pools that each add up their own stream will both climb. If they also drive a shared pool of inhibitory cells that holds both down, the pool that is ahead pulls away and the other falls silent. Clearer evidence gives a more accurate and faster choice. With no evidence neither answer is a strong favourite.
 
-**The goal.** Build the two pools and a pool of interneurons. A run has 48 trials: 24 with no difference between the streams and the rest at four levels of coherence, in an order drawn from the seed.
+**The goal.** Build the two pools and a pool of interneurons. A run has 48 trials: 22 with no difference between the streams and the rest at four levels of coherence, in an order drawn from the seed.
 
-**What the pass rule asks.** Most of the clear trials end in a choice and the right one. Weak trials are right more often than a guess. The time to commit is clearly longer for weak evidence. At zero coherence the two pools win about equally often, which an exact binomial test checks. The structure check refuses a shortcut: a direct inhibitory connection between the pools, or a stream that reaches both pools, compares the inputs instead of letting the pools compete.
+**What the pass rule asks.** Most of the clear trials end in a choice and the right one. Trials with a small difference between the streams are right nearly every time. The time to commit is clearly longer for weak evidence. At zero coherence neither pool wins far more often than the other, which an exact binomial test checks (it catches a strong favourite, not a mild one). The structure check refuses a shortcut: a direct inhibitory connection between the pools, or a stream that reaches both pools, compares the inputs instead of letting the pools compete.
 
 **What is simplified.** One network of one kind of cell. Whether the brain decides by competing pools, by one accumulator or by a rising urgency is still debated, and the level accepts any circuit that makes the curves.
 
