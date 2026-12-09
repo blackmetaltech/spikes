@@ -4,7 +4,7 @@
 //   trial 0: stream A clearly stronger (coherence 0.6), trial 1: A a little stronger (0.25), trial 2: B clearly stronger (-0.6). The rate of each pool is read in 20 ms bins (per cell).
 // SCORING
 //   reach     in trial 0 pool 'a' rises to the bound (20 Hz per cell, held 60 ms)                         the evidence adds up to a decision level
-//   ramp      in trial 0 the rate late in the trial is at least a multiple of the rate early in it, and   the rise takes hundreds of milliseconds: a relay is at its plateau within about 50 ms
+//   ramp      in trial 0 the rate late in the trial is at least a multiple of the rate early in it, and   the rise takes hundreds of milliseconds: a relay through a 40 ms synapse levels off within a few synaptic time constants (about 150 ms)
 //             above it by a clear step
 //   graded    weaker evidence crosses the bound later or not at all, and ends lower                      the ramp is in proportion to the evidence
 //   selective in trial 2 pool 'a' ends well below where it ended in trial 0                              a pool follows its own stream
@@ -45,7 +45,7 @@ Spec spec()
   i.id = "p_accumulate";
   i.title = "Evidence that builds up";
   i.brief = "Two noisy streams of evidence arrive on the 'evidence' sensor, one for each pool of cells. One stream is a little faster than the other, and the faster one is the right answer. "
-            "A pool that only follows its input shows the difference at once and never settles: its rate jumps and stays flat. A pool that excites itself adds up what it hears. Its rate climbs over "
+            "A pool that only follows its input shows the difference within a few tens of milliseconds and never settles: its rate rises quickly and then stays flat. A pool that excites itself adds up what it hears. Its rate climbs over "
             "hundreds of milliseconds, climbs faster when the evidence is clearer, and passes a bound. Build two pools of spiking cells. Each hears its own stream and excites itself. "
             "'a' reads one pool and 'b' reads the other. Every trial starts after a reset and a silent gap, so nothing carries over from one trial to the next.";
   i.chapter = "populations";
@@ -61,12 +61,16 @@ Spec spec()
   s.stimuli = { { "evidence", { { "base_hz", kBaseHz } } } };
   i.recipe = "Two pools of 40 iaf_cond_exp cells (C_m 250, g_L 25, E_L -70, V_th -50, V_reset -60, t_ref 2, E_ex 0, tau_syn_ex 40). The evidence goes to pool A with weight 3 for stream one and to pool B for stream two. "
              "Each pool excites itself: pairwise Bernoulli, p 0.5, weight 0.1 (nS). No inhibition is needed here. Each trial is a reset of 80 ms, a gap of 70 ms and 600 ms of evidence at 40 Hz per cell, one stream at 40 (1 + c) "
-             "and the other at 40 (1 - c). The winner climbs from 0 to about 200 Hz over the 600 ms.";
+             "and the other at 40 (1 - c). The winner climbs from 0 to about 200 Hz per cell over the 600 ms: the pool amplifies and saturates, it is not a linear integrator.";
   i.note = { "Evidence builds up",
     "When monkeys judge the direction of moving dots, the firing of cells in a parietal area ramps up during the decision, faster for stronger motion, and the decision comes when the rate reaches a "
-    "level. A network model gets such a ramp from excitation that feeds back on itself through slow synapses: the pool keeps what it has heard and adds to it. The game's pools are a model of that "
-    "idea, not a recording.",
-    "Roitman JD, Shadlen MN (2002) J Neurosci 22:9475-9489, doi:10.1523/JNEUROSCI.22-21-09475.2002; Wang XJ (2002) Neuron 36:955-968, doi:10.1016/s0896-6273(02)01092-9" };
+    "level. Three accounts of this exist. In drift-diffusion, one accumulator adds up the evidence until it reaches a bound. In competing attractor pools, which the next level builds, pools that excite "
+    "themselves and share inhibition compete. In urgency models, a signal that grows with time pushes the choice. This level shows what the first two need: something that keeps what it has heard. A network "
+    "model gets a ramp from excitation that feeds back on itself through slow synapses: the pool keeps what it has heard and adds to it. The game's pools are a model of that idea, not a recording. They "
+    "amplify and saturate, and the winner reaches about 200 Hz per cell; the ramps of the parietal cells peak at tens of Hz. Cells here have one synaptic time constant, so the evidence also passes through "
+    "the slow synapse.",
+    "Roitman JD, Shadlen MN (2002) J Neurosci 22:9475-9489, doi:10.1523/JNEUROSCI.22-21-09475.2002, PMID 12417672; Wang XJ (2002) Neuron 36:955-968, doi:10.1016/s0896-6273(02)01092-9, PMID 12467598; "
+    "Gold JI, Shadlen MN (2007) Annu Rev Neurosci 30:535-574, doi:10.1146/annurev.neuro.29.051605.113038, PMID 17600525" };
   s.schedule = [ & ]( bool ) { return plan( kPlan ); };
   s.reseed = []( Schedule& c, uint64_t, std::map< std::string, double >& extra ) { note_plan( c, extra ); };
   s.vals = {};
@@ -119,7 +123,7 @@ Spec spec()
     const bool selective = late2 < 0.5 * late;
     const bool mirror = t_b2 >= 0 && late_b >= ratio * early_b && late_b > early_b + 10.0;
     c.push_back( { "reach", reach, reach ? 1.0 : ramp( late, 0.0, kBoundHz ), "With clearly stronger evidence the pool never reaches the bound. The evidence has to build up in the pool: the cells need to feed back on themselves, and the evidence has to be strong enough to carry the pool across the bound." } );
-    c.push_back( { "ramp", ramps, ramps ? 1.0 : ramp( late / std::max( early, 1.0 ), 1.0, ratio ), "The rate does not climb: it reaches its level almost at once and stays there, like a relay. A pool that adds up evidence keeps rising for hundreds of milliseconds, so the feedback has to be strong enough to keep the pool climbing." } );
+    c.push_back( { "ramp", ramps, ramps ? 1.0 : ramp( late / std::max( early, 1.0 ), 1.0, ratio ), "The rate does not climb: it reaches its level quickly and stays there, like a relay. A pool that adds up evidence keeps rising for hundreds of milliseconds, so the feedback has to be strong enough to keep the pool climbing." } );
     c.push_back( { "graded", graded, graded ? 1.0 : 0.3, "Weaker evidence is not slower. The climb has to be in proportion to the evidence: with a smaller difference between the streams the pool should climb more slowly and end lower." } );
     c.push_back( { "selective", selective, selective ? 1.0 : 0.3, "The pool climbs as high when the other stream is the stronger one. A pool has to follow its own stream: it should stay low when the other pool's stream is the stronger one." } );
     c.push_back( { "mirror", mirror, mirror ? 1.0 : 0.3, "Only one of the two pools adds up evidence. Wire the two sides alike: the pool for the second stream has to climb just as the first does when its stream is the stronger one." } );

@@ -1,6 +1,6 @@
 // Scaffolding for the Populations chapter (docs/superpowers/specs/2026-12-09-populations-design.md, research/populations.md): levels whose world is a run of TRIALS.
-// A trial is an inhibitory reset (a hyperpolarising current on every cell, evidence off), a silent gap, then the evidence stream for a fixed time. The circuit carries no state from
-// one trial to the next (the reset and the gap clear it), and the evidence of every trial is drawn from the generator's own random stream, so the trials are independent.
+// A trial is an inhibitory reset (a hyperpolarising current on every cell, evidence off), a silent gap, then the evidence stream for a fixed time. The reference cells carry no state from
+// one trial to the next (the reset and the gap clear it; a circuit with much slower synapses would carry some), and the evidence of every trial is drawn from the generator's own random stream, so the trials are independent.
 // The judge reads, per trial, the rate of the two pools in bins and the first time one pool holds above a bound while the other stays well below it (the commit time of
 // populations::commit_time: that is the reaction time, and the pool that commits is the choice).
 //

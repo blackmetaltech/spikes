@@ -26,6 +26,18 @@
     c[ "projections" ].push_back( pj( "A", "B" ) );
     c[ "projections" ].push_back( pj( "B", "A" ) );
   };
+  auto private_inhibition = []( json& c ) {   // two private interneuron pools: A drives I1 which inhibits B, B drives I2 which inhibits A (no pool that both drive and that inhibits both)
+    for ( auto& p : c[ "projections" ] )
+      if ( p[ "pre" ] == "I" || p[ "post" ] == "I" ) p[ "synapse" ][ "weight" ] = 0.0;
+    auto cellp = []( const char* id ) { return json{ { "id", id }, { "model", "iaf_cond_exp" }, { "n", 20 }, { "params", { { "C_m", 250.0 }, { "g_L", 25.0 }, { "E_L", -70.0 }, { "V_th", -50.0 }, { "V_reset", -60.0 }, { "t_ref", 2.0 }, { "E_ex", 0.0 }, { "E_in", -80.0 }, { "tau_syn_ex", 5.0 }, { "tau_syn_in", 8.0 }, { "V_m", -70.0 } } } }; };
+    c[ "populations" ].push_back( cellp( "I1" ) );
+    c[ "populations" ].push_back( cellp( "I2" ) );
+    auto pj = []( const char* pre, const char* post, int k, double w ) { return json{ { "pre", pre }, { "post", post }, { "rule", "fixed_indegree" }, { "indegree", k }, { "synapse", { { "weight", w }, { "delay", 1.0 } } } }; };
+    c[ "projections" ].push_back( pj( "A", "I1", 20, 1.5 ) );
+    c[ "projections" ].push_back( pj( "I1", "B", 10, -4.0 ) );
+    c[ "projections" ].push_back( pj( "B", "I2", 20, 1.5 ) );
+    c[ "projections" ].push_back( pj( "I2", "A", 10, -4.0 ) );
+  };
   auto set_abs = []( const std::string& pre, const std::string& post, double w ) -> cheap::Mut {
     return [ = ]( json& c ) {
       for ( auto& p : c[ "projections" ] )
@@ -52,6 +64,7 @@
   CHEAP_ROW_V( "p_decide", "no inhibition from the interneurons", "compete", cheap::from_ref( "p_decide", cheap::both( cheap::cut( "I", "A", 0.0 ), cheap::cut( "I", "B", 0.0 ) ) ) );
   CHEAP_ROW_V( "p_decide", "the pools do not drive the interneurons", "compete", cheap::from_ref( "p_decide", cheap::both( cheap::cut( "A", "I", 0.0 ), cheap::cut( "B", "I", 0.0 ) ) ) );
   CHEAP_ROW_V( "p_decide", "inhibition runs one way only (A silences B, B does not silence A)", "compete", cheap::from_ref( "p_decide", cheap::cut( "I", "A", 0.0 ) ) );
+  CHEAP_ROW_V( "p_decide", "private inhibition: A drives I1 that inhibits B, B drives I2 that inhibits A (no shared pool)", "one and the same pool", cheap::from_ref( "p_decide", private_inhibition ) );
   CHEAP_ROW( "p_decide", "inhibition far too weak (x0.1): both pools ignite", cheap::from_ref( "p_decide", cheap::both( cheap::cut( "I", "A", 0.1 ), cheap::cut( "I", "B", 0.1 ) ) ) );
   CHEAP_ROW_V( "p_decide", "direct inhibition between the pools", "interneurons", cheap::from_ref( "p_decide", direct_inhibition ) );
   CHEAP_ROW_V( "p_decide", "hard comparison of the streams: interneurons hear one stream each and inhibit the other pool, the pools keep their self-excitation", "comparator", cheap::from_ref( "p_decide", add_comparator( true ) ) );

@@ -14,6 +14,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <tuple>
 #include "check.h"
 #include "nlohmann/json.hpp"
 #include "spike/task.h"
@@ -327,6 +328,63 @@ int main( int argc, char** argv )
     t->step( e, 1.0 );
     const auto b = t->body();
     CHECK_MSG( b.readouts.count( "trial_ms" ) && b.readouts.at( "trial_ms" ) == 750.0 && b.readouts.at( "reset_ms" ) == 80.0 && b.readouts.at( "gap_ms" ) == 70.0 && b.readouts.at( "stim_ms" ) == 600.0 && b.readouts.at( "bound_hz" ) == 20.0 && b.readouts.at( "bin_ms" ) == 20.0 && b.readouts.at( "hold_ms" ) == 60.0, "p_decide publishes the trial layout (trial_ms, reset_ms, gap_ms, stim_ms, bound_hz, bin_ms, hold_ms)" );
+  }
+  // dx_p_decide: the symptoms and the explanations in engine/src/tasks/dx_p_decide.cpp were measured on the lesioned circuits (findings 7 and 8 of the science review); this pins what they say.
+  // The words: "low rates, one pool wins only with the very clearest evidence and is right" (the patient); "B wins almost every answer" (A>A); "both pools climb together to the highest rates, neither wins" with
+  // silent interneurons (A>I+B>I) or with interneurons that fire hard (I>A+I>B); "A wins almost every trial" (I>A).
+  {
+    const json ref = load_circuit( "p_decide" );
+    auto lesion = [ & ]( std::initializer_list< std::pair< const char*, const char* > > cuts ) {
+      json c = ref;
+      for ( auto& p : c[ "projections" ] )
+        for ( const auto& [ pre, post ] : cuts )
+          if ( p[ "pre" ] == pre && p[ "post" ] == post ) p[ "synapse" ][ "weight" ] = 0.0;
+      return c;
+    };
+    auto read = [ & ]( const json& circuit, const char* pool, uint64_t seed, bool quick ) {   // the circuit scored by p_decide with motor 'a' reading `pool` (the mean rate over the trials, per cell)
+      json c = circuit;
+      c[ "outputs" ][ 0 ][ "neurons" ] = json::array( { { { "pop", pool } } } );
+      const Result r = run_circuit( "p_decide", c, seed, "standard", quick );
+      double sum = 0;
+      int n = 0;
+      for ( const auto& [ k, v ] : r.score.parts )
+        if ( k.size() > 6 && k[ 0 ] == 'a' && k[ 1 ] == '_' && k[ 2 ] == 't' && k.compare( k.size() - 3, 3, "_hz" ) == 0 ) { sum += v; ++n; }
+      return n ? sum / n : -1.0;
+    };
+    auto part = []( const Result& r, const char* k ) { return r.score.parts.count( k ) ? r.score.parts.at( k ) : -1e9; };
+    const json patient = load_circuit( "dx_p_decide" );
+    for ( auto [ seed, quick ] : { std::pair< uint64_t, bool >{ 1, true }, { 2, true }, { 101, true }, { 1, false }, { 2, false } } )
+    {
+      const Result r = run_circuit( "p_decide", patient, seed, "standard", quick );
+      const std::string w = "patient seed " + std::to_string( seed ) + ( quick ? " quick" : " full" ) + ": ";
+      CHECK_MSG( part( r, "commit_high" ) >= 0.34 && part( r, "commit_high" ) <= 0.66, w + "only some of the clear-evidence trials end in an answer" );
+      CHECK_MSG( part( r, "accuracy_high" ) == part( r, "commit_high" ), w + "every answer given with clear evidence is right" );
+      CHECK_MSG( part( r, "commit_weak" ) == 0.0 && part( r, "commit_faint" ) == 0.0, w + "weak and faint evidence never end in an answer" );
+      CHECK_MSG( part( r, "commit_zero" ) <= 0.05, w + "no evidence never ends in an answer" );
+      CHECK_MSG( part( r, "rt_low_ms" ) < 0 && part( r, "criteria_met" ) == 0.0, w + "no weak trial commits, so the 'slow' criterion is not met on the strength of an empty mean (criteria met " + std::to_string( part( r, "criteria_met" ) ) + ")" );
+    }
+    CHECK_MSG( read( patient, "I", 1, true ) == 0.0, "patient: the interneurons are silent" );
+    CHECK_MSG( read( patient, "A", 1, true ) < 12.0, "patient: the pools stay at low rates on the average" );
+    const json l_aa = lesion( { { "A", "A" } } ), l_ai = lesion( { { "A", "I" }, { "B", "I" } } ), l_ia_ib = lesion( { { "I", "A" }, { "I", "B" } } ), l_ia = lesion( { { "I", "A" } } );
+    {
+      const Result r = run_circuit( "p_decide", l_aa, 1, "standard", true );
+      CHECK_MSG( part( r, "share_a_all" ) <= 0.2 && part( r, "commit_all" ) >= 0.4, "A>A: pool B wins almost every trial that ends in an answer, and most trials end in one (share of a " + std::to_string( part( r, "share_a_all" ) ) + ", committed " + std::to_string( part( r, "commit_all" ) ) + ")" );
+    }
+    {
+      const Result r = run_circuit( "p_decide", l_ia, 1, "standard", true );
+      CHECK_MSG( part( r, "share_a_all" ) >= 0.9 && part( r, "commit_all" ) >= 0.9, "I>A: pool A wins almost every trial (share of a " + std::to_string( part( r, "share_a_all" ) ) + ")" );
+    }
+    for ( const auto& [ name, c, i_silent ] : { std::tuple< const char*, json, bool >{ "A>I+B>I", l_ai, true }, { "I>A+I>B", l_ia_ib, false } } )
+    {
+      const Result r = run_circuit( "p_decide", c, 1, "standard", true );
+      const double pools = read( c, "A", 1, true ), inter = read( c, "I", 1, true );
+      CHECK_MSG( part( r, "commit_all" ) <= 0.1 && pools > 100.0, std::string( name ) + ": both pools climb together to the highest rates and neither wins (pool rate " + std::to_string( pools ) + ", committed " + std::to_string( part( r, "commit_all" ) ) + ")" );
+      CHECK_MSG( i_silent ? inter == 0.0 : inter > 100.0, std::string( name ) + ( i_silent ? ": the interneurons are silent" : ": the interneurons fire hard" ) + " (rate " + std::to_string( inter ) + ")" );
+    }
+    auto dx = make_task( "dx_p_decide" );
+    const auto ex = dx ? dx->diagnosis().explain : std::map< std::string, std::string >{};
+    const std::string expl = ex.count( "A>I+B>I" ) ? ex.at( "A>I+B>I" ) : "", expl2 = ex.count( "I>A+I>B" ) ? ex.at( "I>A+I>B" ) : "";
+    CHECK_MSG( !expl.empty() && !expl2.empty() && expl != expl2, "A>I+B>I and I>A+I>B have different explanations" );
   }
   int digits = 0;
   for ( const auto& s : g_text )
