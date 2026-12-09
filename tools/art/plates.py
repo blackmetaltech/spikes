@@ -45,7 +45,7 @@ LEVELS = {
 # beside it (fractions of the canvas, like PINS). A chapter left out here lets the map find a spot itself.
 BRANCH = {
     "leech": {"dx_leech": (0.91, 0.36)}, "aplysia": {"dx_aplysia": (0.64, 0.86)},
-    "fly_mb": {"dx_mb_apl": (0.66, 0.92), "dx_mb_dan": (0.36, 0.90)}, "populations": {"dx_p_decide": (0.64, 0.86), "dx_p_gamma": (0.45, 0.92)}}
+    "fly_mb": {"dx_mb_apl": (0.66, 0.92), "dx_mb_dan": (0.36, 0.90)}, "populations": {"dx_p_decide": (0.27, 0.565), "dx_p_gamma": (0.45, 0.565)}}
 # A chapter whose spine is longer than three levels or does not sit on the arc names its pins here (fractions of the canvas, in LEVELS order).
 PINS_BY = {"populations": [(0.08, 0.49), (0.26, 0.49), (0.44, 0.49), (0.62, 0.49), (0.8, 0.49)]}
 
@@ -57,7 +57,9 @@ FIGS = {
     "aplysia": [(130, 170, 560, 200, 40), (1740, 680, 200, 130, 40), (1700, 1140, 200, 60, 40)],
     "fly_compass": [(90, 180, 320, 360, 40), (1450, 180, 420, 200, 40), (1370, 960, 610, 130, 40), (1740, 1150, 160, 60, 40)],
     "fly_mb": [(90, 180, 230, 260, 40), (1620, 1150, 260, 60, 40)],
-    "crab": [(70, 120, 310, 290, 40), (1390, 140, 520, 250, 40), (190, 500, 1620, 700, 15), (1680, 1130, 220, 70, 40)]}
+    "crab": [(70, 120, 310, 290, 40), (1390, 140, 520, 250, 40), (190, 500, 1620, 700, 15), (1680, 1130, 220, 70, 40)],
+    # Fig. 4 (accuracy and time to commit): its y-axis and first point were covered by a label plate, so the whole frame counts as lettering
+    "populations": [(1380, 670, 540, 360, 120)]}
 
 
 # Specimen mode (tools/art/specimens.py): the same drawings without their lettering, insets and the parts the lab animates
@@ -1425,7 +1427,7 @@ def populations():
     """Decision by accumulation, as a sketch of the shapes the levels look for (no measured data): Fig. 1, the rate of a pool that
     excites itself climbs over the trial, steeper for clearer evidence, and passes the bound; a pool that only follows its input
     jumps to a flat rate. Fig. 2, the spikes of two pools in one trial: the pool that is ahead pulls away and the other falls
-    silent. Fig. 3, the network. Fig. 4, accuracy against the clarity of the evidence. Fig. 5, the time to commit against the same."""
+    silent. Fig. 3, the network (its caption under it, the band under the spine is left for the diagnosis pins). Fig. 4, accuracy and the time to commit against the clarity of the evidence in one frame. Figs. 5 to 7, the rhythm, the coincidence and the gate."""
     pl = Plate()
     rng = np.random.default_rng(7)
     # Fig. 1: ramps
@@ -1472,34 +1474,41 @@ def populations():
     pl.stroke([(rx0, ry0 + (n + 0.5) * rows_h), (rx0 + rw, ry0 + (n + 0.5) * rows_h)], INK, 0.5, 1.0)
     pl.stroke([(rx0 + t0 * rw, ry0 - 8), (rx0 + t0 * rw, ry0 + (2 * n + 1) * rows_h)], INK, 0.5, 1.0, dash=[5, 4])
     pl.label("evidence starts", (rx0 + t0 * rw + 8, ry0 - 14), SOFT, 13, slip=0)
-    # Fig. 3 and Fig. 4: accuracy and time to commit against coherence
-    gx, gw, gh = 1400.0, 460.0, 170.0
+    # Fig. 4: accuracy and the time to commit against coherence, in one frame (accuracy solid, time dashed)
+    gx, gw, gy, gh = 1440.0, 440.0, 745.0, 230.0
     c = np.linspace(0.02, 1.0, 120)
     cs = [0.04, 0.12, 0.3, 0.7]
-    for fig, (gy, cap, ylab, fy) in enumerate(((680.0, "Accuracy rises with clearer evidence.", "right", lambda x: 1 - 0.5 * np.exp(-(x / 0.16) ** 1.1)),
-                                                 (960.0, "The time to commit falls.", "time", lambda x: 0.18 + 0.72 * np.exp(-x / 0.22)))):
-        pl.label(f"Fig. {fig + 4}.", (gx - 40, gy - 38), INK, 13, slip=0, bold=True)
-        pl.label(cap, (gx + 22, gy - 38), SOFT, 13, slip=0)
-        xs = gx + 20 + (np.log10(c) - np.log10(0.02)) / (np.log10(1.0) - np.log10(0.02)) * (gw - 40)
-        ys = gy + gh - fy(c) * gh * (0.95 if fig == 0 else 1.0)
-        pl.stroke(np.c_[xs, ys], INK, 0.8, 1.8)
+    pl.label("Fig. 4.", (gx - 40, gy - 42), INK, 13, slip=0, bold=True)
+    pl.label("Accuracy rises and the time to commit falls.", (gx + 22, gy - 42), SOFT, 13, slip=0)
+
+    def accuracy(x):
+        return (1 - 0.5 * np.exp(-(x / 0.16) ** 1.1)) * 0.95
+
+    def commit(x):
+        return 0.18 + 0.72 * np.exp(-x / 0.22)
+
+    def gxp(q):
+        return gx + 20 + (np.log10(q) - math.log10(0.02)) / (math.log10(1.0) - math.log10(0.02)) * (gw - 40)
+
+    pl.stroke([(gx, gy + gh * 0.5), (gx + gw, gy + gh * 0.5)], INK, 0.5, 1.0, dash=[5, 4])
+    pl.label("chance", (gx + gw - 4, gy + gh * 0.5 - 8), SOFT, 12, "r", slip=0)
+    for fn, dash in ((accuracy, None), (commit, [9, 6])):
+        pl.stroke(np.c_[gxp(c), gy + gh - fn(c) * gh], INK, 0.8, 1.8, dash=dash)
         for q in cs:
-            xq = gx + 20 + (math.log10(q) - math.log10(0.02)) / (math.log10(1.0) - math.log10(0.02)) * (gw - 40)
-            pl.circle((xq, gy + gh - float(fy(q)) * gh * (0.95 if fig == 0 else 1.0)), 6, GAMBOGE, INK, 0.95, 0.9, 1.2)
-        if fig == 0:
-            pl.stroke([(gx, gy + gh * 0.5), (gx + gw, gy + gh * 0.5)], INK, 0.5, 1.0, dash=[5, 4])
-            pl.label("chance", (gx + gw - 4, gy + gh * 0.5 - 8), SOFT, 12, "r", slip=0)
-        axes(pl, gx, gy, gw, gh, "evidence", ylab, xt=[], yt=[])
-    # Fig. 3: the network
-    cA, cB, cI = np.array([700.0, 830.0]), np.array([700.0, 1040.0]), np.array([1020.0, 935.0])
-    pl.label("Fig. 3.", (520, 690), INK, 13, slip=0, bold=True)
-    pl.label("Two pools and the cells that hold both down.", (582, 690), SOFT, 13, slip=0)
-    r = 56.0
+            pl.circle((gxp(q), gy + gh - float(fn(q)) * gh), 6, GAMBOGE, INK, 0.95, 0.9, 1.2)
+    pl.label("accuracy", (gxp(0.55), gy + gh - float(accuracy(0.55)) * gh - 18), SOFT, 13, "c", slip=0.55)
+    pl.label("time to commit", (gx + gw - 6, gy + gh - float(commit(1.0)) * gh + 28), SOFT, 13, "r", slip=0.55)
+    axes(pl, gx, gy, gw, gh, "evidence", "", xt=[], yt=[])
+    # Fig. 3: the network (its caption is under it, so the band under the spine stays free for the diagnosis pins)
+    cA, cB, cI = np.array([700.0, 815.0]), np.array([700.0, 1000.0]), np.array([1020.0, 908.0])
+    pl.label("Fig. 3.", (520, 1108), INK, 13, slip=0, bold=True)
+    pl.label("Two pools and the cells that hold both down.", (582, 1108), SOFT, 13, slip=0)
+    r = 50.0
     for c, col, nm in ((cA, EXC, "A"), (cB, EXC, "B"), (cI, INH, "I")):
         pl.wash(c, r * 1.9, col, 0.18)
         pl.circle(c, r, col, INK, 0.85, 0.85, 1.8)
-        pl.circle(c - np.array([14, 16]), 7, SHEET, None, 0.35)
-        pl.label(nm, (c[0], c[1] + 11), hexc("#FBF7EE"), 21, "c", slip=0, bold=True)
+        pl.circle(c - np.array([14, 16]) * (r / 56.0), 7 * (r / 56.0), SHEET, None, 0.35)
+        pl.label(nm, (c[0], c[1] + 10), hexc("#FBF7EE"), 21, "c", slip=0, bold=True)
     wire(pl, cA, cI, EXC, "arrow", bend=-0.22, r0=r, r1=r, w=2.0)
     wire(pl, cB, cI, EXC, "arrow", bend=0.22, r0=r, r1=r, w=2.0)
     wire(pl, cI, cA, INH, "bar", bend=-0.22, r0=r, r1=r, w=2.0)
@@ -1511,25 +1520,24 @@ def populations():
         pl.arrow([c + np.array([-r * 4.2, 0]), c + np.array([-r * 1.1 - 40, 0])], INK, 0.8, 1.5, 9)
     pl.label("evidence", (cA[0] - r * 4.2, cA[1] - 16), SOFT, 13, slip=0)
     pl.label("evidence", (cB[0] - r * 4.2, cB[1] - 16), SOFT, 13, slip=0)
-    # Fig. 6: a loop of pyramidal cells and interneurons gives the population a rhythm: one narrow peak in the spectrum, inside the gamma band.
+    # Fig. 5: a loop of pyramidal cells and interneurons gives the population a rhythm: one narrow peak in the spectrum, inside the gamma band.
     sx, sw, sh = 110.0, 320.0, 95.0
-    pl.label("Fig. 6.", (80, 645), INK, 13, slip=0, bold=True)
-    pl.label("A loop gives a rhythm: one peak.", (142, 645), SOFT, 13, slip=0)
-    gy = 685.0
+    pl.label("Fig. 5.", (80, 705), INK, 13, slip=0, bold=True)
+    pl.label("A loop gives a rhythm: one peak.", (142, 705), SOFT, 13, slip=0)
+    gy = 745.0
     f = np.linspace(0, 150, 200)
     pw = 0.07 + 0.9 * np.exp(-((f - 48) / 5.5) ** 2) + 0.5 * np.exp(-f / 22)
     xs = sx + 10 + f / 150 * (sw - 20)
     ys = gy + sh - pw / 1.4 * (sh - 14)
-    pl.wash(((sx + 10 + 48 / 150 * (sw - 20)) , gy + sh / 2), 70, GAMBOGE, 0.0)
     pl.stroke([(sx + 10 + 30 / 150 * (sw - 20), gy + 4), (sx + 10 + 30 / 150 * (sw - 20), gy + sh)], GAMBOGE, 0.55, 1.2, dash=[4, 4])
     pl.stroke([(sx + 10 + 80 / 150 * (sw - 20), gy + 4), (sx + 10 + 80 / 150 * (sw - 20), gy + sh)], GAMBOGE, 0.55, 1.2, dash=[4, 4])
     pl.stroke(np.c_[xs, ys], EXC, 0.95, 2.2)
     pl.label("gamma", (sx + 10 + 55 / 150 * (sw - 20), gy + 20), EXC_INK, 13, "l", slip=0.55)
     axes(pl, sx, gy, sw, sh, "frequency", "power", xt=[], yt=[])
-    # Fig. 7: a cell that answers spikes that arrive together: the two halves of the input fire together, shown as a peak at zero lag.
-    hy = 890.0
-    pl.label("Fig. 7.", (80, 850), INK, 13, slip=0, bold=True)
-    pl.label("Spikes together: a peak at lag zero.", (142, 850), SOFT, 13, slip=0)
+    # Fig. 6: a cell that answers spikes that arrive together: the two halves of the input fire together, shown as a peak at zero lag.
+    hy = 945.0
+    pl.label("Fig. 6.", (80, 905), INK, 13, slip=0, bold=True)
+    pl.label("Spikes together: a peak at lag zero.", (142, 905), SOFT, 13, slip=0)
     lag = np.linspace(-1, 1, 200)
     sync = 0.1 + 0.9 * np.exp(-(lag / 0.07) ** 2)
     jit = 0.1 + 0.28 * np.exp(-(lag / 0.35) ** 2)
@@ -1539,28 +1547,29 @@ def populations():
     pl.label("together", (sx + 10 + (sw - 20) * 0.62, hy + 14), EXC_INK, 13, "l", slip=0.55)
     pl.label("moved a little", (sx + 10 + (sw - 20) * 0.7, hy + sh - 0.38 * (sh - 14) + 2), SOFT, 13, "l", slip=0.55)
     axes(pl, sx, hy, sw, sh, "lag", "pairs", xt=[], yt=[])
-    # Fig. 8: the inhibition of a receiver beats; a sender whose spikes arrive in the quiet part is heard, one whose spikes arrive in the loud part is not.
-    zy = 1062.0
-    by = zy + 50.0
-    pl.label("Fig. 8.", (80, 1046), INK, 13, slip=0, bold=True)
-    pl.label("The quiet part lets spikes through.", (142, 1046), SOFT, 13, slip=0)
+    # Fig. 7: the inhibition of a receiver beats; a sender whose spikes arrive in the quiet part is heard, one whose spikes arrive in the loud part is not.
+    # (Bottom right, clear of the key at the foot of the map's left side.)
+    zx, zw = 1440.0, 300.0
+    by = 1115.0
+    pl.label("Fig. 7.", (zx - 40, 1050), INK, 13, slip=0, bold=True)
+    pl.label("The quiet part lets spikes through.", (zx + 22, 1050), SOFT, 13, slip=0)
     tt = np.linspace(0, 3.0, 300)
     inh = 0.5 - 0.5 * np.cos(2 * np.pi * tt)
-    xs8 = sx + 10 + tt / 3.0 * (sw - 20)
+    xs8 = zx + 10 + tt / 3.0 * (zw - 20)
     pl.stroke(np.c_[xs8, by - 3 - inh * 38], INH, 0.95, 2.2)
-    pl.stroke([(sx, by), (sx + sw, by)], INK, 0.6, 1.2)
+    pl.stroke([(zx, by), (zx + zw, by)], INK, 0.6, 1.2)
     for cyc in range(3):
-        xq = sx + 10 + (cyc + 0.02) / 3.0 * (sw - 20)
+        xq = zx + 10 + (cyc + 0.02) / 3.0 * (zw - 20)
         pl.stroke([(xq, by + 6), (xq, by + 20)], EXC, 0.95, 2.2)
-        xl = sx + 10 + (cyc + 0.5) / 3.0 * (sw - 20)
+        xl = zx + 10 + (cyc + 0.5) / 3.0 * (zw - 20)
         pl.stroke([(xl, by + 6), (xl, by + 20)], GAMBOGE, 0.9, 1.8)
-    pl.label("inhibition", (sx + sw + 10, by - 24), INH, 13, "l", slip=0.55)
-    pl.label("heard", (sx + sw + 10, by + 4), EXC_INK, 13, "l", slip=0.55)
-    pl.label("shut out", (sx + sw + 10, by + 26), SOFT, 13, "l", slip=0.55)
+    pl.label("inhibition", (zx + zw + 10, by - 24), INH, 13, "l", slip=0.55)
+    pl.label("heard", (zx + zw + 10, by + 4), EXC_INK, 13, "l", slip=0.55)
+    pl.label("shut out", (zx + zw + 10, by + 26), SOFT, 13, "l", slip=0.55)
     pl.keep_rect(120, 100, 1760, 460, 25)
-    pl.keep_rect(1330, 620, 560, 520, 25)
-    pl.keep_rect(380, 660, 760, 480, 25)
-    pl.keep_rect(70, 630, 400, 570, 25)
+    pl.keep_rect(1330, 660, 580, 480, 25)
+    pl.keep_rect(400, 745, 740, 380, 25)
+    pl.keep_rect(70, 665, 410, 420, 25)
     return pl
 
 
