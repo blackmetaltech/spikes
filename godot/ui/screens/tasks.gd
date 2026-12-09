@@ -205,8 +205,12 @@ func _chips_row(label: String, items: Array, col: Color, f: float, phone: bool, 
 	if items.is_empty(): return
 	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 6); detail_box.add_child(row)
 	var kl := Kit.small_caps(label, int(15 * f) if not phone else 15, Kit.TEXT_SOFT); kl.custom_minimum_size.x = 112 * f if not phone else 100; kl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(kl)
+	var avail := maxf(detail_box.size.x - kl.custom_minimum_size.x - 20.0, 180.0)   # the room beside the row's name: a longer chip wraps inside it instead of running to the scrollbar
 	for it in items:
 		var c := Kit.chip(str(it), col, 15)
+		var cl := c.get_child(0) as Label
+		if Fonts.bold.get_string_size(str(it), HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.fs(15)).x + 28.0 > avail:
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cl.custom_minimum_size.x = avail - 28.0
 		if soft:
 			(c.get_child(0) as Label).label_settings = Kit.ls(15, Kit.TEXT, true)
 			c.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL_HI, Kit.TEXT_SOFT, 1, 6, 8, false))
@@ -310,7 +314,9 @@ func _fill_detail() -> void:
 	if not is_var and bool(node["installed"]):   # what the level builds on and has not been passed yet: "needs: <concept> (from <level>)"
 		var nd := []
 		for n2 in Campaign.needs(tid):
-			if not bool(n2["met"]): nd.append("%s (from %s)" % [str(n2["title"]), str(n2["level_title"])])
+			if bool(n2["met"]): continue
+			var same := str(n2["title"]).to_lower() == str(n2["level_title"]).to_lower()   # the idea is named like its level: "A rhythm from a loop", not "(from A rhythm from a loop)"
+			nd.append(str(n2["title"]) if same else "%s (from %s)" % [str(n2["title"]), str(n2["level_title"])])
 		_chips_row("NEEDS", nd, Kit.RED, f, phone)
 	if not is_var:
 		var hu := Progress.hints_used(tid)

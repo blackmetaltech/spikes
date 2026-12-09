@@ -1073,13 +1073,13 @@ def fly_mb():
 
 # ================================================================ THEORY
 
-def axes(pl, x0, y0, w, h, xl, yl, xt=(), yt=(), origin=None):
+def axes(pl, x0, y0, w, h, xl, yl, xt=(), yt=(), origin=None, size=15):
     """Engraved axes in the box (x0, y0, w, h): an L of ink with arrowheads, ticks, italic axis letters."""
     ox, oy = origin if origin is not None else (x0, y0 + h)
     pl.arrow([(x0, oy), (x0 + w, oy)], INK, 0.85, 1.4, 8)
     pl.arrow([(ox, y0 + h), (ox, y0)], INK, 0.85, 1.4, 8)
-    pl.label(xl, (x0 + w - 4, oy + 34), INK, 15, "r", slip=0)
-    pl.label(yl, (ox - 14, y0 + 14), INK, 15, "r", slip=0)
+    pl.label(xl, (x0 + w - 4, oy + 34), INK, size, "r", slip=0)
+    pl.label(yl, (ox - 14, y0 + 14), INK, size, "r", slip=0)
     for (x, t) in xt:
         pl.stroke([(x, oy), (x, oy + 8)], INK, 0.8, 1.0)
         if t:
@@ -1418,7 +1418,7 @@ def tuning():
     pl.arrow([C, C + pv], EXC, 0.95, 3.4, 16)
     pl.label("population vector", tuple(C + pv + np.array([22, 0])), EXC_INK, 13)
     pl.label("stimulus", tuple(C + sd * (R0 + A + 40) + np.array([-16, 0])), INK, 13, "r", slip=0.55)
-    pl.keep_rect(120, 100, 1760, 460, 25)
+    pl.keep_rect(120, 100, 1760, 460, 100)
     pl.keep_rect(C[0] - R0 - A - 20, 580, 2 * (R0 + A + 20), 560, 25)
     return pl
 
@@ -1428,18 +1428,18 @@ def populations():
     excites itself climbs over the trial, steeper for clearer evidence, and passes the bound; a pool that only follows its input
     jumps to a flat rate. Fig. 2, the spikes of two pools in one trial: the pool that is ahead pulls away and the other falls
     silent. Fig. 3, the network (its caption under it, the band under the spine is left for the diagnosis pins). Fig. 4, accuracy and the time to commit against the clarity of the evidence in one frame. Figs. 5 to 7, the rhythm, the coincidence and the gate."""
+    LS, AX = 16, 17   # lettering (logical px at 1080p): the plate is shown at about 0.37 of its size in a 1280x800 window, so the captions and call-outs are set larger than the other plates'
     pl = Plate()
     rng = np.random.default_rng(7)
     # Fig. 1: ramps
     x0, y0, w, h = 160.0, 160.0, 700.0, 360.0
-    pl.label("Fig. 1.", (120, 118), INK, 13, slip=0, bold=True)
-    pl.label("A pool that excites itself adds up its evidence.", (182, 118), SOFT, 13, slip=0)
+    fig(pl, 120, 118, 1, "A pool that excites itself adds up its evidence.", LS)
     bound = 0.58
     t = np.linspace(0, 1, 200)
     ts = x0 + 30 + t * (w - 50)
     yb = y0 + h - bound * h
     pl.stroke([(x0 + 30, yb), (x0 + w, yb)], INK, 0.7, 1.3, dash=[8, 6])
-    pl.label("bound", (x0 + 40, yb - 12), SOFT, 13, slip=0)
+    pl.label("bound", (x0 + 40, yb - 12), SOFT, LS, slip=0)
     for slope, col, wd, a in ((1.55, EXC, 2.8, 0.95), (0.95, EXC, 1.8, 0.7), (0.45, EXC, 1.2, 0.5)):
         v = np.clip(0.03 + slope * t ** 1.15, 0, 0.97)
         cut = np.argmax(v >= 0.97) if (v >= 0.97).any() else len(v)
@@ -1447,15 +1447,14 @@ def populations():
         pl.stroke(pts, col, a, wd)
     relay = np.where(t < 0.05, t / 0.05 * 0.22, 0.22)
     pl.stroke(np.c_[ts, y0 + h - relay * h], GRAY, 0.8, 1.8, dash=[3, 5])
-    pl.label("clear evidence", (ts[78] - 150, y0 + 70), EXC_INK, 13, "r", slip=0.55)
-    pl.label("weak evidence", (ts[-1] - 10, y0 + h - 0.48 * h + 36), EXC_INK, 13, "r", slip=0.55)
-    pl.label("follows its input", (ts[-1] - 10, y0 + h - 0.22 * h + 26), SOFT, 13, "r", slip=0.55)
-    axes(pl, x0, y0, w + 20, h, "time in the trial", "rate", xt=[(x0 + 30, "")], yt=[])
+    pl.label("clear evidence", (ts[78] - 150, y0 + 70), EXC_INK, LS, "r", slip=0.55)
+    pl.label("weak evidence", (ts[-1] - 10, y0 + h - 0.48 * h + 36), EXC_INK, LS, "r", slip=0.55)
+    pl.label("follows its input", (ts[-1] - 10, y0 + h - 0.22 * h + 26), SOFT, LS, "r", slip=0.55)
+    axes(pl, x0, y0, w + 20, h, "time in the trial", "rate", xt=[(x0 + 30, "")], yt=[], size=AX)
     # Fig. 2: two pools, one trial
     rx0, ry0, rw = 1180.0, 170.0, 680.0
-    pl.label("Fig. 2.", (1120, 118), INK, 13, slip=0, bold=True)
-    pl.label("Two pools in one trial: one pulls away.", (1182, 118), SOFT, 13, slip=0)
-    n, rows_h = 10, 17
+    fig(pl, 1120, 118, 2, "Two pools in one trial: one pulls away.", LS)
+    n, rows_h = 8, 16   # a shorter raster: the band between it and the spine is where the map's label plates sit, clear of the figures
     t0 = 0.32
     for pool, col in ((0, EXC), (1, MOTOR)):
         for k in range(n):
@@ -1469,17 +1468,16 @@ def populations():
                 u += rng.exponential(1.0 / (lam(u) * 0.9))
                 if u < 1.0:
                     pl.stroke([(rx0 + u * rw, y), (rx0 + u * rw, y + rows_h - 5)], col, 0.9, 1.3)
-    pl.label("a", (rx0 - 16, ry0 + n * rows_h / 2 + 8), EXC_INK, 15, "r", slip=0)
-    pl.label("b", (rx0 - 16, ry0 + (n + 1 + n / 2) * rows_h + 8), MOTOR, 15, "r", slip=0)
+    pl.label("a", (rx0 - 16, ry0 + n * rows_h / 2 + 8), EXC_INK, 18, "r", slip=0)
+    pl.label("b", (rx0 - 16, ry0 + (n + 1 + n / 2) * rows_h + 8), MOTOR, 18, "r", slip=0)
     pl.stroke([(rx0, ry0 + (n + 0.5) * rows_h), (rx0 + rw, ry0 + (n + 0.5) * rows_h)], INK, 0.5, 1.0)
     pl.stroke([(rx0 + t0 * rw, ry0 - 8), (rx0 + t0 * rw, ry0 + (2 * n + 1) * rows_h)], INK, 0.5, 1.0, dash=[5, 4])
-    pl.label("evidence starts", (rx0 + t0 * rw + 8, ry0 - 14), SOFT, 13, slip=0)
+    pl.label("evidence starts", (rx0 + t0 * rw + 8, ry0 - 14), SOFT, LS, slip=0)
     # Fig. 4: accuracy and the time to commit against coherence, in one frame (accuracy solid, time dashed)
     gx, gw, gy, gh = 1440.0, 440.0, 745.0, 230.0
     c = np.linspace(0.02, 1.0, 120)
     cs = [0.04, 0.12, 0.3, 0.7]
-    pl.label("Fig. 4.", (gx - 40, gy - 42), INK, 13, slip=0, bold=True)
-    pl.label("Accuracy rises and the time to commit falls.", (gx + 22, gy - 42), SOFT, 13, slip=0)
+    fig(pl, gx - 40, gy - 42, 4, "Accuracy rises and the time to commit falls.", LS)
 
     def accuracy(x):
         return (1 - 0.5 * np.exp(-(x / 0.16) ** 1.1)) * 0.95
@@ -1491,18 +1489,17 @@ def populations():
         return gx + 20 + (np.log10(q) - math.log10(0.02)) / (math.log10(1.0) - math.log10(0.02)) * (gw - 40)
 
     pl.stroke([(gx, gy + gh * 0.5), (gx + gw, gy + gh * 0.5)], INK, 0.5, 1.0, dash=[5, 4])
-    pl.label("chance", (gx + gw - 4, gy + gh * 0.5 - 8), SOFT, 12, "r", slip=0)
+    pl.label("chance", (gx + gw - 4, gy + gh * 0.5 - 8), SOFT, 15, "r", slip=0)
     for fn, dash in ((accuracy, None), (commit, [9, 6])):
         pl.stroke(np.c_[gxp(c), gy + gh - fn(c) * gh], INK, 0.8, 1.8, dash=dash)
         for q in cs:
             pl.circle((gxp(q), gy + gh - float(fn(q)) * gh), 6, GAMBOGE, INK, 0.95, 0.9, 1.2)
-    pl.label("accuracy", (gxp(0.55), gy + gh - float(accuracy(0.55)) * gh - 18), SOFT, 13, "c", slip=0.55)
-    pl.label("time to commit", (gx + gw - 6, gy + gh - float(commit(1.0)) * gh + 28), SOFT, 13, "r", slip=0.55)
-    axes(pl, gx, gy, gw, gh, "evidence", "", xt=[], yt=[])
+    pl.label("accuracy", (gxp(0.55), gy + gh - float(accuracy(0.55)) * gh - 18), SOFT, LS, "c", slip=0.55)
+    pl.label("time to commit", (gx + gw - 6, gy + gh - float(commit(1.0)) * gh + 28), SOFT, LS, "r", slip=0.55)
+    axes(pl, gx, gy, gw, gh, "evidence", "", xt=[], yt=[], size=AX)
     # Fig. 3: the network (its caption is under it, so the band under the spine stays free for the diagnosis pins)
     cA, cB, cI = np.array([700.0, 815.0]), np.array([700.0, 1000.0]), np.array([1020.0, 908.0])
-    pl.label("Fig. 3.", (520, 1108), INK, 13, slip=0, bold=True)
-    pl.label("Two pools and the cells that hold both down.", (582, 1108), SOFT, 13, slip=0)
+    fig(pl, 520, 1108, 3, "Two pools and the cells that hold both down.", LS)
     r = 50.0
     for c, col, nm in ((cA, EXC, "A"), (cB, EXC, "B"), (cI, INH, "I")):
         pl.wash(c, r * 1.9, col, 0.18)
@@ -1518,12 +1515,11 @@ def populations():
                         c + np.array([-r * 1.7, r * 0.3]), c + np.array([-(r + 6) * 0.9, r * 0.35])], 12)
         pl.arrow(loop, EXC, 0.9, 1.8, 9)
         pl.arrow([c + np.array([-r * 4.2, 0]), c + np.array([-r * 1.1 - 40, 0])], INK, 0.8, 1.5, 9)
-    pl.label("evidence", (cA[0] - r * 4.2, cA[1] - 16), SOFT, 13, slip=0)
-    pl.label("evidence", (cB[0] - r * 4.2, cB[1] - 16), SOFT, 13, slip=0)
+    pl.label("evidence", (cA[0] - r * 4.2, cA[1] - 16), SOFT, LS, slip=0)
+    pl.label("evidence", (cB[0] - r * 4.2, cB[1] - 16), SOFT, LS, slip=0)
     # Fig. 5: a loop of pyramidal cells and interneurons gives the population a rhythm: one narrow peak in the spectrum, inside the gamma band.
     sx, sw, sh = 110.0, 320.0, 95.0
-    pl.label("Fig. 5.", (80, 705), INK, 13, slip=0, bold=True)
-    pl.label("A loop gives a rhythm: one peak.", (142, 705), SOFT, 13, slip=0)
+    fig(pl, 80, 705, 5, "A loop gives a rhythm: one peak.", LS)
     gy = 745.0
     f = np.linspace(0, 150, 200)
     pw = 0.07 + 0.9 * np.exp(-((f - 48) / 5.5) ** 2) + 0.5 * np.exp(-f / 22)
@@ -1532,27 +1528,25 @@ def populations():
     pl.stroke([(sx + 10 + 30 / 150 * (sw - 20), gy + 4), (sx + 10 + 30 / 150 * (sw - 20), gy + sh)], GAMBOGE, 0.55, 1.2, dash=[4, 4])
     pl.stroke([(sx + 10 + 80 / 150 * (sw - 20), gy + 4), (sx + 10 + 80 / 150 * (sw - 20), gy + sh)], GAMBOGE, 0.55, 1.2, dash=[4, 4])
     pl.stroke(np.c_[xs, ys], EXC, 0.95, 2.2)
-    pl.label("gamma", (sx + 10 + 55 / 150 * (sw - 20), gy + 20), EXC_INK, 13, "l", slip=0.55)
-    axes(pl, sx, gy, sw, sh, "frequency", "power", xt=[], yt=[])
+    pl.label("gamma", (sx + 10 + 55 / 150 * (sw - 20), gy + 20), EXC_INK, LS, "l", slip=0.55)
+    axes(pl, sx, gy, sw, sh, "frequency", "power", xt=[], yt=[], size=AX)
     # Fig. 6: a cell that answers spikes that arrive together: the two halves of the input fire together, shown as a peak at zero lag.
-    hy = 945.0
-    pl.label("Fig. 6.", (80, 905), INK, 13, slip=0, bold=True)
-    pl.label("Spikes together: a peak at lag zero.", (142, 905), SOFT, 13, slip=0)
+    hy = 955.0
+    fig(pl, 80, 918, 6, "Spikes together: a peak at lag zero.", LS)
     lag = np.linspace(-1, 1, 200)
     sync = 0.1 + 0.9 * np.exp(-(lag / 0.07) ** 2)
     jit = 0.1 + 0.28 * np.exp(-(lag / 0.35) ** 2)
     pl.stroke(np.c_[sx + 10 + (lag + 1) / 2 * (sw - 20), hy + sh - sync / 1.2 * (sh - 14)], EXC, 0.95, 2.2)
     pl.stroke(np.c_[sx + 10 + (lag + 1) / 2 * (sw - 20), hy + sh - jit / 1.2 * (sh - 14)], GAMBOGE, 0.9, 1.6, dash=[6, 4])
     pl.stroke([(sx + 10 + (sw - 20) / 2, hy + 4), (sx + 10 + (sw - 20) / 2, hy + sh)], INK, 0.4, 1.0, dash=[4, 4])
-    pl.label("together", (sx + 10 + (sw - 20) * 0.62, hy + 14), EXC_INK, 13, "l", slip=0.55)
-    pl.label("moved a little", (sx + 10 + (sw - 20) * 0.7, hy + sh - 0.38 * (sh - 14) + 2), SOFT, 13, "l", slip=0.55)
-    axes(pl, sx, hy, sw, sh, "lag", "pairs", xt=[], yt=[])
+    pl.label("together", (sx + 10 + (sw - 20) * 0.62, hy + 14), EXC_INK, LS, "l", slip=0.55)
+    pl.label("moved a little", (sx + 10 + (sw - 20) * 0.7, hy + sh - 0.38 * (sh - 14) + 2), SOFT, LS, "l", slip=0.55)
+    axes(pl, sx, hy, sw, sh, "lag", "pairs", xt=[], yt=[], size=AX)
     # Fig. 7: the inhibition of a receiver beats; a sender whose spikes arrive in the quiet part is heard, one whose spikes arrive in the loud part is not.
     # (Bottom right, clear of the key at the foot of the map's left side.)
     zx, zw = 1440.0, 300.0
     by = 1115.0
-    pl.label("Fig. 7.", (zx - 40, 1050), INK, 13, slip=0, bold=True)
-    pl.label("The quiet part lets spikes through.", (zx + 22, 1050), SOFT, 13, slip=0)
+    fig(pl, zx - 40, 1050, 7, "The quiet part lets spikes through.", LS)
     tt = np.linspace(0, 3.0, 300)
     inh = 0.5 - 0.5 * np.cos(2 * np.pi * tt)
     xs8 = zx + 10 + tt / 3.0 * (zw - 20)
@@ -1563,13 +1557,14 @@ def populations():
         pl.stroke([(xq, by + 6), (xq, by + 20)], EXC, 0.95, 2.2)
         xl = zx + 10 + (cyc + 0.5) / 3.0 * (zw - 20)
         pl.stroke([(xl, by + 6), (xl, by + 20)], GAMBOGE, 0.9, 1.8)
-    pl.label("inhibition", (zx + zw + 10, by - 24), INH, 13, "l", slip=0.55)
-    pl.label("heard", (zx + zw + 10, by + 4), EXC_INK, 13, "l", slip=0.55)
-    pl.label("shut out", (zx + zw + 10, by + 26), SOFT, 13, "l", slip=0.55)
-    pl.keep_rect(120, 100, 1760, 460, 25)
-    pl.keep_rect(1330, 660, 580, 480, 25)
-    pl.keep_rect(400, 745, 740, 380, 60)   # the network: a label plate sits in the band above it or elsewhere, not on its cells
-    pl.keep_rect(70, 665, 410, 420, 25)
+    pl.label("inhibition", (zx + zw + 10, by - 34), INH, LS, "l", slip=0.55)
+    pl.label("heard", (zx + zw + 10, by + 2), EXC_INK, LS, "l", slip=0.55)
+    pl.label("shut out", (zx + zw + 10, by + 36), SOFT, LS, "l", slip=0.55)
+    pl.keep_rect(120, 100, 760, 470, 100)   # Fig. 1
+    pl.keep_rect(1100, 100, 800, 350, 100)   # Fig. 2, the raster (the band under it is free)
+    pl.keep_rect(1330, 660, 580, 480, 100)
+    pl.keep_rect(400, 745, 740, 380, 100)   # the network: a label plate sits in the band above it or elsewhere, not on its cells
+    pl.keep_rect(70, 665, 410, 420, 100)
     return pl
 
 
