@@ -26,31 +26,38 @@ func setup(dx: Dictionary, state: Dictionary, note: Dictionary, lesion_lab_on: b
 	# symptoms
 	var sc := PanelContainer.new(); sc.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL_HI, Kit.AMBER, 1, 10, 10, false)); add_child(sc)
 	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 2); sc.add_child(sv)
-	sv.add_child(Kit.chip("PATIENT SYMPTOMS", Kit.AMBER, 14))
-	sv.add_child(Kit.label(str(dx.get("symptoms", "No symptoms recorded.")), fs, Kit.TEXT, true))
+	var short := not Layout.phone and Kit.vh < 900.0   # a short window (1280x800): the probes and the tally share one row, the candidates are in two columns, the chip is a word in the text, so the options are on screen without scrolling
+	if not short: sv.add_child(Kit.chip("PATIENT SYMPTOMS", Kit.AMBER, 14))
+	sv.add_child(Kit.label(("Patient symptoms: " if short else "") + str(dx.get("symptoms", "No symptoms recorded.")), fs - 1 if short else fs, Kit.TEXT, true))
 	# probes
 	var pr := HFlowContainer.new(); pr.add_theme_constant_override("h_separation", 8); pr.add_theme_constant_override("v_separation", 6); add_child(pr)
-	pr.add_child(Kit.ident(Kit.btn("LEAVE LESION LAB" if lesion_lab_on else "LESION LAB", func(): lesion_lab_pressed.emit(), "amber" if lesion_lab_on else "cyan", 18), "BtnLesionLab"))
-	pr.add_child(Kit.label("Scopes on the right; click a group to trace it." if Layout.phone else "Probes: every candidate connection is drawn, but one of them is dead. Watch which groups fire and which do not answer; or open the lesion lab and cut a suspected connection: a working one changes the symptoms or the activity downstream, the dead one changes nothing. Then name the lesion.", fs - 1, Kit.TEXT_SOFT, true))
+	var lb: Button = Kit.ident(Kit.btn("LEAVE LESION LAB" if lesion_lab_on else "LESION LAB", func(): lesion_lab_pressed.emit(), "amber" if lesion_lab_on else "cyan", 18), "BtnLesionLab"); pr.add_child(lb)
+	if short: lb.tooltip_text = "Trace a group on the scopes, or cut a suspected connection in the lesion lab: a working one changes something, the dead one does not."
+	if not short or done: pr.add_child(Kit.label("Scopes on the right; click a group to trace it." if Layout.phone else ("Trace a group on the scopes, or cut a connection in the lesion lab: the dead one changes nothing." if short else "Probes: every candidate connection is drawn, but one of them is dead. Watch which groups fire and which do not answer; or open the lesion lab and cut a suspected connection: a working one changes the symptoms or the activity downstream, the dead one changes nothing. Then name the lesion."), fs - 1, Kit.TEXT_SOFT, true))
 	if not done:
 		var pn := int(state.get("probes", 0)); var wn := int(state.get("tries", 0))
-		add_child(Kit.ident(Kit.label("Used so far: %d probe%s (the first 3 are free), %d wrong guess%s. Each wrong guess and each probe beyond the free ones lowers the score of the case." % [pn, "" if pn == 1 else "s", wn, "" if wn == 1 else "es"], fs - 1, Kit.AMBER, true), "DxUsed"))
+		var used := "Used so far: %d probe%s (the first 3 are free), %d wrong guess%s. Each wrong guess and each probe beyond the free ones lowers the score of the case." % [pn, "" if pn == 1 else "s", wn, "" if wn == 1 else "es"]
+		if short: used = "Used so far: %d probe%s (3 free), %d wrong guess%s. Each wrong guess or extra probe lowers the score." % [pn, "" if pn == 1 else "s", wn, "" if wn == 1 else "es"]
+		(pr if short else self).add_child(Kit.ident(Kit.label(used, fs - 1, Kit.TEXT_SOFT, true), "DxUsed"))   # soft ink: sienna is for strokes, never small text (docs/IDENTITY.md)
 	if not done and bool(state.get("revealed", false)):
-		add_child(Kit.ident(Kit.label("You have already seen the answer to this case, so it can earn one star at most.", fs - 1, Kit.AMBER, true), "DxRevealedNote"))
+		add_child(Kit.ident(Kit.label("You have already seen the answer to this case, so it can earn one star at most.", fs - 1, Kit.TEXT_SOFT, true), "DxRevealedNote"))
 	# candidates
 	add_child(Kit.label("Which connection is missing or lesioned?", fs, Kit.TEXT))
 	var answer := str(dx.get("answer", ""))
 	var labels: Dictionary = dx.get("labels", {}); var explain: Dictionary = dx.get("explain", {})
+	var cands: Container = self
+	if short: var gc := GridContainer.new(); gc.columns = 2; gc.add_theme_constant_override("h_separation", 8); gc.add_theme_constant_override("v_separation", 6); gc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_child(gc); cands = gc
 	for cand in ordered(dx):
 		var cs := str(cand)
-		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); add_child(row)
+		var row: Container = HBoxContainer.new(); row.add_theme_constant_override("separation", 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cands.add_child(row)
 		var is_pick := str(state.get("picked", "")) == cs
 		var kind := "panel"
 		if done and cs == answer: kind = "green"
 		elif is_pick: kind = "amber"
 		var plain := str(labels.get(cs, ""))
-		var b := Kit.btn(_cap(plain) if plain != "" else _cap(Circuits.candidate_text(cs)), func(): picked.emit(cs), kind, 17); Kit.ident(b, "Cand_" + cs); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.disabled = done and cs != answer and not is_pick
+		var b := Kit.btn(_cap(plain) if plain != "" else _cap(Circuits.candidate_text(cs)), func(): picked.emit(cs), kind, 17 if not short else 16); Kit.ident(b, "Cand_" + cs); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.disabled = done and cs != answer and not is_pick
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; row.add_child(b)
+		if short: b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size.x = 120.0
 	# submit and reveal
 	if not done:
 		var br := HFlowContainer.new(); br.add_theme_constant_override("h_separation", 8); add_child(br); submit_row = br
@@ -119,9 +126,9 @@ func _setup_bet(dx: Dictionary, state: Dictionary, note: Dictionary) -> Diagnosi
 	sv.add_child(Kit.chip("PREDICTION BET", Kit.AMBER, 14))
 	sv.add_child(Kit.label(str(dx.get("symptoms", "")), fs, Kit.TEXT, true))
 	if not done:
-		add_child(Kit.ident(Kit.label("Instruments: the scopes, and Analysis in the More menu. Reads so far: %d of %d free; each read beyond that costs %d points. Each wrong bet costs %d points (wrong so far: %d)." % [reads, budget, READ_COST, WRONG_COST, tries], fs - 1, Kit.AMBER, true), "DxUsed"))
+		add_child(Kit.ident(Kit.label("Instruments: the scopes, and Analysis in the More menu. Reads so far: %d of %d free; each read beyond that costs %d points. Each wrong bet costs %d points (wrong so far: %d)." % [reads, budget, READ_COST, WRONG_COST, tries], fs - 1, Kit.TEXT_SOFT, true), "DxUsed"))
 		if bool(state.get("revealed", false)):
-			add_child(Kit.ident(Kit.label("You have already seen the answer to this level, so it can earn one star at most.", fs - 1, Kit.AMBER, true), "DxRevealedNote"))
+			add_child(Kit.ident(Kit.label("You have already seen the answer to this level, so it can earn one star at most.", fs - 1, Kit.TEXT_SOFT, true), "DxRevealedNote"))
 		add_child(Kit.label("Commit to one answer. The run then shows whether you were right." if tries == 0 else "Not that one. Commit to another answer, or look at the wiring again first.", fs, Kit.TEXT, true))
 	for cand in ordered(dx):
 		var cs := str(cand)
