@@ -1433,7 +1433,7 @@ def populations():
     rng = np.random.default_rng(7)
     # Fig. 1: ramps
     x0, y0, w, h = 160.0, 160.0, 700.0, 360.0
-    fig(pl, 120, 118, 1, "A pool that excites itself adds up its evidence.", LS)
+    fig(pl, 120, 134, 1, "A pool that excites itself adds up its evidence.", LS)
     bound = 0.58
     t = np.linspace(0, 1, 200)
     ts = x0 + 30 + t * (w - 50)
@@ -1452,9 +1452,9 @@ def populations():
     pl.label("follows its input", (ts[-1] - 10, y0 + h - 0.22 * h + 26), SOFT, LS, "r", slip=0.55)
     axes(pl, x0, y0, w + 20, h, "time in the trial", "rate", xt=[(x0 + 30, "")], yt=[], size=AX)
     # Fig. 2: two pools, one trial
-    rx0, ry0, rw = 1180.0, 170.0, 680.0
-    fig(pl, 1120, 118, 2, "Two pools in one trial: one pulls away.", LS)
-    n, rows_h = 8, 16   # a shorter raster: the band between it and the spine is where the map's label plates sit, clear of the figures
+    rx0, ry0, rw = 1180.0, 184.0, 680.0
+    fig(pl, 1120, 134, 2, "Two pools in one trial: one pulls away.", LS)
+    n, rows_h = 8, 14   # a shorter raster: the band between it and the spine is where the map's label plates sit, clear of the figures
     t0 = 0.32
     for pool, col in ((0, EXC), (1, MOTOR)):
         for k in range(n):
@@ -1561,7 +1561,7 @@ def populations():
     pl.label("heard", (zx + zw + 10, by + 2), EXC_INK, LS, "l", slip=0.55)
     pl.label("shut out", (zx + zw + 10, by + 36), SOFT, LS, "l", slip=0.55)
     pl.keep_rect(120, 100, 760, 470, 100)   # Fig. 1
-    pl.keep_rect(1100, 100, 800, 350, 100)   # Fig. 2, the raster (the band under it is free)
+    pl.keep_rect(1090, 70, 820, 380, 100)   # Fig. 2, its caption and the raster, with a margin of 30 above and 50 below for the map's label plates
     pl.keep_rect(1330, 660, 580, 480, 100)
     pl.keep_rect(400, 745, 740, 380, 100)   # the network: a label plate sits in the band above it or elsewhere, not on its cells
     pl.keep_rect(70, 665, 410, 420, 100)
