@@ -387,7 +387,7 @@ func _reload(first := false) -> void:
 
 func _attach() -> void:
 	editor.set_circuit(circuit, tele); task_view.attach(tele); timeline_view.attach(tele); score_card.attach(tele); raster.attach(tele); traces.attach(tele); gauges.attach(tele)
-	gauges.custom_minimum_size = Vector2(0, 40.0 + 30.0 * maxi(1, tele.rates.size() if tele.sim != null else maxi(1, circuit.get("outputs", []).size())))
+	gauges.custom_minimum_size = Vector2(0, GaugeView.min_height(maxi(1, tele.rates.size() if tele.sim != null else maxi(1, circuit.get("outputs", []).size()))))
 	if run_btn != null: _sync_run_btn()
 
 func _banner(msg: String) -> void: _banner_raw("The engine rejected the circuit: " + msg)

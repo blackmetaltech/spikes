@@ -33,6 +33,8 @@ func rows() -> int: return maxi(1, tele.rates.size() if tele != null else 1)
 ## A short window (1280x800) sets many channels (a boss has six) in two columns, so the panel does not push the lab off the bottom of the screen.
 static func cols_for(n: int) -> int: return 2 if n > 3 and Kit.vh < 900.0 and not Layout.phone else 1
 ## The rows one column holds.
+## The panel's minimum height for n channels: header, then a row each (a short window sets them in columns).
+static func min_height(n: int) -> float: return (40.0 + 30.0 * n) if Kit.vh >= 900.0 else (32.0 + 24.0 * rows_in_col(n))
 static func rows_in_col(n: int) -> int: return maxi(1, ceili(float(n) / float(cols_for(n))))
 
 func _draw() -> void:

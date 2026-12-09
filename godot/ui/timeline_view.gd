@@ -16,7 +16,7 @@ func _process(_dt: float) -> void:
 ## Height this view wants for `n` band plots (the strip, the plots, the time axis).
 static func wanted_height(n: int, phone: bool) -> float:
 	var fz := float(Kit.fs(14))
-	return fz + 14.0 + float(mini(n, 3 if not phone else 1)) * (42.0 if phone else 50.0) + fz + 14.0
+	return fz + 14.0 + float(mini(n, 3 if not phone else 1)) * (42.0 if phone else (50.0 if Kit.vh >= 900.0 else 40.0)) + fz + 14.0   # a short window (1280x800): lower plots, so a three-band boss fits the column
 
 func _info() -> Dictionary: return Campaign.info(str(tele.task.id())) if tele != null and tele.task != null else {}
 

@@ -66,9 +66,11 @@ func build() -> void:
 		ov.add_child(inspector)
 	else: left.add_child(inspector)
 	# right: instruments
-	var right := VBoxContainer.new(); right.size_flags_horizontal = Control.SIZE_EXPAND_FILL; right.size_flags_stretch_ratio = 1.0; right.add_theme_constant_override("separation", int(8 * f)); body.add_child(right)
+	var crowded := Kit.vh < 900.0 and not phone and tid_motors(lab.task_id) > 4   # a short window and a boss's six motor channels (three rows in two columns): the panels give way a little more
+	var rsep := int(4 * f) if crowded else int(8 * f)
+	var right := VBoxContainer.new(); right.size_flags_horizontal = Control.SIZE_EXPAND_FILL; right.size_flags_stretch_ratio = 1.0; right.add_theme_constant_override("separation", rsep); body.add_child(right)
 	lab.panels["scopes"] = right
-	var world := VBoxContainer.new(); world.size_flags_vertical = Control.SIZE_EXPAND_FILL; world.size_flags_stretch_ratio = 3.0; world.add_theme_constant_override("separation", int(8 * f)); right.add_child(world)
+	var world := VBoxContainer.new(); world.size_flags_vertical = Control.SIZE_EXPAND_FILL; world.size_flags_stretch_ratio = 3.0; world.add_theme_constant_override("separation", rsep); right.add_child(world)
 	lab.panels["world"] = world
 	var tid := lab.task_id
 	var info := Campaign.info(tid) if tid != "" else {}
@@ -83,13 +85,14 @@ func build() -> void:
 	if lab._is_dx(): lab.score_card.visible = false   # the case has no score to watch: the answer is the score
 	world.size_flags_stretch_ratio = ((6.8 if Kit.vh < 900.0 else 5.6) if has_tl else 3.0)   # a short window (1280x800): the body view gets a larger share of the column, the scopes keep their minimum
 	var body_view := has_tl or str(info.get("view", "polyline")) != "polyline"
-	if body_view: lab.task_view.custom_minimum_size.y = 110.0 if phone else (230.0 if Kit.vh >= 900.0 else 136.0)   # a body view needs room for its readouts (less in a short window: 1366x768, Large text)
-	var scopes := VBoxContainer.new(); scopes.size_flags_vertical = Control.SIZE_EXPAND_FILL; scopes.size_flags_stretch_ratio = 3.1 if has_tl else 4.1; scopes.add_theme_constant_override("separation", int(8 * f)); right.add_child(scopes)
+	if body_view: lab.task_view.custom_minimum_size.y = 110.0 if phone else (230.0 if Kit.vh >= 900.0 else (128.0 if crowded else 136.0))   # a body view needs room for its readouts (less in a short window: 1366x768, Large text)
+	var scopes := VBoxContainer.new(); scopes.size_flags_vertical = Control.SIZE_EXPAND_FILL; scopes.size_flags_stretch_ratio = 3.1 if has_tl else 4.1; scopes.add_theme_constant_override("separation", rsep); right.add_child(scopes)
 	lab.panels["scopes_only"] = scopes
 	lab.raster = RasterView.new(); lab.raster.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.raster.size_flags_stretch_ratio = 0.8; scopes.add_child(lab.raster)
 	lab.traces = TraceView.new(); lab.traces.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.traces.size_flags_stretch_ratio = 1.3; scopes.add_child(lab.traces)
+	var n_rates := maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2)
 	if body_view and not phone: lab.raster.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 70.0; lab.traces.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 100.0   # the scopes give way to the body view and its timeline
-	lab.gauges = GaugeView.new(); var n_rates := maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2); lab.gauges.custom_minimum_size = Vector2(0, (40.0 + 30.0 * n_rates) if Kit.vh >= 900.0 else (32.0 + 24.0 * GaugeView.rows_in_col(n_rates))); scopes.add_child(lab.gauges)
+	lab.gauges = GaugeView.new(); lab.gauges.custom_minimum_size = Vector2(0, GaugeView.min_height(n_rates)); scopes.add_child(lab.gauges)
 	if tid != "" and not (info.get("modulators", []) as Array).is_empty() and ModDials.available():   # task-driven neuromodulators: read-only gauges
 		if Kit.vh >= 900.0 or phone: lab.mod_dials = ModDials.new().setup(func(): return lab.tele, info["modulators"], false, tid); scopes.add_child(lab.mod_dials)
 		else: lab.gauges.mods = info["modulators"]   # a short window (1366x768, Large text): the levels ride on the motor-output header instead of their own panel
@@ -102,6 +105,8 @@ func build() -> void:
 	lab.celebration.open_notebook = func(): lab.app.show_screen("notebook")   # Back on the notebook returns to this lab (main.gd origin), circuit kept (lab_keep)
 	lab.celebration.blocked = func() -> bool: return lab._overlay != null and is_instance_valid(lab._overlay)
 	lab.add_child(ov)
+
+static func tid_motors(tid: String) -> int: return (Campaign.info(tid).get("motors", []) as Array).size() if tid != "" else 0
 
 # ---------- the top bar ----------
 ## Fill (or refill, after a pass opens tools) the top bar. Desktop: Back, title, Run / Pause, Reset, Check, [Hint], Brief, [Test x5], read-out, More.

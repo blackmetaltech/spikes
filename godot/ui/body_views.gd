@@ -161,6 +161,7 @@ static func _tile_h(big := 30) -> float: return float(Kit.fs(big)) + float(Kit.f
 ## The height of the event slip row: the same for the whole run (it is there whenever the task has scripted events, whether one is on or not), so that nothing under it moves
 ## when an event starts or ends. 0 for a task with no events.
 static func _banner_h(t: Telemetry) -> float:
+	if Kit.vh < 900.0 and not Layout.phone and str(Campaign.info(str(t.task.id())).get("view", "")) == "dashboard": return 0.0   # a short window (1280x800): the timeline under the view already shows the event that is on
 	return float(Kit.fs(14)) + 16.0 if not (Campaign.info(str(t.task.id()))["timeline"] as Array).is_empty() else 0.0
 
 ## The scripted event that is on now, as an amber chip at the top-left of r. Returns the height of its row, which does not change while the run plays (_banner_h): the row is
@@ -169,7 +170,7 @@ static func _banner(c: Control, t: Telemetry, r: Rect2) -> float:
 	var fz := Kit.fs(14); var info := Campaign.info(str(t.task.id())); var banner := ""
 	for e in info["timeline"]:
 		if t.t_ms >= float(e["t_ms"]) and t.t_ms <= float(e["t_ms"]) + float(e["dur_ms"]): banner = str(e["label"])
-	if banner == "": return _banner_h(t)
+	if banner == "" or _banner_h(t) == 0.0: return _banner_h(t)
 	var bw := Fonts.bold.get_string_size(banner.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 24.0
 	var br := Rect2(r.position.x, r.position.y, bw, float(fz) + 10.0)   # an event slip: ink-filled label with a sienna offset, like the primary button
 	c.draw_rect(Rect2(br.position + Vector2(3, 3), br.size), Kit.exc()); c.draw_rect(br, Kit.INK)
@@ -568,7 +569,8 @@ static func _phase(c: Control, t: Telemetry, r: Rect2) -> void:
 		if str(ch["kind"]) == "dc" and (ch["neurons"] as PackedInt32Array).has(cell): i_ext += float(t.sim.input_weight(str(ch["name"]))) * float(t.sim.input_value(str(ch["name"])))
 	var pp: Dictionary = t.sim.phase_plane(cell, i_ext)
 	if not bool(pp.get("ok", false)): _empty(c, r, str(pp.get("note", "This cell has no phase plane."))); return
-	var y0 := r.position.y + _banner(c, t, r)
+	var tight := Kit.vh < 900.0 and not Layout.phone and r.size.y < 200.0   # a short window (1280x800): no event slip over the plot (the timeline shows the event), and the plot keeps its height
+	var y0 := r.position.y + (0.0 if tight else _banner(c, t, r))
 	var small := r.size.y < 150.0
 	var foot := (float(fz) + 6.0) * (1.0 if small else 2.0) + (6.0 if not small else 0.0)   # the footer lines are reserved before the plot is laid out
 	if small: y0 = r.position.y   # a phone: the event slip sits over the plot's empty top-left corner
@@ -788,6 +790,8 @@ static func _dashboard(c: Control, t: Telemetry, r: Rect2) -> void:
 	var others := []
 	for k in d:
 		if not judged.has(str(k)) and not SKIP.has(str(k)): others.append(str(k))
+	if Kit.vh < 900.0 and not Layout.phone:   # a short window (1280x800): the modulator levels ride on the motor-output header, so the strip does not repeat them
+		for m in info.get("modulators", []): others.erase(str(m))
 	others.sort()
 	var y := r.position.y + _banner(c, t, r)
 	var area := Rect2(r.position.x, y, r.size.x, r.end.y - y)
@@ -795,7 +799,9 @@ static func _dashboard(c: Control, t: Telemetry, r: Rect2) -> void:
 	if nb == 0: _tiles(c, t, area, others, d); return
 	var strip_h := 0.0 if others.is_empty() else float(fz) + 10.0   # the readouts that are not judged: one line of "name value" along the bottom
 	var g := Rect2(area.position, Vector2(area.size.x, area.size.y - strip_h))
-	var cols := mini(nb, maxi(1, int(g.size.x / 175.0))); var rows := int(ceil(float(nb) / float(cols)))
+	var cols := mini(nb, maxi(1, int(g.size.x / 175.0)))
+	if g.size.y < 128.0 and not Layout.phone and nb <= 4 and g.size.x / float(nb) >= 112.0: cols = nb   # a short view (1280x800, a boss's four gauges): one row of compact gauges, not two rows too low to read
+	var rows := int(ceil(float(nb) / float(cols)))
 	var cw := g.size.x / float(cols); var chh := g.size.y / float(rows); var compact := chh < 112.0
 	for i in nb:
 		var b: Dictionary = bands[i]; var cr := Rect2(g.position + Vector2(cw * float(i % cols), chh * float(i / cols)), Vector2(cw, chh)).grow(-4.0)
@@ -819,6 +825,7 @@ static func _gauge(c: Control, t: Telemetry, r: Rect2, b: Dictionary, v: float, 
 	if unit == "": unit = str(pretty(key)[1])
 	var title := str(pretty(key)[0])
 	var cap := title if unit == "" or title.contains(unit) else "%s (%s)" % [title, unit]
+	if compact and r.size.x < 150.0: cap = title   # a narrow box: the unit is on the timeline's axis label
 	c.draw_style_box(Kit.sb(Gfx.SHEET, Color(Kit.INK, 0.55), 1, 2, 0, false), r)
 	var cfz := Kit.fit_size(Gfx.serif_italic(), cap, r.size.x - 16.0, 14, 10)
 	if Gfx.serif_italic().get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cfz).x > r.size.x - 16.0: cap = Kit.fit_words(Gfx.serif_italic(), cap, r.size.x - 16.0, cfz)
