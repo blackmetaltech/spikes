@@ -41,6 +41,7 @@ flowchart LR
   campaign_chapter_rates("Campaign chapter tab: Theory: Rate models")
   campaign_chapter_memory("Campaign chapter tab: Theory: Attractor memory")
   campaign_chapter_tuning("Campaign chapter tab: Theory: Tuning and decoding")
+  campaign_chapter_populations("Campaign chapter tab: Theory: Populations")
   campaign_chapter_a_worm("Campaign chapter tab: Atlas: Reading wiring")
   campaign_chapter_a_compass("Campaign chapter tab: Atlas: A ring from wiring")
   parts["Parts bin (browse the catalogue)"]
@@ -295,6 +296,7 @@ flowchart LR
 | `campaign.chapter.rates` | tab | Campaign chapter tab: Theory: Rate models |  |
 | `campaign.chapter.memory` | tab | Campaign chapter tab: Theory: Attractor memory |  |
 | `campaign.chapter.tuning` | tab | Campaign chapter tab: Theory: Tuning and decoding |  |
+| `campaign.chapter.populations` | tab | Campaign chapter tab: Theory: Populations |  |
 | `campaign.chapter.a_worm` | tab | Campaign chapter tab: Atlas: Reading wiring |  |
 | `campaign.chapter.a_compass` | tab | Campaign chapter tab: Atlas: A ring from wiring |  |
 | `parts` | screen | Parts bin (browse the catalogue) | `BtnBack`, `BtnSandbox`, `PartsBin` |
@@ -372,5 +374,5 @@ flowchart LR
 | `BtnLesions` on `lab.more`, {'mode': 'standard'} | absent: The lesion lab opens after a pass. |
 | `BtnResults` on `lab.more`, {'mode': 'standard'} | absent: Results opens after a pass. |
 
-Counts: 80 nodes, 162 edges, 8 guard checks.
+Counts: 81 nodes, 163 edges, 8 guard checks.
 <!-- END GENERATED -->

@@ -213,6 +213,15 @@
    },
    "state_of": "campaign"
   },
+  "campaign.chapter.populations": {
+   "kind": "tab",
+   "label": "Campaign chapter tab: Theory: Populations",
+   "detect": {
+    "screen": "tasks",
+    "chapter": "populations"
+   },
+   "state_of": "campaign"
+  },
   "campaign.chapter.a_worm": {
    "kind": "tab",
    "label": "Campaign chapter tab: Atlas: Reading wiring",
@@ -1396,6 +1405,13 @@
    "from": "campaign.chapter.dynamics",
    "to": "campaign.chapter.tuning",
    "control": "Chapter_tuning",
+   "note": "Within a wing, a chapter tab shows that chapter; locked chapters can be looked at."
+  },
+  {
+   "id": "campaign.tab.populations",
+   "from": "campaign.chapter.dynamics",
+   "to": "campaign.chapter.populations",
+   "control": "Chapter_populations",
    "note": "Within a wing, a chapter tab shows that chapter; locked chapters can be looked at."
   },
   {
