@@ -447,6 +447,7 @@ struct Engine::Impl
   Structure st;
   int64_t st_steps = -1;
   uint64_t st_edits = 0, weight_edits = 0;
+  std::map< int32_t, std::vector< double > > proj_orig;   // scale_projection(): the weights a projection had at its first scaling, in find_conns() order
 
   void clear_state()
   {
@@ -485,6 +486,7 @@ struct Engine::Impl
     st = Structure();
     st_steps = -1;
     weight_edits = 0;
+    proj_orig.clear();
   }
 
   bool fail( const std::string& m )
@@ -1983,6 +1985,47 @@ std::vector< double > Engine::drain_voltage( int32_t neuron )
 
 double Engine::resolution_ms() const { return impl_->loaded ? impl_->spec.resolution_ms : 0.0; }
 double Engine::last_run_us() const { return impl_->last_run_us; }
+
+bool Engine::scale_projection( int32_t projection, double factor )
+{
+  Impl& m = *impl_;
+  if ( not m.loaded or projection < 0 or static_cast< size_t >( projection ) >= m.projs.size() or not std::isfinite( factor ) or factor < 0.0 )
+  {
+    m.error = "scale_projection: bad projection or factor";
+    return false;
+  }
+  try
+  {
+    const ProjSpec& ps = m.spec.projs[ projection ];
+    const Impl::Proj& pr = m.projs[ projection ];
+    if ( ps.gap or pr.base == "diffusion_connection" )
+    {
+      m.error = "scale_projection: not for gap junctions or mean-field projections";
+      return false;
+    }
+    const std::deque< nest::ConnectionID > conns = m.find_conns( pr, -1, -1 );
+    auto& orig = m.proj_orig[ projection ];
+    if ( orig.empty() )
+      for ( const auto& c : conns )
+        orig.push_back( nest::get_connection_status( std::deque< nest::ConnectionID >{ c } ).at( 0 ).get< double >( "weight" ) );
+    if ( orig.size() != conns.size() )
+    {
+      m.error = "scale_projection: the projection changed since its first scaling";
+      return false;
+    }
+    std::vector< Dictionary > ds( conns.size() );
+    for ( size_t k = 0; k < conns.size(); ++k )
+      ds[ k ][ "weight" ] = orig[ k ] * factor;
+    ++m.weight_edits;
+    nest::set_connection_status( conns, ds );
+    return true;
+  }
+  catch ( const std::exception& e )
+  {
+    m.error = std::string( "scale_projection: " ) + e.what();
+    return false;
+  }
+}
 
 bool Engine::set_weight( int32_t projection, int32_t edge, double weight )
 {

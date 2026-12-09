@@ -193,6 +193,10 @@ public:
   /// Change a synapse weight / a neuron parameter live (editor sliders). Takes effect from the next step.
   bool set_weight( int32_t projection, int32_t edge, double weight );
   bool set_neuron_param( int32_t neuron, const std::string& key, double value );
+  /// Additions (Populations science review, add-only): set every connection of a projection to `factor` times the weight it had when scale_projection() was first called on it (the
+  /// originals are remembered until the circuit is loaded again): 0 cuts the projection, 1 gives the original weights back. One call for the whole projection, where set_weight() is one
+  /// connection (a projection of thousands is as many lookups). False for a gap junction, a mean-field projection or a bad index; takes effect from the next step.
+  bool scale_projection( int32_t projection, double factor );
 
   /// Additions (v0.2, add-only): neuromodulators NE, ACh, DA (docs/CIRCUIT-FORMAT.md "Modulation").
   /// set_modulator() sets the externally driven level (arbitrary units, >= 0; typically 0..1) and returns immediately; the circuit's
