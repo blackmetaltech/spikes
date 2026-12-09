@@ -38,13 +38,14 @@ LEVELS = {
     "aplysia": ["a_depress", "a_facilitate", "aplysia_gill"], "fly_compass": ["c_ring", "c_shift", "fly_compass"],
     "fly_mb": ["k_sparse", "k_depress", "fly_mb"], "crab": ["s_pacemaker", "s_phase", "crab_pyloric"],
     "dynamics": ["d_class", "d_phasic", "d_switch"], "rates": ["r_oscillate", "r_choose", "r_meanfield"],
-    "memory": ["h_complete", "h_two", "h_learn"], "tuning": ["t_tuned", "t_sharpen", "t_decode"]}
+    "memory": ["h_complete", "h_two", "h_learn"], "tuning": ["t_tuned", "t_sharpen", "t_decode"],
+    "populations": ["p_accumulate", "p_decide"]}
 
 # Spots for the diagnosis cases, which hang off a spine level: a quiet patch near their parent with room for a label plate
 # beside it (fractions of the canvas, like PINS). A chapter left out here lets the map find a spot itself.
 BRANCH = {
     "leech": {"dx_leech": (0.91, 0.36)}, "aplysia": {"dx_aplysia": (0.64, 0.86)},
-    "fly_mb": {"dx_mb_apl": (0.66, 0.92), "dx_mb_dan": (0.36, 0.90)}}
+    "fly_mb": {"dx_mb_apl": (0.66, 0.92), "dx_mb_dan": (0.36, 0.90)}, "populations": {"dx_p_decide": (0.64, 0.86)}}
 
 # Keep-out rects (image px, weight) for the insets beside the specimen: the little figures, traces, legs and scale bars that
 # carry no lettered call-out of their own, so the map's label plates do not land on them.
@@ -1418,7 +1419,103 @@ def tuning():
     return pl
 
 
-PLATES = {"worm": worm, "leech": leech, "aplysia": aplysia, "crab": crab, "fly_compass": fly_compass, "fly_mb": fly_mb, "dynamics": dynamics, "rates": rates, "memory": memory, "tuning": tuning}
+def populations():
+    """Decision by accumulation, as a sketch of the shapes the levels look for (no measured data): Fig. 1, the rate of a pool that
+    excites itself climbs over the trial, steeper for clearer evidence, and passes the bound; a pool that only follows its input
+    jumps to a flat rate. Fig. 2, the spikes of two pools in one trial: the pool that is ahead pulls away and the other falls
+    silent. Fig. 3, the network. Fig. 4, accuracy against the clarity of the evidence. Fig. 5, the time to commit against the same."""
+    pl = Plate()
+    rng = np.random.default_rng(7)
+    # Fig. 1: ramps
+    x0, y0, w, h = 160.0, 160.0, 700.0, 360.0
+    pl.label("Fig. 1.", (120, 118), INK, 13, slip=0, bold=True)
+    pl.label("A pool that excites itself adds up its evidence.", (182, 118), SOFT, 13, slip=0)
+    bound = 0.58
+    t = np.linspace(0, 1, 200)
+    ts = x0 + 30 + t * (w - 50)
+    yb = y0 + h - bound * h
+    pl.stroke([(x0 + 30, yb), (x0 + w, yb)], INK, 0.7, 1.3, dash=[8, 6])
+    pl.label("bound", (x0 + 40, yb - 12), SOFT, 13, slip=0)
+    for slope, col, wd, a in ((1.55, EXC, 2.8, 0.95), (0.95, EXC, 1.8, 0.7), (0.45, EXC, 1.2, 0.5)):
+        v = np.clip(0.03 + slope * t ** 1.15, 0, 0.97)
+        cut = np.argmax(v >= 0.97) if (v >= 0.97).any() else len(v)
+        pts = np.c_[ts[:cut or len(ts)], y0 + h - v[:cut or len(ts)] * h]
+        pl.stroke(pts, col, a, wd)
+    relay = np.where(t < 0.05, t / 0.05 * 0.22, 0.22)
+    pl.stroke(np.c_[ts, y0 + h - relay * h], GRAY, 0.8, 1.8, dash=[3, 5])
+    pl.label("clear evidence", (ts[78] - 150, y0 + 70), EXC_INK, 13, "r", slip=0.55)
+    pl.label("weak evidence", (ts[-1] - 10, y0 + h - 0.48 * h + 36), EXC_INK, 13, "r", slip=0.55)
+    pl.label("follows its input", (ts[-1] - 10, y0 + h - 0.22 * h + 26), SOFT, 13, "r", slip=0.55)
+    axes(pl, x0, y0, w + 20, h, "time in the trial", "rate", xt=[(x0 + 30, "")], yt=[])
+    # Fig. 2: two pools, one trial
+    rx0, ry0, rw = 1180.0, 170.0, 680.0
+    pl.label("Fig. 2.", (1120, 118), INK, 13, slip=0, bold=True)
+    pl.label("Two pools in one trial: one pulls away.", (1182, 118), SOFT, 13, slip=0)
+    n, rows_h = 10, 17
+    t0 = 0.32
+    for pool, col in ((0, EXC), (1, MOTOR)):
+        for k in range(n):
+            y = ry0 + (pool * (n + 1) + k) * rows_h
+            if pool == 0:
+                lam = lambda u: 3 + 70 * np.clip((u - t0) / 0.45, 0, 1) ** 1.3
+            else:
+                lam = lambda u: 3 + 5 * np.exp(-(np.clip(u - t0, 0, 1)) * 6)
+            u = 0.0
+            while u < 1.0:
+                u += rng.exponential(1.0 / (lam(u) * 0.9))
+                if u < 1.0:
+                    pl.stroke([(rx0 + u * rw, y), (rx0 + u * rw, y + rows_h - 5)], col, 0.9, 1.3)
+    pl.label("a", (rx0 - 16, ry0 + n * rows_h / 2 + 8), EXC_INK, 15, "r", slip=0)
+    pl.label("b", (rx0 - 16, ry0 + (n + 1 + n / 2) * rows_h + 8), MOTOR, 15, "r", slip=0)
+    pl.stroke([(rx0, ry0 + (n + 0.5) * rows_h), (rx0 + rw, ry0 + (n + 0.5) * rows_h)], INK, 0.5, 1.0)
+    pl.stroke([(rx0 + t0 * rw, ry0 - 8), (rx0 + t0 * rw, ry0 + (2 * n + 1) * rows_h)], INK, 0.5, 1.0, dash=[5, 4])
+    pl.label("evidence starts", (rx0 + t0 * rw + 8, ry0 - 14), SOFT, 13, slip=0)
+    # Fig. 3 and Fig. 4: accuracy and time to commit against coherence
+    gx, gw, gh = 1400.0, 460.0, 170.0
+    c = np.linspace(0.02, 1.0, 120)
+    cs = [0.04, 0.12, 0.3, 0.7]
+    for fig, (gy, cap, ylab, fy) in enumerate(((680.0, "Accuracy rises with clearer evidence.", "right", lambda x: 1 - 0.5 * np.exp(-(x / 0.16) ** 1.1)),
+                                                 (960.0, "The time to commit falls.", "time", lambda x: 0.18 + 0.72 * np.exp(-x / 0.22)))):
+        pl.label(f"Fig. {fig + 4}.", (gx - 40, gy - 38), INK, 13, slip=0, bold=True)
+        pl.label(cap, (gx + 22, gy - 38), SOFT, 13, slip=0)
+        xs = gx + 20 + (np.log10(c) - np.log10(0.02)) / (np.log10(1.0) - np.log10(0.02)) * (gw - 40)
+        ys = gy + gh - fy(c) * gh * (0.95 if fig == 0 else 1.0)
+        pl.stroke(np.c_[xs, ys], INK, 0.8, 1.8)
+        for q in cs:
+            xq = gx + 20 + (math.log10(q) - math.log10(0.02)) / (math.log10(1.0) - math.log10(0.02)) * (gw - 40)
+            pl.circle((xq, gy + gh - float(fy(q)) * gh * (0.95 if fig == 0 else 1.0)), 6, GAMBOGE, INK, 0.95, 0.9, 1.2)
+        if fig == 0:
+            pl.stroke([(gx, gy + gh * 0.5), (gx + gw, gy + gh * 0.5)], INK, 0.5, 1.0, dash=[5, 4])
+            pl.label("chance", (gx + gw - 4, gy + gh * 0.5 - 8), SOFT, 12, "r", slip=0)
+        axes(pl, gx, gy, gw, gh, "evidence", ylab, xt=[], yt=[])
+    # Fig. 3: the network
+    cA, cB, cI = np.array([700.0, 830.0]), np.array([700.0, 1040.0]), np.array([1020.0, 935.0])
+    pl.label("Fig. 3.", (520, 690), INK, 13, slip=0, bold=True)
+    pl.label("Two pools and the cells that hold both down.", (582, 690), SOFT, 13, slip=0)
+    r = 56.0
+    for c, col, nm in ((cA, EXC, "A"), (cB, EXC, "B"), (cI, INH, "I")):
+        pl.wash(c, r * 1.9, col, 0.18)
+        pl.circle(c, r, col, INK, 0.85, 0.85, 1.8)
+        pl.circle(c - np.array([14, 16]), 7, SHEET, None, 0.35)
+        pl.label(nm, (c[0], c[1] + 11), hexc("#FBF7EE"), 21, "c", slip=0, bold=True)
+    wire(pl, cA, cI, EXC, "arrow", bend=-0.22, r0=r, r1=r, w=2.0)
+    wire(pl, cB, cI, EXC, "arrow", bend=0.22, r0=r, r1=r, w=2.0)
+    wire(pl, cI, cA, INH, "bar", bend=-0.22, r0=r, r1=r, w=2.0)
+    wire(pl, cI, cB, INH, "bar", bend=0.22, r0=r, r1=r, w=2.0)
+    for c in (cA, cB):
+        loop = catmull([c + np.array([-r * 0.7, -r * 0.7]), c + np.array([-r * 1.5, -r * 1.5]), c + np.array([-r * 2.1, -r * 0.6]),
+                        c + np.array([-r * 1.7, r * 0.3]), c + np.array([-(r + 6) * 0.9, r * 0.35])], 12)
+        pl.arrow(loop, EXC, 0.9, 1.8, 9)
+        pl.arrow([c + np.array([-r * 4.2, 0]), c + np.array([-r * 1.1 - 40, 0])], INK, 0.8, 1.5, 9)
+    pl.label("evidence", (cA[0] - r * 4.2, cA[1] - 16), SOFT, 13, slip=0)
+    pl.label("evidence", (cB[0] - r * 4.2, cB[1] - 16), SOFT, 13, slip=0)
+    pl.keep_rect(120, 100, 1760, 460, 25)
+    pl.keep_rect(1330, 620, 560, 520, 25)
+    pl.keep_rect(380, 660, 760, 480, 25)
+    return pl
+
+
+PLATES = {"worm": worm, "leech": leech, "aplysia": aplysia, "crab": crab, "fly_compass": fly_compass, "fly_mb": fly_mb, "dynamics": dynamics, "rates": rates, "memory": memory, "tuning": tuning, "populations": populations}
 
 
 # ================================================================ output
