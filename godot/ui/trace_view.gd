@@ -23,7 +23,38 @@ func _ready() -> void:
 
 func min_text_px() -> float: return float(Kit.fs(14)) * Kit.ppl
 var _picked_ep := -1
-func attach(t: Telemetry) -> void: _picked_ep = -1; tele = t; _range = {}; _bins.forget(); _sbins.forget(); queue_redraw()
+var _collapsed := false          # the probed cell has no membrane: the panel shrinks to one line and gives its room to the others
+var _full_h := -1.0              # the minimum height the lab gave the panel, kept while it is collapsed
+var _full_flags := Control.SIZE_EXPAND_FILL
+const COLLAPSED_H := 34.0
+
+## True once every watched cell has been sampled and none of them reports a voltage (a parrot neuron, a spike generator): there is nothing to trace.
+func membraneless() -> bool:
+	if tele == null or tele.sim == null or tele.watched.is_empty(): return false
+	for w in tele.watched:
+		var a: PackedFloat32Array = tele.volt.get(int(w), PackedFloat32Array())
+		if a.size() == 0 or is_finite(a[a.size() - 1]): return false
+	return true
+
+## The watched cells, those that have a membrane first (a parrot neuron among them would otherwise take the lane and leave a slab of spike strokes): the first cell that has one is probed.
+func _ordered_watch() -> Array:
+	var with := []; var without := []
+	for w in tele.watched:
+		var a: PackedFloat32Array = tele.volt.get(int(w), PackedFloat32Array())
+		if a.size() > 0 and not is_finite(a[a.size() - 1]): without.append(w)
+		else: with.append(w)
+	return with + without
+
+func _set_collapsed(on: bool) -> void:
+	if on == _collapsed: return
+	_collapsed = on
+	if on:
+		_full_h = custom_minimum_size.y; _full_flags = size_flags_vertical
+		custom_minimum_size.y = COLLAPSED_H; size_flags_vertical = Control.SIZE_FILL
+	elif _full_h >= 0.0:
+		custom_minimum_size.y = _full_h; size_flags_vertical = _full_flags
+	queue_redraw(); _layer.queue_redraw()
+func attach(t: Telemetry) -> void: _picked_ep = -1; _set_collapsed(false); tele = t; _range = {}; _bins.forget(); _sbins.forget(); queue_redraw()
 
 ## The time axis: 0 to now (never shorter than MIN_SPAN).
 func span_ms() -> float: return maxf(tele.view_t if tele != null else 0.0, MIN_SPAN)
@@ -31,6 +62,7 @@ func span_ms() -> float: return maxf(tele.view_t if tele != null else 0.0, MIN_S
 func _process(_dt: float) -> void:
 	if tele != null: _feed()   # also while hidden: the history must not have holes
 	if not is_visible_in_tree(): return
+	_set_collapsed(membraneless())
 	if tele != null: _auto_pick()
 	queue_redraw(); _layer.queue_redraw()
 
@@ -84,12 +116,13 @@ static func tick_decimals(step_ms: float) -> int:
 func _lanes() -> Array:
 	var out := []
 	if tele == null: return out
-	var k := tele.watched.size(); if k == 0: return out
+	var ws := _ordered_watch()
+	var k := ws.size(); if k == 0: return out
 	var top := 26.0; var gap := 8.0; var fz := float(Kit.fs(14))
 	k = clampi(int((size.y - top - fz - 14.0 + gap) / (46.0 + gap)), 1, k)   # lanes stay at least 46 px tall: fewer lanes in a short panel
 	var h := (size.y - top - fz - 14.0 - gap * float(k - 1)) / float(k)
 	var x0 := fz * 3.4; var w := size.x - x0 - 12.0
-	for i in k: out.append({"n": tele.watched[i], "rect": Rect2(x0, top + (h + gap) * i, w, h)})
+	for i in k: out.append({"n": ws[i], "rect": Rect2(x0, top + (h + gap) * i, w, h)})
 	return out
 
 func _kind(i: int) -> String: return str(tele.kinds[i]) if tele != null and i < tele.kinds.size() else "E"
@@ -99,6 +132,14 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
 	draw_string(Gfx.serif_italic(), Vector2(14, 20), "Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, 240, Kit.fs(16), Kit.TEXT)
 	if tele == null or tele.sim == null: return
+	if _collapsed:   # one line: the cell has no membrane, so there is no trace to draw
+		var nid0 := int(tele.watched[0]) if not tele.watched.is_empty() else 0
+		var pi0: int = tele.pop_of[nid0] if nid0 < tele.pop_of.size() else 0
+		var pops0: Array = tele.circuit.get("populations", [])
+		var mdl := str(pops0[pi0].get("model", "this cell")) if pi0 < pops0.size() else "this cell"
+		var x0 := 14.0 + Gfx.serif_italic().get_string_size("Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.fs(16)).x + 14.0
+		draw_string(Gfx.serif_italic(), Vector2(x0, 20), Kit.fit_words(Gfx.serif_italic(), "%s has no membrane: there is no voltage to trace." % mdl, size.x - x0 - 8.0, fz), HORIZONTAL_ALIGNMENT_LEFT, size.x - x0 - 8.0, fz, Kit.TEXT_SOFT)
+		return
 	var span := span_ms()
 	var lanes := _lanes()
 	if lanes.is_empty():
@@ -147,7 +188,7 @@ func _lane_range(nid: int) -> Vector2:
 ## The trace of the whole run: one pixel column per bin group, a vertical stroke from the lowest to the highest voltage in it, joined to the column before so the
 ## line has no gaps (a run just begun has fewer bins than columns: then it is a plain polyline). The newest column ends at the "now" edge.
 func _draw_traces(layer: Control) -> void:
-	if tele == null or tele.sim == null: return
+	if tele == null or tele.sim == null or _collapsed: return
 	var span := span_ms()
 	for ln in _lanes():
 		var r: Rect2 = ln["rect"]; var nid: int = ln["n"]; var col: Color = Kit.inh() if _kind(nid) == "I" else Kit.exc()
@@ -189,10 +230,16 @@ func _lane_label(ci: CanvasItem, r: Rect2, nid: int, col: Color) -> void:
 	if pop_i >= pops.size(): return   # a neuron of a circuit that has just been replaced: no label rather than a wrong one
 	var label := "%s  %s" % [str(tele.circuit["populations"][pop_i].get("id", "")), str(tele.circuit["populations"][pop_i].get("model", ""))]
 	if tele.circuit["populations"][pop_i].get("n", 1) > 1: label += "  [%d]" % (nid - Circuits.pop_first(tele.circuit, pop_i))
-	if bool(_clipped.get(nid, false)): label += "  (axis clamped to -90…+40 mV: this model has no voltage floor)"
-	var lw := minf(fi.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 12.0, r.size.x * 0.7)
+	var lab_w := fi.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+	var note := ""   # the axis is clamped: said in soft ink after the name, the longer wording when it fits, the short one if not, never cut mid-word
+	if bool(_clipped.get(nid, false)):
+		for cand in ["  (axis clamped to -90 to +40 mV: no voltage floor)", "  (axis clamped to -90 to +40 mV)", "  (axis clamped)"]:
+			if lab_w + fi.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 12.0 <= r.size.x - 110.0: note = cand; break
+	var note_w := fi.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x if note != "" else 0.0
+	var lw := minf(lab_w + note_w + 12.0, r.size.x - 110.0)
 	ci.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(lw, float(fz) + 6.0)), Color(Gfx.SHEET, 0.92))
 	ci.draw_string(fi, r.position + Vector2(8, float(fz) + 3.0), label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x * 0.7, fz, col.darkened(0.1))
+	if note != "": ci.draw_string(fi, r.position + Vector2(8.0 + lab_w, float(fz) + 3.0), note, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.TEXT_SOFT)
 	var a: PackedFloat32Array = tele.volt.get(nid, PackedFloat32Array())
 	if a.size() > 0:
 		ci.draw_rect(Rect2(Vector2(r.end.x - 96, r.position.y + 2), Vector2(94, float(fz) + 6.0)), Color(Gfx.SHEET, 0.92))

@@ -277,6 +277,10 @@ func _coincide() -> void:
 		_check(float((sy["cor"] as PackedFloat32Array)[25]) > 4.0 * maxf(float((ind["cor"] as PackedFloat32Array)[25]), 0.5), "the corrected correlogram peaks at lag zero for synchronous input only")
 	var L := SyncView.last
 	_check(int(L.get("bars", 0)) == 6 and int(L.get("panels", 0)) == 3 and int(L.get("spikes_in", 0)) > 50 and int(L.get("spikes_out", 0)) > 0, "the sync view drew six bars, three correlograms and the raster (got %s)" % str(L))
+	await _frames(3)
+	var lanes: Array = lab.traces._lanes()
+	var v0: PackedFloat32Array = lab.tele.volt.get(int(lanes[0]["n"]), PackedFloat32Array()) if not lanes.is_empty() else PackedFloat32Array()
+	_check(v0.size() > 0 and is_finite(v0[v0.size() - 1]), "the membrane scope probes the first cell that has a membrane, not the parrot neuron (lane 0 is cell %s)" % str(lanes[0]["n"] if not lanes.is_empty() else -1))
 	_check(bool(lab.tele.task.score().get("passed", false)), "the reference passes p_coincide")
 	lab.tele.running = false
 	if lab.tele.sim != null: lab.tele.sim.stop()
