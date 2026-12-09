@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-10 — Populations
+
+One new chapter in the Theory wing: Populations (five levels and two diagnosis cases, 94 levels in all).
+
 ### Added
 - **Input kinds `evidence_poisson` and `sync_poisson`** (engine, `docs/CIRCUIT-FORMAT.md` "Population inputs"): two Poisson streams at `base (1 + c)` and `base (1 - c)` with a coherence set between trials; and N trains of equal mean rate with a set pairwise synchrony (multiple interaction process), the rate held constant while synchrony varies.
 - **Output kind `lfp_proxy`** (engine, `docs/CIRCUIT-FORMAT.md` "LFP proxy output"): the band-passed population rate of a named population (default 30 to 80 Hz, settable between steps) with an instantaneous phase, read with `drain_lfp`, `output_lfp`, `output_lfp_amplitude` and `output_lfp_phase`.
@@ -15,10 +19,18 @@
 - **Populations chapter, gating (P4)**: the task `p_gate` (Needs `p_gamma` and `p_coincide`), view `gate`. Two senders and a reference rhythm at 40 Hz; the receiver must hear the sender whose waves peak in the quiet part of its inhibition, and hear the other one when the phases are swapped. The player sets the phase of each sender in the sensor's inspector (new channel flag `free_phase`, new engine call `Engine::input_param`). Six epochs of 2.5 s; the score compares each sender's gain with the other's in the same phase setting. Reference passes seeds 1-5 and 101-105 and the held-out seeds in all three modes; about 30 cheap circuits must fail; five lesions. The game side adds the gate view (waves, raster, rates, gains, spike-phase histogram), a glossary card for phase gating, the plate figure, and a fifth pin on the chapter map. The idea is disputed and the notebook says so. Reading the lab no longer draws with stale rows after a lab circuit changes (see Fixed).
 
 ### Fixed
+- **A system Godot no longer crashes with the extension loaded**: the static libstdc++ symbols are hidden from the extension (`-Wl,--exclude-libs,ALL`), so Godot's own `ostream << double` is not replaced by the extension's copy.
 - **Stale lab state when a circuit changes**: `Telemetry.setup` left the population map, the watch list and the pulse tables of the circuit before it when a bench was empty or the engine rejected it, and the raster kept spike columns cached for the old circuit for up to 100 ms. The raster and trace views indexed them with the new circuit's ids and raised 618 script errors in the UI walk (`RasterView._draw_spikes`, `TraceView._lane_label`). The tables are now built before the early returns, the cache is keyed on the neuron count and the row set, and both views skip what they no longer have.
 
 ### Changed
+- **Lab and map at 1280x800**: the lab bar is one row (Undo and Redo moved into More), the check line sits above the buttons, the body view is taller, the right column fits on a boss and on a Theory level, the diagnosis options are in two columns, scope and plot labels do not collide, and the Populations plate and map pins keep clear of each other. The pools, rhythm, coincidence and gate views use 14 px text and a row each for ticks and footnote.
+- **Parts bin**: the cards `iaf_psc_exp` (the detectors of `p_coincide`) and `iaf_cond_exp` open in the first chapter.
+- **Citations**: the sources of the Populations and Atlas chapters are in the registry (`godot/catalog/citations.json`), with Akam and Kullmann 2010 and 2014; `tools/citations/check.py` passes again and leaves roadmap documents out of its scan.
 - **Python package**: it refuses `evidence_poisson` and `sync_poisson` inputs and `lfp_proxy` outputs with a plain message, as it does for the Theory wing's kinds (the kinds are engine-only).
+
+### Known gaps
+- The "vent" row on the boss bench is clipped at 1920x1080.
+- At 1280x800 the boss bench zoom drifts, and the NEEDS chips on the map are not checked.
 
 ## [0.6.0] - 2026-11-30 — The Atlas, part one, and a lab that waits for you
 

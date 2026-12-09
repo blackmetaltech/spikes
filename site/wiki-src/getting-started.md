@@ -11,7 +11,7 @@ Spike is a game where you build small networks of spiking neurons and watch them
 
 It is a game and a research tool at once. Each puzzle teaches one idea. You can save the same circuits as plain files and run them again in Python.
 
-> **Note:** Spike is in alpha. The foot of the title screen shows the version (v0.6.0), the build and the Godot version. It plays on Linux, macOS (Apple Silicon) and Windows. Some corners are rough. The [changelog](changelog.html) lists known gaps, and the [FAQ](faq.html) answers the common questions.
+> **Note:** Spike is in alpha. The foot of the title screen shows the version (v0.6.1), the build and the Godot version. It plays on Linux, macOS (Apple Silicon) and Windows. Some corners are rough. The [changelog](changelog.html) lists known gaps, and the [FAQ](faq.html) answers the common questions.
 
 ## What you do in the game
 
