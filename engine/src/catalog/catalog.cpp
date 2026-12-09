@@ -68,6 +68,31 @@ std::vector< CatalogModel > build()
     add( m );
   }
   {
+    // the Populations level p_coincide builds its detector cells from this one: a player must be able to build what the reference builds
+    CatalogModel m;
+    m.id = m.model = "iaf_psc_exp";
+    m.title = "Leaky integrate-and-fire (exponential current synapses)";
+    m.family = "Integrate-and-fire";
+    m.summary = "The leaky integrate-and-fire cell of the first card, but each input current jumps up at once and then decays, instead of rising "
+                "smoothly like the alpha shape. One spike gives its largest push right away, so two spikes that arrive close together add up "
+                "and a cell with a short membrane time constant answers mostly to spikes that arrive together.";
+    m.examples = { "Detector cell that answers to spikes arriving together", "Simple cortical neuron in network models with fast synapses" };
+    m.source = "Rotter & Diesmann 1999 Biol Cybern 81:381-402 (exact integration); NEST model iaf_psc_exp";
+    m.params = { P{ "tau_m", "ms", "Membrane time constant: how slowly the cell forgets its input.", 10, 2, 100 },
+      P{ "C_m", "pF", "Membrane capacitance (sets how much current moves the voltage).", 250, 50, 1000 },
+      P{ "V_th", "mV", "Spike threshold.", -55, -60, -40 }, P{ "V_reset", "mV", "Voltage right after a spike.", -70, -80, -55 },
+      P{ "t_ref", "ms", "Refractory period (dead time after a spike).", 2, 0, 10 },
+      P{ "tau_syn_ex", "ms", "Excitatory synaptic current decay time constant.", 2, 0.1, 20 },
+      P{ "tau_syn_in", "ms", "Inhibitory synaptic current decay time constant.", 2, 0.1, 20 },
+      P{ "I_e", "pA", "Constant input current (rheobase at defaults is 375 pA).", 0, -500, 1000 } };
+    m.input_weight = 80;
+    m.weight_unit = "pA";
+    m.ei = "either";
+    m.ei_note = "Generic: use positive weights for an excitatory cell and negative for an inhibitory one.";
+    m.drive = { "dc", "pA", { 0, 380, 450, 600, 800, 1000 } };
+    add( m );
+  }
+  {
     CatalogModel m;
     m.id = m.model = "iaf_cond_exp";
     m.title = "Integrate-and-fire with conductance synapses";

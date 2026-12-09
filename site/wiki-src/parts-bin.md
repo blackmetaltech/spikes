@@ -11,7 +11,7 @@ The parts bin is the shelf of cell types. Every neuron you add to the bench is o
 
 Every model is a real [NEST](https://www.nest-simulator.org/) model, or a custom cell written in NESTML (a language for describing neuron models) and compiled into the engine. Names and units are NEST's own: mV, ms, pA, nS, pF, Hz. See [what is real](what-is-real.html) for which parts are NEST's own maths and which are re-fits.
 
-> **Note:** There are 31 cards. A card is one model with one set of preset parameters. The eight Izhikevich cards share one model and differ only in their presets (the generic one has none: a, b, c and d are yours).
+> **Note:** There are 32 cards. A card is one model with one set of preset parameters. The eight Izhikevich cards share one model and differ only in their presets (the generic one has none: a, b, c and d are yours).
 
 ## How the parts bin works
 
@@ -32,6 +32,7 @@ Every model is a real [NEST](https://www.nest-simulator.org/) model, or a custom
 | Card | NEST / NESTML model | Family | Opens in | Weight unit |
 |---|---|---|---|---|
 | Leaky integrate-and-fire (current synapses) | `iaf_psc_alpha` | Integrate-and-fire | Invertebrates | pA |
+| Leaky integrate-and-fire (exponential current synapses) | `iaf_psc_exp` | Integrate-and-fire | Invertebrates | pA |
 | Integrate-and-fire, conductance synapses | `iaf_cond_exp` | Integrate-and-fire | Spinal cord | nS |
 | Integrate-and-fire, alpha conductance synapses | `iaf_cond_alpha` | Integrate-and-fire | Invertebrates | nS |
 | Adapting integrate-and-fire | `iaf_cond_exp_sfa_rr` | Integrate-and-fire | Spinal cord | nS |
@@ -96,6 +97,25 @@ The default cell of the game. It fires regularly, has no adaptation, and its rat
 Default input weight: 80 pA. Presets in the lab: **Default**, **Fast integrator** (`tau_m` 6 ms, a coincidence detector) and **Slow integrator** (`tau_m` 30 ms, sums inputs over time).
 Use it for: anything where the details do not matter. Sensory relays, interneurons and motor neurons in most early levels.
 Used by: nearly every reference circuit, including all the first micro-puzzles (Threshold, Excitation, Convergence, Inhibition, Subtraction), the touch reflex, the worm, the Aplysia and fly levels, and the attractor-memory levels.
+
+### Leaky integrate-and-fire, exponential synapses (`iaf_psc_exp`)
+
+The cell of the first card, with a different synaptic current. Each input jumps up at once and then decays, so one spike gives its largest push right away. Two spikes that arrive close together add up. With a short membrane time constant the cell answers mostly to spikes that arrive together.
+
+| Parameter | Unit | Default | Slider range | Meaning |
+|---|---|---|---|---|
+| `tau_m` | ms | 10 | 2 to 100 | Membrane time constant: how slowly the cell forgets its input |
+| `C_m` | pF | 250 | 50 to 1000 | Membrane capacitance |
+| `V_th` | mV | -55 | -60 to -40 | Spike threshold |
+| `V_reset` | mV | -70 | -80 to -55 | Voltage right after a spike |
+| `t_ref` | ms | 2 | 0 to 10 | Refractory period: dead time after a spike |
+| `tau_syn_ex` | ms | 2 | 0.1 to 20 | Excitatory current decay time constant |
+| `tau_syn_in` | ms | 2 | 0.1 to 20 | Inhibitory current decay time constant |
+| `I_e` | pA | 0 | -500 to 1000 | Constant input current |
+
+Default input weight: 80 pA.
+Use it for: detector cells that should answer to spikes that arrive together.
+Used by: the coincidence level in Populations.
 
 ### Integrate-and-fire with conductance synapses (`iaf_cond_exp`)
 
