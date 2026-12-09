@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Populations analysis** (engine, `spike/populations.h`): Welch spectrum of a population rate, zero-phase band-pass and phase, spike-phase histogram with phase-locking value, shuffle-corrected cross-correlogram, pool ramp slope and commit time. Each is tested against a synthetic signal with a known answer.
+
 ## [0.6.0] - 2026-11-30 — The Atlas, part one, and a lab that waits for you
 
 ### Added
