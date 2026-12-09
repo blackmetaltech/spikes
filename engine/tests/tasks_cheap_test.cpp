@@ -1,6 +1,6 @@
 // Negative tests for the honesty contract (docs/REQ-0.4.md rule 3): cheap or degenerate circuits must FAIL every level.
 //
-//   tasks_cheap_test [a|b|c|d|e|f|g]         the CTest (tasks_cheap_test_a ... _g in CTest, one per rows file cheap_rows_{a..g}.inc (g = the Atlas level); no argument = all seven; _d = the worm, leech and Aplysia chapters, _e = the crab, fly compass and fly mushroom body chapters, _f = the Theory wing): every row of the rows files fails on seeds 1 and 2 (the game's CHECK uses the quick
+//   tasks_cheap_test [a|b|c|d|e|f|g|h|p]         the CTest (tasks_cheap_test_a ... _g in CTest, one per rows file cheap_rows_{a..g}.inc (g = the Atlas level); no argument = all seven; _d = the worm, leech and Aplysia chapters, _e = the crab, fly compass and fly mushroom body chapters, _f = the Theory wing): every row of the rows files fails on seeds 1 and 2 (the game's CHECK uses the quick
 //                                            episode, Task::quick_duration_ms(), so the rows run it too); every task that has rows also has its
 //                                            reference circuit pass the same harness once (a control: a broken harness would "fail" everything)
 //   tasks_cheap_test run <task> <circuit.json> [seed=1]    tuning aid: score one circuit, print parts and verdict
@@ -69,7 +69,9 @@ struct Bench
   {
     json t = json::array();
     for ( auto& p : pops ) t.push_back( { { "pop", p } } );
-    c[ "inputs" ].push_back( { { "name", name }, { "kind", kind }, { "targets", t }, { "weight", weight }, { "value", 0.0 } } );
+    json input = { { "name", name }, { "kind", kind }, { "targets", t }, { "weight", weight }, { "value", 0.0 } };
+    if ( kind == "evidence_poisson" ) input[ "targets_b" ] = json::array();   // (Populations: the second stream is required; the lab starts it empty)
+    c[ "inputs" ].push_back( input );
     return *this;
   }
   Bench& out( const std::string& name, std::vector< std::string > pops, const json& modulator = json() )
@@ -435,6 +437,12 @@ void rows( std::vector< Row >& R, const std::string& part )
 #include "cheap_rows_h.inc"
     }
   catch ( const std::exception& ex ) { CHECK_MSG( false, std::string( "cheap_rows_h.inc threw: " ) + ex.what() ); }
+  if ( part.empty() || part == "p" )
+    try
+    {
+#include "cheap_rows_p.inc"
+    }
+  catch ( const std::exception& ex ) { CHECK_MSG( false, std::string( "cheap_rows_p.inc threw: " ) + ex.what() ); }
 #undef CHEAP_ROW
 #undef CHEAP_ROW_V
 }

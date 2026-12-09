@@ -17,6 +17,7 @@ CASES = {
     "dx_apnoea": ("breathing.json", "RTN>PBC+RTN>PHR"),
     "dx_horner": ("pupil.json", "IML>SCG"),
     "dx_achalasia": ("peristalsis.json", "DIN>IMN"),
+    "dx_p_decide": ("p_decide.json", "A>A+B>B"),
 }
 
 

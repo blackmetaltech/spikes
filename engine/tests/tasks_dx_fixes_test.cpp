@@ -53,9 +53,10 @@ struct Dx
 };
 const Dx kDx[] = { { "dx_clonus", "renshaw.json" }, { "dx_vagal", "heart_autonomic.json" }, { "dx_orthostatic", "baroreflex.json" }, { "dx_apnoea", "breathing.json" },
   { "dx_horner", "pupil.json" }, { "dx_achalasia", "peristalsis.json" }, { "dx_worm", "worm_touch.json" }, { "dx_leech", "leech_heart.json" }, { "dx_aplysia", "aplysia_gill.json" },
-  { "dx_compass", "fly_compass.json" }, { "dx_mb_apl", "fly_mb.json" }, { "dx_mb_dan", "fly_mb.json" }, { "dx_crab", "crab_pyloric_b.json" } };
+  { "dx_compass", "fly_compass.json" }, { "dx_mb_apl", "fly_mb.json" }, { "dx_mb_dan", "fly_mb.json" }, { "dx_crab", "crab_pyloric_b.json" },
+  { "dx_p_decide", "p_decide.json" } };
 // the cases whose symptoms were rewritten in the fix pass (no cell group or connection of the candidate list in the findings)
-const std::set< std::string > kNoLeak = { "dx_worm", "dx_leech", "dx_aplysia", "dx_crab", "dx_compass", "dx_mb_apl", "dx_mb_dan" };
+const std::set< std::string > kNoLeak = { "dx_worm", "dx_leech", "dx_aplysia", "dx_crab", "dx_compass", "dx_mb_apl", "dx_mb_dan", "dx_p_decide" };
 
 double first_weight( const json& p ) { return p.contains( "edges" ) ? p[ "edges" ][ 0 ][ 2 ].get< double >() : p[ "synapse" ][ "weight" ].get< double >(); }
 }  // namespace
