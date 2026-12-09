@@ -171,7 +171,7 @@ Spec spec()
   i.duration_ms = kEpochMs * kEpochs;
   i.concepts_new = { "coincidence" };
   i.concepts_used = { "convergence", "threshold" };
-  i.par_neurons = 41;
+  i.par_neurons = 50;
   i.default_model = "iaf_psc_exp";
   i.kinds = { { "spikes", in_kind( "sync_poisson", 0.0, 1.0 ) }, { "in", micro::rate() }, { "out", micro::rate() } };
   i.recipe = "Forty relay cells S (parrot_neuron), one train of the sensor each (the level sets 20 Hz per train), and ten detector cells D, iaf_psc_exp (C_m 250, tau_m 5, tau_syn_ex 2, E_L -70, V_th -55, V_reset -70, t_ref 2). "
