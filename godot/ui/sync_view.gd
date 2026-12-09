@@ -60,7 +60,8 @@ static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
 	var fz := Kit.fs(14)
 	if t == null or t.sim == null or t.task == null: BodyViews._empty(c, r, "Build the input cells and the cell that answers: the epochs appear here."); return
 	var cells := group_cells(t)
-	var wide := r.size.x >= 600.0
+	var compact := r.size.y < float(fz) * 21.0 or r.size.x < 600.0   # a short panel (a 1280x800 window): the footnote, the key's second row and long titles go
+	var wide := r.size.x >= 600.0 or (compact and r.size.x >= 380.0)
 	var left: Rect2; var right: Rect2
 	if wide:
 		var lw := r.size.x * 0.52
@@ -68,26 +69,27 @@ static func draw(c: Control, t: Telemetry, r: Rect2) -> void:
 	else:
 		left = Rect2(r.position.x, r.position.y, r.size.x, r.size.y * 0.5); right = Rect2(r.position.x, r.position.y + r.size.y * 0.5 + 4.0, r.size.x, r.size.y * 0.5 - 4.0)
 	var eps := epochs(t)
-	var drawn := _raster_and_bars(c, t, left, cells, eps, fz)
-	var panels := _correlograms(c, t, right, fz)
+	var drawn := _raster_and_bars(c, t, left, cells, eps, fz, compact)
+	var panels := _correlograms(c, t, right, fz, compact)
 	last = {"epoch": shown_epoch(t), "spikes_in": drawn[0], "spikes_out": drawn[1], "cells_in": (cells["in"] as PackedInt32Array).size(), "cells_out": (cells["out"] as PackedInt32Array).size(), "bars": eps.size(), "panels": panels, "rect": r}
 
-static func _raster_and_bars(c: Control, t: Telemetry, r: Rect2, cells: Dictionary, eps: Array, fz: int) -> Array:
-	var tf := maxi(fz - 3, 11)
+static func _raster_and_bars(c: Control, t: Telemetry, r: Rect2, cells: Dictionary, eps: Array, fz: int, compact := false) -> Array:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
 	var em := epoch_ms(t)
 	var ei := shown_epoch(t)
 	var t0 := float(ei) * em
-	var head := float(fz) + 6.0
-	var R := Rect2(r.position.x + 22.0, r.position.y + head, r.size.x - 26.0, maxf((r.size.y - head) * 0.55, 40.0))
-	var B := Rect2(R.position.x, R.end.y + 10.0 + float(tf), R.size.x, maxf(r.end.y - R.end.y - 10.0 - float(tf) * 2.0 - 12.0, 36.0))
+	var head := float(tz) + 6.0
+	var R := Rect2(r.position.x + 34.0, r.position.y + head, r.size.x - 38.0, maxf((r.size.y - head) * (0.36 if compact else 0.5), 30.0))
+	var B := Rect2(R.position.x, R.end.y + 12.0 + float(tf), R.size.x, maxf(r.end.y - R.end.y - 12.0 - float(tf) * 2.0 - 14.0, 36.0))
 	var shown_kind := -1
 	for e in eps:
 		if int(e["i"]) == ei: shown_kind = int(e["cond"])
 	if shown_kind < 0 and ei < 6 and BodyViews.ro(t).has("ep%d_cond" % ei): shown_kind = int(BodyViews.ro(t)["ep%d_cond" % ei])
 	var title := "Epoch %d of %d" % [ei + 1, int(BodyViews.ro(t).get("epochs_total", 6))]
-	if shown_kind >= 0: title += ": %s input" % KINDS[shown_kind]
-	c.draw_string(cap, Vector2(r.position.x, r.position.y + float(fz)), Kit.fit_words(cap, title, r.size.x, fz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
+	if shown_kind >= 0 and not compact: title += ": %s input" % KINDS[shown_kind]
+	elif shown_kind >= 0: title += ": %s" % KINDS[shown_kind]
+	c.draw_string(cap, Vector2(r.position.x, r.position.y + float(tz)), Kit.fit_words(cap, title, r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
 	c.draw_rect(R, Color(Gfx.SHEET, 0.9)); c.draw_rect(R, Kit.INK, false, 1.2)
 	var ni := (cells["in"] as PackedInt32Array).size(); var no := (cells["out"] as PackedInt32Array).size()
 	var si := maxi(int(ceil(float(ni) / float(MAX_ROWS_IN))), 1); var so := maxi(int(ceil(float(no) / float(MAX_ROWS_OUT))), 1)
@@ -117,38 +119,50 @@ static func _raster_and_bars(c: Control, t: Telemetry, r: Rect2, cells: Dictiona
 	c.draw_string(Fonts.bold, Vector2(r.position.x + 2.0, R.position.y + rh * (float(ri) + float(ro_) * 0.5) + float(fz) * 0.35), "out", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.EXC_INK)
 	if ni + no == 0: c.draw_string(cap, Vector2(R.position.x + 6.0, R.get_center().y), "No cells are read by 'in' or 'out' yet.", HORIZONTAL_ALIGNMENT_LEFT, R.size.x - 12.0, fz, Kit.TEXT_SOFT)
 	# one bar per finished epoch: the rate of the answering cells
-	c.draw_string(cap, Vector2(B.position.x, B.position.y - 4.0), "Rate of the answering cells, per epoch", HORIZONTAL_ALIGNMENT_LEFT, B.size.x, tf, Kit.TEXT)
+	c.draw_string(cap, Vector2(B.position.x, B.position.y - 4.0), Kit.fit_words(Fonts.regular, "Rate of answering cells" if compact else "Rate of the answering cells, per epoch", B.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, B.size.x, tf, Kit.TEXT)
 	c.draw_rect(B, Color(Gfx.SHEET, 0.9)); c.draw_rect(B, Kit.INK, false, 1.2)
 	var top := 5.0
 	for e in eps: top = maxf(top, float(e["out_hz"]))
 	var nb := maxi(int(BodyViews.ro(t).get("epochs_total", 6)), 1)
 	var bw := B.size.x / float(nb)
+	var room := B.size.y - float(tf) - 6.0   # the tallest bar leaves a row for its value, under the caption
 	for e in eps:
-		var h := (B.size.y - 4.0) * float(e["out_hz"]) / top
+		var h := room * float(e["out_hz"]) / top
 		var x := B.position.x + bw * float(int(e["i"]))
 		c.draw_rect(Rect2(x + 3.0, B.end.y - h, bw - 6.0, h), Color(kind_color(int(e["cond"])), 0.85))
 		c.draw_string(Fonts.regular, Vector2(x, B.end.y - h - 2.0), "%d" % int(roundf(float(e["out_hz"]))), HORIZONTAL_ALIGNMENT_CENTER, bw, tf, Kit.TEXT)
 	var lx := B.position.x
+	var names: Array = ["indep.", "sync.", "jittered"] if compact else KINDS   # the key never runs out of its column
 	for k in 3:
-		c.draw_rect(Rect2(lx, B.end.y + 5.0, 10.0, 10.0), kind_color(k))
-		c.draw_string(Fonts.regular, Vector2(lx + 14.0, B.end.y + 5.0 + float(tf) - 2.0), KINDS[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
-		lx += 14.0 + Fonts.regular.get_string_size(KINDS[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x + 14.0
+		c.draw_rect(Rect2(lx, B.end.y + 6.0, 10.0, 10.0), kind_color(k))
+		c.draw_string(Fonts.regular, Vector2(lx + 14.0, B.end.y + 5.0 + float(tf) - 2.0), names[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
+		lx += 14.0 + Fonts.regular.get_string_size(names[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x + 14.0
 	return [di, dout]
 
-## The shuffle-corrected correlograms, one panel per kind that has one. Returns how many panels were drawn.
-static func _correlograms(c: Control, t: Telemetry, r: Rect2, fz: int) -> int:
-	var tf := maxi(fz - 3, 11)
+## The shuffle-corrected correlograms, one panel per kind that has one. The synchronous panel has twice the height of the others (its peak is the point). Each panel has a label row of its own under it
+## and the footnote has a row at the foot of the column. Returns how many panels were drawn.
+static func _correlograms(c: Control, t: Telemetry, r: Rect2, fz: int, compact := false) -> int:
+	var tf := fz; var tz := Kit.fs(16)
 	var cap := Gfx.serif_italic()
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(fz)), "Do two halves of the input fire together?", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fz, Kit.TEXT)
-	var ph := (r.size.y - float(fz) - 12.0) / 3.0
+	c.draw_string(cap, Vector2(r.position.x + 2.0, r.position.y + float(tz)), Kit.fit_words(cap, "Halves of the input together?" if compact else "Do two halves of the input fire together?", r.size.x, tz), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tz, Kit.TEXT)
+	var row := float(tf) + 6.0
+	var weights := [1.0, 2.0, 1.0]
+	var foot := "Bars: raw. Dashed: shift predictor. Sienna: corrected. Lags -50 to 50 ms."
+	var lh := cap.get_height(tf)
+	var nfoot := 0 if compact else clampi(roundi(cap.get_multiline_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - 4.0, 40.0), tf).y / lh), 1, 3)
+	var avail := r.size.y - float(tz) - 8.0 - float(nfoot) * lh - 6.0 - row * 3.0   # the title, the footnote, and a label row for each panel
+	var unit := avail / 4.0
 	var drawn := 0
+	var y := r.position.y + float(tz) + 8.0
 	for k in 3:
-		var P := Rect2(r.position.x + 4.0, r.position.y + float(fz) + 8.0 + ph * float(k), r.size.x - 8.0, ph - float(tf) - 6.0)
+		var P := Rect2(r.position.x + 4.0, y, r.size.x - 8.0, maxf(unit * float(weights[k]), 24.0))
+		y = P.end.y + row
 		c.draw_rect(P, Color(Gfx.SHEET, 0.9)); c.draw_rect(P, Kit.INK, false, 1.2)
 		var cg := correlogram(t, k)
-		c.draw_string(Fonts.regular, Vector2(P.position.x + 4.0, P.end.y + float(tf) + 1.0), "%s input" % KINDS[k], HORIZONTAL_ALIGNMENT_LEFT, P.size.x, tf, kind_color(k) if k != 0 else Kit.TEXT_SOFT)
+		c.draw_rect(Rect2(P.position.x + 2.0, P.end.y + float(tf) * 0.35 + 1.0, 10.0, 10.0), kind_color(k))   # the swatch carries the colour, the words are in ink
+		c.draw_string(Fonts.regular, Vector2(P.position.x + 16.0, P.end.y + float(tf) + 1.0), "%s input" % KINDS[k], HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 16.0, tf, Kit.TEXT)
 		if cg.is_empty():
-			c.draw_string(cap, Vector2(P.position.x + 6.0, P.get_center().y + 4.0), "Needs two epochs of this kind.", HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
+			c.draw_string(cap, Vector2(P.position.x + 6.0, P.get_center().y + 4.0), Kit.fit_words(cap, "Needs two epochs of this kind.", P.size.x - 12.0, tf), HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
 			continue
 		var raw: PackedFloat32Array = cg["raw"]; var pred: PackedFloat32Array = cg["pred"]; var cor: PackedFloat32Array = cg["cor"]
 		var top := 1.0
@@ -157,15 +171,15 @@ static func _correlograms(c: Control, t: Telemetry, r: Rect2, fz: int) -> int:
 		var bw := P.size.x / float(n)
 		for q in n:
 			var h := (P.size.y - 4.0) * raw[q] / top
-			c.draw_rect(Rect2(P.position.x + bw * float(q), P.end.y - h, maxf(bw - 0.5, 1.0), h), Color(Kit.INK_SOFT, 0.35))
+			c.draw_rect(Rect2(P.position.x + bw * float(q), P.end.y - h, maxf(bw - 0.5, 1.0), h), Color(Kit.INK_SOFT, 0.15))
 		var pl := PackedVector2Array(); var cl := PackedVector2Array()
 		for q in n:
 			var x := P.position.x + bw * (float(q) + 0.5)
 			pl.append(Vector2(x, P.end.y - (P.size.y - 4.0) * pred[q] / top))
 			cl.append(Vector2(x, P.end.y - (P.size.y - 4.0) * clampf(cor[q], 0.0, top) / top))
-		c.draw_polyline(pl, Kit.inh(), 1.6, true)
+		Gfx.dashed(c, pl, Kit.INK, 1.4, 5.0, 3.0)   # the shift predictor: a dashed ink line (blue is for inhibition)
 		c.draw_polyline(cl, Kit.exc(), 2.0, true)
 		c.draw_line(Vector2(P.get_center().x, P.position.y), Vector2(P.get_center().x, P.end.y), Color(Kit.INK, 0.25), 1.0)
 		drawn += 1
-	c.draw_string(cap, Vector2(r.position.x + 2.0, r.end.y - 1.0), Kit.fit_words(cap, "Bars: raw. Blue: shift predictor. Sienna: corrected. Lags -50 to 50 ms.", r.size.x, tf), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, tf, Kit.TEXT_SOFT)
+	if not compact: c.draw_multiline_string(cap, Vector2(r.position.x + 2.0, r.end.y - 3.0 - float(nfoot - 1) * lh), foot, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 4.0, tf, nfoot, Kit.TEXT_SOFT)
 	return drawn
