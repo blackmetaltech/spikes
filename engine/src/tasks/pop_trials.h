@@ -204,9 +204,17 @@ protected:
       e.set_input_param( ch, "base_hz", phase == 2 ? kBaseHz : 0.0 );
     }
   }
-  /// Publish the finished trials to the lab: readouts r<i>_c (signed coherence), r<i>_choice (0 a, 1 b, -1 none), r<i>_rt (ms, -1 none), r<i>_ok (1 right, 0 wrong, -1 no direction).
+  /// Publish the layout (trial_ms, reset_ms, gap_ms, stim_ms, bound_hz, bin_ms, hold_ms) and the finished trials to the lab: readouts r<i>_c (signed coherence), r<i>_choice (0 a, 1 b, -1 none), r<i>_rt (ms, -1 none), r<i>_ok (1 right, 0 wrong, -1 no direction).
   void on_observe() override
   {
+    // the layout of a trial, so that the lab draws the level's own numbers and hardcodes none of them
+    readouts_[ "trial_ms" ] = kTrialMs;
+    readouts_[ "reset_ms" ] = kResetMs;
+    readouts_[ "gap_ms" ] = kGapMs;
+    readouts_[ "stim_ms" ] = kStimMs;
+    readouts_[ "bound_hz" ] = kBoundHz;
+    readouts_[ "bin_ms" ] = kBinMs;
+    readouts_[ "hold_ms" ] = kHoldMs;
     while ( done_ < static_cast< int >( cur_.segs.size() ) && t_ >= cur_.segs[ static_cast< size_t >( done_ ) ].t1 - 1e-6 )
     {
       const Outcome o = outcome_of( measure(), static_cast< size_t >( done_ ) );
