@@ -1,7 +1,7 @@
 class_name LfpView
 extends RefCounted
 ## The Populations chapter's rhythm view (BodyViews kind "lfp", level p_gamma and its case): the three instruments of a population rhythm, drawn from what the engine task publishes.
-## Top left: a raster of the pyramidal cells (sienna) over the interneurons (blue) for the last 400 ms. Under it the LFP proxy: the band-passed rate of the pyramidal population,
+## Top left: a raster of the pyramidal cells (sienna) over the interneurons (blue) for the last 400 ms. Under it the LFP proxy: the rate of the pyramidal population through an offline zero-phase band-pass filter,
 ## on the same time axis. Top right: the spectrum of that rate, 0 to 150 Hz, with the gamma band shaded and the peak marked. Bottom right: where in the cycle the spikes of each
 ## group fall (the spike-phase histogram, with the phase-locking value). The numbers all come from the task (readouts spec_*, lfp_*, phe_*, phi_*, peak_hz); this file draws them.
 ## The proxy is made from the pyramidal spikes themselves, so the locking of those same spikes to it is partly built in: a caption says so.
@@ -144,7 +144,7 @@ static func _raster_and_lfp(c: Control, t: Telemetry, r: Rect2, cells: Dictionar
 		c.draw_polyline(line, Kit.exc(), 2.0, true)
 	else:
 		c.draw_string(cap, Vector2(Q.position.x + 6.0, mid + float(tf) * 0.4), "The proxy appears after about a second.", HORIZONTAL_ALIGNMENT_LEFT, Q.size.x - 12.0, tf, Kit.TEXT_SOFT)
-	c.draw_string(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), "LFP proxy: the rate of 'e' in the gamma band", HORIZONTAL_ALIGNMENT_LEFT, Q.size.x - 6.0, tf, Kit.TEXT_SOFT)
+	c.draw_string(Fonts.regular, Vector2(Q.position.x + 3.0, Q.position.y + float(tf) + 1.0), "LFP proxy: the rate of 'e' through an offline zero-phase filter, gamma band", HORIZONTAL_ALIGNMENT_LEFT, Q.size.x - 6.0, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.position.x, Q.end.y + float(tf) + 2.0), "%d ms" % int(win.x), HORIZONTAL_ALIGNMENT_LEFT, 90.0, tf, Kit.TEXT_SOFT)
 	c.draw_string(Fonts.regular, Vector2(Q.end.x - 90.0, Q.end.y + float(tf) + 2.0), "%d ms" % int(win.y), HORIZONTAL_ALIGNMENT_RIGHT, 90.0, tf, Kit.TEXT_SOFT)
 	return [de, di]

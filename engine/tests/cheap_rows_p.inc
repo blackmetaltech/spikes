@@ -80,7 +80,7 @@
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // p_gamma and p_coincide (Populations P3). For p_gamma the cheats are: a rhythm put in by the input (a beating drive, with and without the loop), no loop, no inhibition, cells that fire fast and
-// steadily, an inhibition too weak or too strong or too slow or too fast, and a drive too low or too high. For p_coincide: a cell that adds up everything (long membrane time, slow synapses, a threshold
+// steadily, an inhibition too weak or too strong or too slow or too fast, and a drive too low or too high, and a rhythm made by a group of cells on a clock with a token loop (science review of the synchrony levels). For p_coincide: a cell that adds up everything (long membrane time, slow synapses, a threshold
 // below the mean drive, a mean-driven cell), a cell that fires on any input (inputs far too strong, no threshold), a cell that hears nothing (weak, inhibitory), too few inputs, no relay stage, a rate input
 // in place of the synchrony input, and a cell that does not need the spikes to be close in time.
 {
@@ -121,6 +121,32 @@
     for ( auto& x : c[ "inputs" ][ 0 ][ "targets" ] ) if ( x[ "pop" ] != "I" ) t.push_back( x );
     c[ "inputs" ][ 0 ][ "targets" ] = t;
   } ) );
+  // a group of five cells on a steady current fires on a clock (nothing in the drive keeps time, so the input rule is met) and sets the time for both groups; the loop between E and I is wired
+  // with a token weight (0.02 nS, just above the floor of 0.01), so the wiring tests pass. The checks of the loop (the I>E and the E>I projections switched off in turn) must still see the rhythm.
+  auto pacemaker = [ = ]( double I_e, double C_m, double w_to_e, double w_to_i, double w_ei, double w_ie, double drive_w ) -> cheap::Mut {
+    return [ = ]( json& c ) {
+      json P;
+      for ( const auto& pp : c[ "populations" ] ) if ( pp[ "id" ] == "E" ) P = pp;
+      P[ "id" ] = "P";
+      P[ "n" ] = 5;
+      P.erase( "pos" );
+      P[ "params" ][ "I_e" ] = I_e;
+      if ( C_m > 0 ) P[ "params" ][ "C_m" ] = C_m;
+      c[ "populations" ].push_back( P );
+      for ( auto& pr : c[ "projections" ] )
+      {
+        if ( pr[ "pre" ] == "E" && pr[ "post" ] == "I" ) pr[ "synapse" ][ "weight" ] = w_ei;
+        if ( pr[ "pre" ] == "I" && pr[ "post" ] == "E" ) pr[ "synapse" ][ "weight" ] = w_ie;
+      }
+      for ( const auto& [ post, w ] : { std::pair< const char*, double >{ "E", w_to_e }, { "I", w_to_i } } )
+        c[ "projections" ].push_back( { { "pre", "P" }, { "post", post }, { "rule", "all_to_all" }, { "synapse", { { "synapse_model", "static_synapse" }, { "weight", w }, { "delay", 1.0 } } } } );
+      c[ "inputs" ][ 0 ][ "weight" ] = drive_w;
+    };
+  };
+  CHEAP_ROW_V( "p_gamma", "a pacemaker group (five cells on a steady current, 50 Hz) drives E and I, the loop is a token weight (0.02 nS): the rhythm is not made by the loop", "loop", cheap::from_ref( "p_gamma", pacemaker( 600.0, 0.0, 1.0, 30.0, 0.02, -0.02, 2.5 ) ) );
+  CHEAP_ROW_V( "p_gamma", "a pacemaker group drives the interneurons, which inhibit E at full weight, and E excites I with a token weight: the interneurons are not answering E", "loop", cheap::from_ref( "p_gamma", pacemaker( 600.0, 0.0, 0.0, 30.0, 0.02, -5.0, 6.0 ) ) );
+  // a sharp rhythm of about 12 Hz (a pacemaker group on a slow membrane): its harmonics reach into the gamma band, its fundamental does not
+  CHEAP_ROW_V( "p_gamma", "a sharp 12 Hz rhythm: the harmonics are in the gamma band, the fundamental is not", "gamma band", cheap::from_ref( "p_gamma", pacemaker( 757.0, 2500.0, 1.0, 30.0, 0.02, -0.02, 2.5 ) ) );
 
   CHEAP_ROW( "p_coincide", "empty bench", cheap::empty( "p_coincide" ) );
   CHEAP_ROW( "p_coincide", "one cell, first-connect weights", cheap::single_cell( "p_coincide" ) );

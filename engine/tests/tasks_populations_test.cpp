@@ -8,6 +8,7 @@
 // every seed, the full one on some, the whole 35 seeds x 3 modes are in tasks_heldout_test and tasks_quick_full_test; p_gamma likewise: its full episode is 3.5 s of a thousand-cell-class network), the quick and the full episode agree, it is deterministic, a circuit with every
 // weight 0 and the empty bench fail. The reference leaves nothing between trials: no spike in the last 30 ms of every silent gap. The cheap circuits that must fail are in cheap_rows_p.inc.
 #include <chrono>
+#include <cmath>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +18,7 @@
 #include <tuple>
 #include "check.h"
 #include "nlohmann/json.hpp"
+#include "spike/populations.h"
 #include "spike/task.h"
 
 using nlohmann::json;
@@ -267,7 +269,7 @@ int main( int argc, char** argv )
     // the spectrum's largest bin is the judge's peak
     int arg = 0;
     for ( int k = 0; k < static_cast< int >( g( "spec_n" ) ); ++k )
-      if ( g( "spec_" + std::to_string( k ) ) > g( "spec_" + std::to_string( arg ) ) && k * g( "spec_df" ) >= 15.0 ) arg = k;
+      if ( g( "spec_" + std::to_string( k ) ) > g( "spec_" + std::to_string( arg ) ) && k * g( "spec_df" ) >= 4.0 ) arg = k;
     CHECK_MSG( std::fabs( arg * g( "spec_df" ) - g( "peak_hz" ) ) < 0.5 && g( "peak_hz" ) >= 30.0 && g( "peak_hz" ) <= 80.0, "p_gamma: the published spectrum peaks where the judge reads the peak" );
     CHECK_MSG( g( "phe_n" ) > 1000 && g( "phi_n" ) > 1000 && g( "phi_plv" ) > 0.5 && g( "phe_plv" ) > 0.3 && g( "phe_plv" ) <= 1.0, "p_gamma: the phase histograms hold spikes and a locking value" );
     // the interneurons answer the pyramidal cells: their spikes sit later in the cycle (a mean phase further from the peak than the pyramidal cells')
@@ -425,6 +427,40 @@ int main( int argc, char** argv )
     const auto ex = dx ? dx->diagnosis().explain : std::map< std::string, std::string >{};
     const std::string expl = ex.count( "A>I+B>I" ) ? ex.at( "A>I+B>I" ) : "", expl2 = ex.count( "I>A+I>B" ) ? ex.at( "I>A+I>B" ) : "";
     CHECK_MSG( !expl.empty() && !expl2.empty() && expl != expl2, "A>I+B>I and I>A+I>B have different explanations" );
+  }
+  // the checks of the loop of p_gamma (finding 1): they switch the I>E and E>I projections off in turn and give every weight back at the end; the reference loses its peak in both
+  {
+    Engine e;
+    CHECK( e.load( load_circuit( "p_gamma" ).dump() ) );
+    std::vector< double > before;
+    for ( const auto& pr : e.structure().projections ) before.push_back( pr.w_mean );
+    auto t = make_task( "p_gamma" );
+    t->set_quick( true );
+    t->reset( 1 );
+    double seen_ie = 0, seen_ei = 0;
+    for ( long k = 0; k < static_cast< long >( t->quick_duration_ms() ); ++k )
+    {
+      t->step( e, 1.0 );
+      const double ph = t->body().readouts.count( "check" ) ? t->body().readouts.at( "check" ) : 0.0;
+      if ( ph == 1.0 && seen_ie == 0 ) { for ( const auto& pr : e.structure().projections ) if ( pr.pre_pop == "I" && pr.post_pop == "E" ) seen_ie = std::fabs( pr.w_mean ) + 1e-12; }
+      if ( ph == 2.0 && seen_ei == 0 ) { for ( const auto& pr : e.structure().projections ) if ( pr.pre_pop == "E" && pr.post_pop == "I" ) seen_ei = std::fabs( pr.w_mean ) + 1e-12; }
+    }
+    CHECK_MSG( seen_ie > 0 && seen_ie < 1e-9 && seen_ei > 0 && seen_ei < 1e-9, "p_gamma: the I>E projection is at weight 0 in the first check and the E>I projection in the second" );
+    size_t k = 0;
+    bool same = true;
+    for ( const auto& pr : e.structure().projections ) same = same && k < before.size() && std::fabs( pr.w_mean - before[ k++ ] ) < 1e-9;
+    CHECK_MSG( same && k == before.size(), "p_gamma: every weight is back at its value when the run ends" );
+    const auto r = t->score().parts;
+    CHECK_MSG( r.at( "cut_ie_prominence" ) < 10.0 && r.at( "cut_ei_prominence" ) < 10.0, "p_gamma: the reference has no gamma peak left with either link off" );
+  }
+  // a sharp slower rhythm: the search for the peak starts at 4 Hz, so the fundamental counts and not only a harmonic (finding 8). A 12.5 Hz wave with a strong harmonic at 37.5 Hz: from 15 Hz the
+  // harmonic would be "the peak", in the gamma band; from 4 Hz the peak is the fundamental, which is not.
+  {
+    std::vector< double > x( 3000 );
+    for ( size_t k = 0; k < x.size(); ++k ) x[ k ] = 5.0 + std::cos( 2 * 3.14159265358979 * 12.5 * k / 1000.0 ) + 0.5 * std::cos( 2 * 3.14159265358979 * 37.5 * k / 1000.0 );
+    const auto sp = populations::welch_spectrum( x, 1000.0, 512 );
+    const double from15 = populations::peak_frequency( sp, 15.0, 150.0 ), from4 = populations::peak_frequency( sp, 4.0, 150.0 );
+    CHECK_MSG( from15 >= 30.0 && from15 <= 80.0 && from4 < 20.0, "a sharp 12.5 Hz rhythm: the peak from 15 Hz is its harmonic (" + std::to_string( from15 ) + " Hz, in the band), from 4 Hz it is the fundamental (" + std::to_string( from4 ) + " Hz)" );
   }
   int digits = 0;
   for ( const auto& s : g_text )

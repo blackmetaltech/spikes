@@ -239,7 +239,7 @@ func _rhythm() -> void:
 	_check(int(LfpView.last.get("cells_e", 0)) > 0 and int(LfpView.last.get("cells_i", 0)) > 0 and int(LfpView.last.get("spectrum_bins", -1)) == 0, "before the run the lfp view draws with both groups and no spectrum yet (got %s)" % str(LfpView.last))
 	_check(await _finish(lab, 300.0), "the p_gamma run finishes")
 	var sp := LfpView.spectrum(lab.tele)
-	var pk := LfpView.peak_of(sp, 15.0, 150.0)
+	var pk := LfpView.peak_of(sp, 4.0, 150.0)
 	_check((sp["power"] as PackedFloat32Array).size() > 60 and absf(float(sp["df"]) - 1.953) < 0.05, "the spectrum is published, 0 to 150 Hz, about 2 Hz a bin (got %d bins, df %s)" % [(sp["power"] as PackedFloat32Array).size(), str(sp["df"])])
 	_check(pk >= 30.0 and pk <= 80.0 and absf(pk - float(lab.tele.body["readouts"]["peak_hz"])) < 0.5, "the spectrum peaks in the gamma band, where the judge reads it (got %s Hz, judge %s)" % [str(pk), str(lab.tele.body["readouts"].get("peak_hz"))])
 	var lf := LfpView.lfp(lab.tele)
