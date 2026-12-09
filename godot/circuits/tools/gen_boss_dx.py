@@ -18,6 +18,7 @@ CASES = {
     "dx_horner": ("pupil.json", "IML>SCG"),
     "dx_achalasia": ("peristalsis.json", "DIN>IMN"),
     "dx_p_decide": ("p_decide.json", "A>A+B>B"),
+    "dx_p_gamma": ("p_gamma.json", "I>E"),
 }
 
 

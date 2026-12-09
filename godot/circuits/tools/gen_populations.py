@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generates the reference circuits of the Populations chapter (p_accumulate, p_decide): circuits/<id>.json.
-Run from anywhere:  python3 circuits/tools/gen_populations.py [name ...]      Docs: docs/circuits/populations.md, research/populations.md section 6.3"""
+"""Generates the reference circuits of the Populations chapter (p_accumulate, p_decide, p_gamma, p_coincide): circuits/<id>.json.
+Run from anywhere:  python3 circuits/tools/gen_populations.py [name ...]      Docs: docs/circuits/populations.md, research/populations.md sections 6.1 to 6.3"""
 import importlib.util, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,7 +40,31 @@ def p_decide():
             [evidence("A", "B")], [G.out("a", ["A"]), G.out("b", ["B"])], notes="docs/circuits/populations.md"))
 
 
-BUILD = {"p_accumulate": p_accumulate, "p_decide": p_decide}
+def p_gamma():
+    # research/populations.md 6.1 (the PING network), cut to 400 pyramidal cells and 100 interneurons so that a check stays inside the time budget; the interneurons have a 1 ms excitatory
+    # synapse (one drive weight serves both groups: the drive of an interneuron is half that of a pyramidal cell in conductance) and the pyramidal cells a slightly higher leak.
+    ne, ni = 400, 100
+    e = dict(CELL, tau_syn_ex=2.0, g_L=28.0, V_m=-65.0)
+    i = dict(CELL, tau_syn_ex=1.0, V_m=-65.0)
+    G.write("p_gamma", G.circuit("A rhythm from a loop", "p_gamma",
+            [G.pop("E", "iaf_cond_exp", ne, e, (120, 120)), G.pop("I", "iaf_cond_exp", ni, i, (440, 240))],
+            [G.proj("E", "I", 5.5, 1.0, rule="fixed_indegree", indegree=int(0.4 * ne)),
+             G.proj("I", "E", -5.0, 1.0, rule="fixed_indegree", indegree=int(0.4 * ni)),
+             G.proj("I", "I", -3.0, 1.0, rule="fixed_indegree", indegree=int(0.4 * ni))],
+            [G.inp("drive", "poisson", 6.0, ["E", "I"], 1500.0)], [G.out("e", ["E"]), G.out("i", ["I"])], notes="docs/circuits/populations.md"))
+
+
+def p_coincide():
+    # research/populations.md 6.2: relays (parrot cells) carry the trains onto a short-membrane cell; ten such cells, each hearing 32 of the 40 relays
+    n, nd = 40, 10
+    d = {"C_m": 250.0, "tau_m": 5.0, "tau_syn_ex": 2.0, "E_L": -70.0, "V_th": -55.0, "V_reset": -70.0, "t_ref": 2.0, "V_m": -70.0}
+    G.write("p_coincide", G.circuit("Spikes that arrive together", "p_coincide",
+            [G.pop("S", "parrot_neuron", n, {}, (100, 100)), G.pop("D", "iaf_psc_exp", nd, d, (420, 200))],
+            [G.proj("S", "D", 185.0, 1.0, rule="fixed_indegree", indegree=32)],
+            [G.inp("spikes", "sync_poisson", 1.0, ["S"], 0.0, base_hz=20.0)], [G.out("in", ["S"]), G.out("out", ["D"])], notes="docs/circuits/populations.md"))
+
+
+BUILD = {"p_accumulate": p_accumulate, "p_decide": p_decide, "p_gamma": p_gamma, "p_coincide": p_coincide}
 
 if __name__ == "__main__":
     for k in (sys.argv[1:] or list(BUILD)):

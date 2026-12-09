@@ -11,7 +11,7 @@ OUT = os.path.normpath(os.path.join(HERE, ".."))
 REFERENCE = {
     "dx_clonus": "renshaw.json", "dx_vagal": "heart_autonomic.json", "dx_orthostatic": "baroreflex.json", "dx_apnoea": "breathing.json", "dx_horner": "pupil.json",
     "dx_achalasia": "peristalsis.json", "dx_worm": "worm_touch.json", "dx_leech": "leech_heart.json", "dx_aplysia": "aplysia_gill.json", "dx_compass": "fly_compass.json",
-    "dx_mb_apl": "fly_mb.json", "dx_mb_dan": "fly_mb.json", "dx_crab": "crab_pyloric_b.json", "dx_p_decide": "p_decide.json",
+    "dx_mb_apl": "fly_mb.json", "dx_mb_dan": "fly_mb.json", "dx_crab": "crab_pyloric_b.json", "dx_p_decide": "p_decide.json", "dx_p_gamma": "p_gamma.json",
 }
 
 
