@@ -62,6 +62,7 @@ Neuroscientists use NEST to run large spiking networks. Spike links it into the 
 | Mean field | The network is small (200 excitatory cells) and not very sparse. The prediction still agrees within a few percent, so the level does not show where mean field breaks down. |
 | Memory | A pattern is a group of cells, not a plus-or-minus-one vector. Persistent activity runs at 100 Hz or more because there is no balanced inhibition. Real delay activity is 10 to 40 Hz. One second of exposure stands for minutes of learning. |
 | Tuning | The `tuned_poisson` input is an engine input kind, not a NEST model: it sets the rate of one independent Poisson train per afferent cell from a von Mises curve around its preferred angle. The tuning curves are given, not learned. Real afferents are not evenly spaced or Poisson. The population vector is one linear decoder, not the best one. |
+| Populations | Two pools of 40 spiking cells, 20 interneurons in the decision level. Every cell is alike, the slow recurrent excitation is a synaptic time constant chosen for the game, and the bound, the reset and the number of trials are game values. The level scores the psychometric and reaction-time curves, which other accounts of decisions also give. |
 
 ## Diagnosis cases
 

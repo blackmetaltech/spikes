@@ -22,4 +22,5 @@ Every image is referenced from a page as `img/<name>.png`; the files are WebP (`
 | `theory-rates.png` | campaign-theory | The rate strips of `r_oscillate`: the excitatory and inhibitory units swinging on a shared scale. |
 | `theory-memory.png` | campaign-theory | The pattern grid of `h_complete`: the stored pattern framed in dashed gamboge, the cued cells and the whole pattern lighting up. |
 | `theory-tuning.png` | campaign-theory | The `t_decode` view: the stimulus dial, a bar per cell and the decoded-direction arrow in gamboge. |
+| `theory-populations.png` | campaign-theory | The pool view of `p_decide`: the spikes and rate of the pool that won the last trial against the 20 Hz bound, accuracy and time to commit against coherence, and a dot for each trial. |
 | `bodies-limb.png` | bodies | The limb view: a joint with flexor and extensor muscles and the spindle readouts. |

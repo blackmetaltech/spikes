@@ -2,14 +2,14 @@
 title: The Theory wing
 section: The campaign
 order: 32
-summary: Twelve levels in four chapters that turn a computational-neuroscience course into puzzles: the phase plane, rate models and mean field, attractor memory, tuning and decoding.
+summary: Fifteen levels in five chapters that turn a computational-neuroscience course into puzzles: the phase plane, rate models and mean field, attractor memory, tuning and decoding, and pools of spiking cells that decide.
 ---
 
 # The Theory wing
 
-The Theory wing asks "what does the mathematics of a neuron say?" instead of "which body does it drive?". It has four chapters of three levels: **Dynamics**, **Rate models**, **Attractor memory** and **Tuning and decoding**. Each chapter starts with two small puzzles (one idea each) and ends with a larger scored task, like every other chapter.
+The Theory wing asks "what does the mathematics of a neuron say?" instead of "which body does it drive?". It has four chapters of three levels: **Dynamics**, **Rate models**, **Attractor memory** and **Tuning and decoding**. Each chapter starts with two small puzzles (one idea each) and ends with a larger scored task, like every other chapter. A fifth chapter, **Populations**, has a puzzle, a task and a diagnosis case, and is the first of the wing's chapters to run many trials in one level.
 
-The wing opens when you pass the Invertebrates spine (the Touch reflex, Salt-seeking worm and Swimming lamprey levels), like the [Bestiary](campaign-bestiary.html). Before that the Theory tab is locked and says "Pass the Invertebrates spine first". Unlike the Bestiary, the four Theory chapters have no further gate between them. Once the wing is open, all four chapters are open and you can start with any. It is not part of the body chapters' unlock chain, and nothing in it gates anything else. Inside a chapter, a level opens when the one before it is passed. You can start with Theory, with the body chapters, or jump between them.
+The wing opens when you pass the Invertebrates spine (the Touch reflex, Salt-seeking worm and Swimming lamprey levels), like the [Bestiary](campaign-bestiary.html). Before that the Theory tab is locked and says "Pass the Invertebrates spine first". Unlike the Bestiary, the Theory chapters have no further gate between them. Once the wing is open, all five chapters are open and you can start with any. It is not part of the body chapters' unlock chain, and nothing in it gates anything else. Inside a chapter, a level opens when the one before it is passed. You can start with Theory, with the body chapters, or jump between them.
 
 Each level card also carries **Needs** chips: concepts the level uses that another level teaches first (the Wilson-Cowan levels use negative feedback, taught in the Spinal chapter). Each is marked met once you pass the level that teaches it. The chips are advice only and never lock a level. See [the core loop](core-loop.html) for how a level is built, run and checked, and [stars, par and the hint ladder](stars-and-hints.html) for scoring.
 
@@ -27,6 +27,8 @@ The Theory levels use the same [lab](how-to-read-the-lab.html) as the rest of th
 | Pattern grid | World panel of the Attractor memory levels | The cells the level reads, laid out on a grid and lit by their own spikes. Cells that a sensor reaches are ringed and named by the sensor. |
 | Tuning dial, bars and curve | World panel of the Tuning levels | A dial for the stimulus shown, a bar per cell, a single cell's tuning curve, and a decoded-direction arrow. |
 | Population-vector readout | Output kind of `t_decode` | A motor channel that turns a ring of cells into one angle. |
+| Pool raster and ramp view | World panel of the Populations levels | The spikes of the two pools of a decision, the rate of each pool against the bound, and across trials how often the choice was right and how long it took. |
+| Evidence input | Input kind of the Populations levels | Two streams of spikes, one for each answer, one a little faster than the other. |
 | STA tab | Analysis screen | Spike-triggered average: what the input looked like just before the cell fired. Reachable from the More menu once the campaign has reached the chapters that open analysis. |
 
 Each is explained in the chapters. Parts and wiring options are in [the parts bin](parts-bin.html), [synapses and modulators](synapses-and-modulators.html) and [inputs and outputs](inputs-and-outputs.html).
@@ -44,7 +46,7 @@ The wing runs on real simulator models, but several things are simplified so you
 
 ## Levels at a glance
 
-None of the twelve levels has challenge variants or an energy clause. Par is a neuron count. Stars follow the usual rules. One star for a pass. Two when CHECK passes all five worlds (seeds 101 to 105) in Standard or Researcher mode. Three when the level's visible challenge is also met (here: stay at or under par) and, in Standard, the recipe was not opened. Guided mode stops at two stars. A Researcher pass of all five worlds under physiological noise also earns the Researcher seal. See [stars, par and the hint ladder](stars-and-hints.html).
+None of the fifteen levels has challenge variants or an energy clause. Par is a neuron count. Stars follow the usual rules. One star for a pass. Two when CHECK passes all five worlds (seeds 101 to 105) in Standard or Researcher mode. Three when the level's visible challenge is also met (here: stay at or under par) and, in Standard, the recipe was not opened. Guided mode stops at two stars. A Researcher pass of all five worlds under physiological noise also earns the Researcher seal. See [stars, par and the hint ladder](stars-and-hints.html).
 
 | Chapter | Level | Kind | Par |
 |---|---|---|---|
@@ -60,6 +62,9 @@ None of the twelve levels has challenge variants or an energy clause. Par is a n
 | Tuning and decoding | A cell tuned by its inputs (`t_tuned`) | micro-puzzle | 9 |
 | Tuning and decoding | Sharpening a tuning curve (`t_sharpen`) | micro-puzzle | 16 |
 | Tuning and decoding | Reading a direction from a crowd (`t_decode`) | task | 24 |
+| Populations | Evidence that builds up (`p_accumulate`) | micro-puzzle | 80 |
+| Populations | Two pools, one decision (`p_decide`) | task | 100 |
+| Populations | The decision that never settles (`dx_p_decide`) | diagnosis | none |
 
 ---
 
@@ -332,6 +337,57 @@ Inhibition among cells with different preferences narrows the tuning of each: th
 ### Stuck?
 
 One cell is broadly tuned and noisy. The sum of all the cells' preferred directions, weighted by their firing, points at the stimulus.
+
+---
+
+# Chapter 5: Populations
+
+![The pool view: spikes of two pools in one trial, their rates against the bound, and how accuracy and decision time change with the evidence](img/theory-populations.png)
+
+A decision is made by many cells together. In a standard experiment a monkey watches dots, some moving one way and the rest at random, and reports the direction. The share of dots that move together is the **coherence**. Cells in a parietal area ramp their firing over hundreds of milliseconds, faster when the coherence is higher, and the animal answers when the rate reaches a level. This chapter builds that in spiking cells.
+
+A level here is a run of **trials**. Each trial has a reset that silences every cell, a short silent gap, and then 600 milliseconds of evidence: two streams of spikes on the `evidence` sensor, one for each answer, one of them faster. The circuit keeps nothing from one trial to the next. The coherence says how much faster the right stream is, and it changes from trial to trial. A **choice** is the pool that holds at least 20 spikes a second per cell for 60 milliseconds while the other stays under half of that.
+
+In the lab the **pool view** shows the trial that is running, or the last one that finished. Pool `a` is on top and pool `b` below, one row for each cell. Under the raster is the rate of each pool, per cell, against the bound, a dashed line at 20 spikes a second. The reset and the gap are shaded. On the right, two plots fill in as trials finish: how often the choice was right at each coherence, and the mean time to commit at each coherence. A row of dots under them has one dot for each trial: filled for right, crossed for wrong, hollow for no commitment, grey where there was no right answer. Nothing is drawn that a finished trial did not report.
+
+| Level | What it teaches | Know first | The science | Citation |
+|---|---|---|---|---|
+| Evidence that builds up | Accumulation by recurrent excitation | Excitation | During a decision the rate of cells in a parietal area climbs, steeper for clearer evidence, and the answer follows when it reaches a level. A pool that excites itself keeps what it has heard and so integrates. | Roitman and Shadlen 2002, J Neurosci 22:9475, doi:10.1523/JNEUROSCI.22-21-09475.2002 |
+| Two pools, one decision | Competition through shared inhibition | Accumulation, two populations that compete, inhibition | In a network of two self-exciting pools with shared inhibition, accuracy rises with coherence, the time to commit grows as coherence falls, and at zero coherence the choice is a coin flip. Other accounts, a single accumulator or an urgency signal, give the same curves. | Wang 2002, Neuron 36:955, doi:10.1016/s0896-6273(02)01092-9 |
+
+## Evidence that builds up (`p_accumulate`)
+
+**The idea.** A pool that only follows its input shows the difference between the two streams at once and never builds anything. A pool that excites itself adds up what it hears: its rate climbs over hundreds of milliseconds, climbs faster when the evidence is clearer, and passes a bound.
+
+**The goal.** Build two pools of spiking cells. Each hears its own stream and excites itself. Motor `a` reads one pool and `b` the other. Three trials follow: one clear, one weak, and one clear for the other answer.
+
+**What the pass rule asks.** In the first trial the pool reaches the bound, and its late rate is well above its early rate, so the rise takes time. The weaker trial crosses later or not at all and ends lower. In the third trial the other pool does the same. The structure check reads the circuit: each pool must feed back on itself, and each stream must reach its own pool only.
+
+**What is simplified.** The pools are small and their cells are all alike. The slow synapse stands for the slow recurrent excitation of the models; the level does not claim the brain integrates this way.
+
+**Par:** 80 cells.
+
+### Stuck?
+
+A pool that excites itself keeps what it has heard and adds to it, so its rate climbs while the evidence goes on.
+
+## Two pools, one decision (`p_decide`)
+
+**The idea.** Two pools that each add up their own stream will both climb. If they also drive a shared pool of inhibitory cells that holds both down, the pool that is ahead pulls away and the other falls silent. Clearer evidence gives a more accurate and faster choice. With no evidence the choice is a coin flip.
+
+**The goal.** Build the two pools and a pool of interneurons. A run has 48 trials: 24 with no difference between the streams and the rest at four levels of coherence, in an order drawn from the seed.
+
+**What the pass rule asks.** Most of the clear trials end in a choice and the right one. Weak trials are right more often than a guess. The time to commit is clearly longer for weak evidence. At zero coherence the two pools win about equally often, which an exact binomial test checks. The structure check refuses a shortcut: a direct inhibitory connection between the pools, or a stream that reaches both pools, compares the inputs instead of letting the pools compete.
+
+**What is simplified.** One network of one kind of cell. Whether the brain decides by competing pools, by one accumulator or by a rising urgency is still debated, and the level accepts any circuit that makes the curves.
+
+### Stuck?
+
+A pool that excites itself adds up what it hears. Two such pools compete if each one pushes the other down.
+
+## The decision that never settles (`dx_p_decide`)
+
+A model of a decision circuit has one broken connection. The pools fire at modest rates, no pool rises far, and with weak evidence hardly any trial ends in an answer. Name the connection. It is a case on a model, not a patient. The lesion lab works as in the other [diagnosis cases](diagnosis-cases.html).
 
 ---
 

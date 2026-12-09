@@ -120,6 +120,7 @@ wiki  theory-dynamics       1920x1080 744x420+1160+76 SP_SCREEN=lab SP_TASK=d_cl
 wiki  theory-rates          1920x1080 744x420+1160+76 SP_SCREEN=lab SP_TASK=r_oscillate SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=2000 SP_SHOT_AT=0.5
 wiki  theory-memory         1920x1080 744x420+1160+76 SP_SCREEN=lab SP_TASK=h_complete SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=1500 SP_SHOT_AT=0.5
 wiki  theory-tuning         1920x1080 744x420+1160+76 SP_SCREEN=lab SP_TASK=t_decode SP_REF=1 SP_SPEED=1 SP_SIM_UNTIL=1500 SP_SHOT_AT=0.5
+wiki  theory-populations   1920x1080 744x420+1160+76 SP_SCREEN=lab SP_TASK=p_decide SP_REF=1 SP_SPEED=100 SP_SIM_UNTIL=15000 SP_SHOT_AT=2
 wiki  bodies-limb           1920x1080 744x420+1160+76 SP_SCREEN=lab SP_TASK=stretch_reflex SP_REF=1 SP_SPEED=2 SP_SIM_UNTIL=5500 SP_SHOT_AT=3
 LIST
 )
