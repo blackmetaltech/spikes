@@ -6,7 +6,7 @@
 
 The front-end is a **Godot 4.7** game drawn as a 19th-century histology plate: India ink and Golgi stain on paper, sienna for excitation, Prussian blue for inhibition. Underneath it, the NEST kernel is linked statically into a C++ engine (no Python at runtime) that runs the circuit and a simplified body in a closed loop, 1 ms at a time.
 
-> **Alpha (0.6.0).** Playable on Linux, macOS (Apple Silicon) and Windows. Rough in places: see the [changelog](CHANGELOG.md) for known gaps. Tell us what broke or confused you in [issues](https://github.com/blackmetaltech/spikes/issues).
+> **Alpha (0.6.1).** Playable on Linux, macOS (Apple Silicon) and Windows. Rough in places: see the [changelog](CHANGELOG.md) for known gaps. Tell us what broke or confused you in [issues](https://github.com/blackmetaltech/spikes/issues).
 
 ![A lamprey swimming on a half-centre oscillator](docs/readme/lamprey.png)
 
@@ -52,6 +52,18 @@ The front-end is a **Godot 4.7** game drawn as a 19th-century histology plate: I
 | ![leech](docs/readme/bestiary-leech.png) | ![aplysia](docs/readme/bestiary-aplysia.png) |
 | **Diagnosis** | **Lesion lab** |
 | ![dx](docs/readme/dx.png) | ![lesion](docs/readme/lesion.png) |
+
+## Populations
+
+The fifth Theory chapter. Five levels and two diagnosis cases on what many cells do together: two pools that decide, a loop that makes a rhythm, cells that hear spikes arriving together, and a receiver that hears one of two senders by phase.
+
+![A rhythm from a loop: the raster, the gamma-band rate and its spectrum](docs/readme/populations.gif)
+
+| The chapter map | Two pools, one decision |
+|---|---|
+| ![populations map](docs/readme/populations-map.png) | ![decision](docs/readme/populations-decide.png) |
+| **A rhythm from a loop** | **Which sender is heard** |
+| ![rhythm](docs/readme/populations-gamma.png) | ![gate](docs/readme/populations-gate.png) |
 
 ## A circuit is data
 
