@@ -1172,14 +1172,23 @@ bool parse_circuit( const std::string& text, CircuitSpec& c, std::string& error 
         const json& p = ( *it )[ i ];
         std::string path = at( "outputs", i );
         require_object( p, path );
-        check_keys( p, { "name", "kind", "neurons", "modulator", "gain", "tau_ms" }, path );
+        check_keys( p, { "name", "kind", "neurons", "modulator", "gain", "tau_ms", "band_lo_hz", "band_hi_hz" }, path );
         OutputSpec o;
         o.name = get_string( p, "name", path, true );
         if ( o.name.empty() or not names.insert( o.name ).second )
           fail( sub( path, "name" ), "must be non-empty and unique among outputs" );
         o.kind = get_string( p, "kind", path, false, "rate" );
-        if ( o.kind != "rate" and o.kind != "modulator" and o.kind != "population_vector" and o.kind != "rate_value" )
-          fail( sub( path, "kind" ), "unsupported output kind '" + o.kind + "' (supported: rate, modulator, population_vector, rate_value)" );
+        if ( o.kind != "rate" and o.kind != "modulator" and o.kind != "population_vector" and o.kind != "rate_value" and o.kind != "lfp_proxy" )
+          fail( sub( path, "kind" ), "unsupported output kind '" + o.kind + "' (supported: rate, modulator, population_vector, rate_value, lfp_proxy)" );
+        if ( o.kind == "lfp_proxy" )
+        {
+          o.band_lo_hz = get_number( p, "band_lo_hz", path, o.band_lo_hz );
+          o.band_hi_hz = get_number( p, "band_hi_hz", path, o.band_hi_hz );
+          if ( not( o.band_lo_hz > 0 and o.band_hi_hz > o.band_lo_hz and o.band_hi_hz <= kMaxLfpBandHz ) )
+            fail( sub( path, "band_hi_hz" ), "need 0 < band_lo_hz < band_hi_hz <= " + std::to_string( static_cast< long >( kMaxLfpBandHz ) ) + " (Hz)" );
+        }
+        else if ( p.contains( "band_lo_hz" ) or p.contains( "band_hi_hz" ) )
+          fail( path, "'band_lo_hz' and 'band_hi_hz' are only valid for kind \"lfp_proxy\"" );
         if ( o.kind == "modulator" )
         {
           o.modulator = get_string( p, "modulator", path, true );

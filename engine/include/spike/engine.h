@@ -24,7 +24,7 @@ struct Spike
 struct ChannelInfo
 {
   std::string name;
-  std::string kind;              // "dc", "poisson", "spike_generator", "sinusoidal_poisson", "rate_drive", "tuned_poisson", "evidence_poisson", "sync_poisson" for inputs; "rate", "modulator", "population_vector", "rate_value" for outputs
+  std::string kind;              // "dc", "poisson", "spike_generator", "sinusoidal_poisson", "rate_drive", "tuned_poisson", "evidence_poisson", "sync_poisson" for inputs; "rate", "modulator", "population_vector", "rate_value", "lfp_proxy" for outputs
   std::vector< int32_t > neurons; // circuit-level neuron indices it targets / reads
 };
 
@@ -135,6 +135,13 @@ struct LockedDigest
 
 /// Parse `circuit_json` (no NEST needed) and compute its LockedDigest (an authoring aid: `spike-run --locked-digest file`). False and `error` set when the circuit is invalid.
 bool circuit_locked_digest( const std::string& circuit_json, LockedDigest& out, std::string& error );
+
+/// Populations P1, add-only: the bins of an "lfp_proxy" output since the last Engine::drain_lfp() (see there).
+struct LfpTrace
+{
+  double bin_ms = 0;
+  std::vector< double > rate, band, amplitude, phase;   // one entry per finished bin: raw rate per neuron (Hz), band-passed rate, its envelope, its phase
+};
 
 class Engine
 {
@@ -258,6 +265,20 @@ public:
 
   /// 0.6 (Atlas), add-only: the LockedDigest of the loaded circuit (always computed, also for a circuit with no lock: then it is the digest of an all-unlocked file).
   LockedDigest locked_digest() const;
+
+  /// Additions (Populations P1, add-only): "lfp_proxy" outputs. The summed spikes of the output's neurons are counted in bins of `bin_ms` (1 ms, or the resolution if that is
+  /// longer) and turned into a rate per neuron (Hz). That rate is band-passed (a causal second-order Butterworth high-pass at band_lo_hz and low-pass at band_hi_hz; default 30
+  /// to 80 Hz, set in the circuit or with set_output_param) and given an instantaneous phase from a causal 90-degree allpass pair (Niemitalo's Hilbert-IIR, +-1 degree from 2 Hz
+  /// to 498 Hz at 1 ms bins). `band` is the reported band-passed signal, `amplitude` its envelope, `phase` its phase in radians (-pi..pi, 0 at a positive peak), and
+  /// band = amplitude x cos(phase). The filters are causal, so the band signal lags the rate by a few ms; zero-lag versions are in spike/populations.h (bandpass_zero_phase,
+  /// analytic_phase). A bin is reported when it is finished (a step that ends inside a bin leaves it for the next step). The filters start when the output has its first
+  /// finished bin. drain_lfp() returns the bins since the last call (at most the last 200000) and clears them; the readers give the last finished bin (0 for an unknown name
+  /// or another kind). set_output_param() sets "band_lo_hz" or "band_hi_hz" (0 < lo < hi <= 400) between steps, keeping the filter state.
+  LfpTrace drain_lfp( const std::string& name );
+  double output_lfp( const std::string& name ) const;
+  double output_lfp_amplitude( const std::string& name ) const;
+  double output_lfp_phase( const std::string& name ) const;
+  bool set_output_param( const std::string& name, const std::string& key, double value );
 
   RunStats stats() const;
   /// End the run (cleanup()). load() and destruction also do this.

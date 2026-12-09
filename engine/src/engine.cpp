@@ -299,6 +299,114 @@ struct Engine::Impl
     double c = 0, t = 0;
   };
   std::vector< Pool > pools;                 // per output (used by kind "modulator")
+
+  // Populations (P1): "lfp_proxy" outputs. One Lfp per output (inactive for the other kinds). Bins are counted from the spikes in collect(); a finished bin goes through
+  // the filters and into the trace. Band-pass: second-order Butterworth high-pass at lo and low-pass at hi (RBJ cookbook, bilinear transform). Phase: the band signal goes
+  // through two chains of four first-order allpass sections in z^-2 (Niemitalo's half-band Hilbert pair); chain B and chain A delayed by one sample are 90 degrees apart
+  // (+-1 degree between 2 Hz and 498 Hz at fs = 1 kHz, checked in test_lfp_proxy), so u + i v is an analytic signal of the band signal as reported (u).
+  struct Biquad
+  {
+    double b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;   // normalised by a0
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    double run( double x )
+    {
+      const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1;
+      x1 = x;
+      y2 = y1;
+      y1 = y;
+      return y;
+    }
+    void set( bool high, double fc, double fs )
+    {
+      const double w0 = 2.0 * 3.14159265358979323846 * fc / fs, c = std::cos( w0 ), alpha = std::sin( w0 ) / ( 2.0 * 0.70710678118654752 );
+      const double a0 = 1.0 + alpha;
+      b0 = ( high ? 1.0 + c : 1.0 - c ) / 2.0 / a0;
+      b1 = ( high ? -( 1.0 + c ) : 1.0 - c ) / a0;
+      b2 = b0;
+      a1 = -2.0 * c / a0;
+      a2 = ( 1.0 - alpha ) / a0;
+    }
+  };
+  struct Allpass4
+  {
+    double a2[ 4 ];                       // squared coefficients
+    double x1[ 4 ] = { 0, 0, 0, 0 }, x2[ 4 ] = { 0, 0, 0, 0 }, y1[ 4 ] = { 0, 0, 0, 0 }, y2[ 4 ] = { 0, 0, 0, 0 };   // x[n-1], x[n-2], y[n-1], y[n-2] of each section
+    explicit Allpass4( const double ( &c )[ 4 ] ) { for ( int i = 0; i < 4; ++i ) a2[ i ] = c[ i ] * c[ i ]; }
+    double run( double x )
+    {
+      for ( int i = 0; i < 4; ++i )
+      {
+        const double y = a2[ i ] * ( x + y2[ i ] ) - x2[ i ];   // y[n] = a^2 (x[n] + y[n-2]) - x[n-2]
+        x2[ i ] = x1[ i ];
+        x1[ i ] = x;
+        y2[ i ] = y1[ i ];
+        y1[ i ] = y;
+        x = y;
+      }
+      return x;
+    }
+  };
+  struct Lfp
+  {
+    bool active = false;
+    int64_t steps_per_bin = 10;
+    double bin_ms = 1.0, fs = 1000.0, lo = 30.0, hi = 80.0, scale = 0.0;   // scale: counts -> Hz per neuron
+    int64_t next_bin = 0;                  // index of the bin being counted (bin b holds the steps b * steps_per_bin + 1 .. (b + 1) * steps_per_bin)
+    double count = 0;
+    bool started = false;
+    Biquad hp, lp;
+    Allpass4 chain_a, chain_b;
+    double a_delay = 0;                    // chain A's last output (the one-sample delay)
+    LfpTrace trace;
+    double last_band = 0, last_amp = 0, last_phase = 0;
+    Lfp()
+      : chain_a( { 0.6923878, 0.9360654322959, 0.9882295226860, 0.9987488452737 } ), chain_b( { 0.4021921162426, 0.8561710882420, 0.9722909545651, 0.9952884791278 } )
+    {
+    }
+    void set_band() { hp.set( true, lo, fs ); lp.set( false, hi, fs ); }
+    void flush_bin()
+    {
+      const double rate = count * scale;
+      count = 0;
+      if ( not started )
+      {
+        started = true;       // the high-pass starts from the first bin's value, so a constant rate does not ring
+        hp.x1 = hp.x2 = rate;
+      }
+      const double band = lp.run( hp.run( rate ) );
+      const double u = chain_b.run( band );
+      const double va = chain_a.run( band );
+      const double v = a_delay;
+      a_delay = va;
+      last_band = u;
+      last_amp = std::hypot( u, v );
+      last_phase = std::atan2( v, u );
+      trace.rate.push_back( rate );
+      trace.band.push_back( last_band );
+      trace.amplitude.push_back( last_amp );
+      trace.phase.push_back( last_phase );
+      if ( trace.rate.size() > 200000 )
+        for ( auto* vec : { &trace.rate, &trace.band, &trace.amplitude, &trace.phase } )
+          vec->erase( vec->begin(), vec->begin() + 100000 );
+      ++next_bin;
+    }
+    /// add one spike at step `step` (the spike lies in the interval ((step - 1) res, step res])
+    void add( int64_t step )
+    {
+      const int64_t b = std::max< int64_t >( 0, ( step - 1 ) / steps_per_bin );
+      while ( next_bin < b )
+        flush_bin();
+      count += 1.0;
+    }
+    /// finish every bin that ends at or before `steps_done`
+    void finish( int64_t steps_done )
+    {
+      while ( ( next_bin + 1 ) * steps_per_bin <= steps_done )
+        flush_bin();
+    }
+  };
+  std::vector< Lfp > lfp;                    // per output
   double mod_ext[ 3 ] = { 0, 0, 0 };         // set_modulator()
   double mod_pool[ 3 ] = { 0, 0, 0 };        // sum of release pools at the end of the last step
   struct ModTarget                           // one (population, parameter) written by the modulation table
@@ -361,6 +469,7 @@ struct Engine::Impl
     pmod_first = true;
     projs.clear();
     pools.clear();
+    lfp.clear();
     for ( int m = 0; m < 3; ++m )
       mod_ext[ m ] = mod_pool[ m ] = 0;
     mod_targets.clear();
@@ -934,6 +1043,21 @@ void Engine::Impl::build()
     }
   }
   pools.assign( spec.outputs.size(), Pool{} );
+  lfp.assign( spec.outputs.size(), Lfp{} );
+  for ( size_t o = 0; o < spec.outputs.size(); ++o )
+    if ( spec.outputs[ o ].kind == "lfp_proxy" )
+    {
+      Lfp& l = lfp[ o ];
+      l.active = true;
+      l.steps_per_bin = std::max< int64_t >( 1, std::llround( 1.0 / spec.resolution_ms ) );
+      l.bin_ms = static_cast< double >( l.steps_per_bin ) * spec.resolution_ms;
+      l.fs = 1000.0 / l.bin_ms;
+      l.lo = spec.outputs[ o ].band_lo_hz;
+      l.hi = std::min( spec.outputs[ o ].band_hi_hz, 0.45 * l.fs );
+      l.scale = spec.outputs[ o ].neurons.empty() ? 0.0 : 1000.0 / ( l.bin_ms * static_cast< double >( spec.outputs[ o ].neurons.size() ) );
+      l.trace.bin_ms = l.bin_ms;
+      l.set_band();
+    }
   for ( int32_t n : spec.record_voltage )
     watched[ n ];
   build_projection_modulation();
@@ -1130,6 +1254,8 @@ void Engine::Impl::collect()
         pv_x[ o ] += out_vec_of_neuron[ n ][ oi ][ 0 ];
         pv_y[ o ] += out_vec_of_neuron[ n ][ oi ][ 1 ];
       }
+      if ( lfp[ o ].active )
+        lfp[ o ].add( s.step );
       if ( os.kind == "modulator" )
       {
         Pool& pl = pools[ o ];
@@ -1142,6 +1268,9 @@ void Engine::Impl::collect()
     else
       ++overflow;
   }
+  for ( Lfp& l : lfp )
+    if ( l.active )
+      l.finish( steps_done );
 }
 
 bool Engine::Impl::finite_ok() const
@@ -1658,6 +1787,74 @@ const std::vector< int32_t >& Engine::output_spiked( const std::string& channel 
   static const std::vector< int32_t > none;
   auto it = impl_->out_idx.find( channel );
   return it == impl_->out_idx.end() ? none : impl_->out_spiked[ it->second ];
+}
+
+LfpTrace Engine::drain_lfp( const std::string& name )
+{
+  Impl& m = *impl_;
+  auto it = m.out_idx.find( name );
+  if ( it == m.out_idx.end() or it->second >= m.lfp.size() or not m.lfp[ it->second ].active )
+    return LfpTrace{};
+  Impl::Lfp& l = m.lfp[ it->second ];
+  LfpTrace t = std::move( l.trace );
+  l.trace = LfpTrace{};
+  l.trace.bin_ms = l.bin_ms;
+  t.bin_ms = l.bin_ms;
+  return t;
+}
+
+double Engine::output_lfp( const std::string& name ) const
+{
+  auto it = impl_->out_idx.find( name );
+  return ( it == impl_->out_idx.end() or it->second >= impl_->lfp.size() or not impl_->lfp[ it->second ].active ) ? 0.0 : impl_->lfp[ it->second ].last_band;
+}
+double Engine::output_lfp_amplitude( const std::string& name ) const
+{
+  auto it = impl_->out_idx.find( name );
+  return ( it == impl_->out_idx.end() or it->second >= impl_->lfp.size() or not impl_->lfp[ it->second ].active ) ? 0.0 : impl_->lfp[ it->second ].last_amp;
+}
+double Engine::output_lfp_phase( const std::string& name ) const
+{
+  auto it = impl_->out_idx.find( name );
+  return ( it == impl_->out_idx.end() or it->second >= impl_->lfp.size() or not impl_->lfp[ it->second ].active ) ? 0.0 : impl_->lfp[ it->second ].last_phase;
+}
+
+bool Engine::set_output_param( const std::string& name, const std::string& key, double value )
+{
+  Impl& m = *impl_;
+  auto it = m.out_idx.find( name );
+  if ( it == m.out_idx.end() or it->second >= m.lfp.size() or not m.lfp[ it->second ].active )
+  {
+    m.error = "set_output_param: '" + name + "' is not an lfp_proxy output";
+    return false;
+  }
+  Impl::Lfp& l = m.lfp[ it->second ];
+  const double top = std::min( kMaxLfpBandHz, 0.45 * l.fs );
+  if ( key == "band_lo_hz" )
+  {
+    if ( not( value > 0.0 and value < l.hi ) )
+    {
+      m.error = "set_output_param: band_lo_hz must be above 0 and below band_hi_hz (" + std::to_string( l.hi ) + " Hz)";
+      return false;
+    }
+    l.lo = value;
+  }
+  else if ( key == "band_hi_hz" )
+  {
+    if ( not( value > l.lo and value <= top ) )
+    {
+      m.error = "set_output_param: band_hi_hz must be above band_lo_hz (" + std::to_string( l.lo ) + " Hz) and at most " + std::to_string( top ) + " Hz";
+      return false;
+    }
+    l.hi = value;
+  }
+  else
+  {
+    m.error = "set_output_param: unknown parameter '" + key + "' (band_lo_hz, band_hi_hz)";
+    return false;
+  }
+  l.set_band();
+  return true;
 }
 
 double Engine::output_angle( const std::string& channel ) const

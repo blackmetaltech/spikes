@@ -70,10 +70,11 @@ struct InputSpec
 
 struct OutputSpec
 {
-  std::string name, kind;                // kind: "rate" | "modulator" | "population_vector" (v0.5: neurons are in ring order, file order of the selectors) | "rate_value" (0.6: mean `rate` of rate neurons)
+  std::string name, kind;                // kind: "rate" | "modulator" | "population_vector" (v0.5: neurons are in ring order, file order of the selectors) | "rate_value" (0.6: mean `rate` of rate neurons) | "lfp_proxy" (Populations P1: band-passed population rate with phase)
   std::vector< int32_t > neurons;
   std::string modulator;                 // kind "modulator": "NE" | "ACh" | "DA"
   double gain = 0.05, tau_ms = 1000.0;   // kind "modulator": concentration added per spike (a.u.), decay time constant (ms)
+  double band_lo_hz = 30.0, band_hi_hz = 80.0;  // kind "lfp_proxy": the band that is passed
 };
 
 /// One row of the modulation table: modulator concentration -> a parameter of every neuron of one population.
@@ -116,7 +117,8 @@ constexpr double kMaxConnections = 2.0e6;     // estimated total number of synap
 constexpr double kMaxDelayMs = 1000.0;
 constexpr double kMaxRateHz = 1.0e5;          // poisson / sinusoidal / tuned rates
 constexpr double kMaxSyncRateHz = 1000.0;     // sync_poisson: per-train rate (its mother process runs at rate / synchrony)
-constexpr double kMaxJitterMs = 100.0;        // sync_poisson: spread of the copies of a shared event
+constexpr double kMaxJitterMs = 100.0;
+constexpr double kMaxLfpBandHz = 400.0;       // lfp_proxy: the population rate is binned at 1 ms (Nyquist 500 Hz)        // sync_poisson: spread of the copies of a shared event
 constexpr double kMaxDcPa = 1.0e5;            // constant current (inputs, I_e)
 constexpr double kMaxGapNs = 100.0;           // gap-junction conductance
 constexpr int kMaxJsonDepth = 32;

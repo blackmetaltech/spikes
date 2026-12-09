@@ -4,6 +4,7 @@
 
 ### Added
 - **Input kinds `evidence_poisson` and `sync_poisson`** (engine, `docs/CIRCUIT-FORMAT.md` "Population inputs"): two Poisson streams at `base (1 + c)` and `base (1 - c)` with a coherence set between trials; and N trains of equal mean rate with a set pairwise synchrony (multiple interaction process), the rate held constant while synchrony varies.
+- **Output kind `lfp_proxy`** (engine, `docs/CIRCUIT-FORMAT.md` "LFP proxy output"): the band-passed population rate of a named population (default 30 to 80 Hz, settable between steps) with an instantaneous phase, read with `drain_lfp`, `output_lfp`, `output_lfp_amplitude` and `output_lfp_phase`.
 - **Populations analysis** (engine, `spike/populations.h`): Welch spectrum of a population rate, zero-phase band-pass and phase, spike-phase histogram with phase-locking value, shuffle-corrected cross-correlogram, pool ramp slope and commit time. Each is tested against a synthetic signal with a known answer.
 
 ## [0.6.0] - 2026-11-30 — The Atlas, part one, and a lab that waits for you
