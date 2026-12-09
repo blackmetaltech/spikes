@@ -92,6 +92,14 @@ Every `engine/tests/*.cpp` is one ctest entry named after the file, except the t
 
 The seven Godot tests share one project folder (`godot/`), so they take a ctest resource lock and run one after another even with `-j`. Plain `pytest python` skips the PyNEST tests when PyNEST is absent.
 
+### Godot crashes with a signal 11 inside a std:: stream call
+
+Symptom: running the game or a script in a distribution's Godot (the system editor, not the exported game) dies with signal 11 the first time a level is made that writes a `double` to a stream, for example `SpikeTask.make("m_subtraction")` or `make_m_rhythm`; the backtrace shows `std::ostream::_M_insert<double>` in `libspike_gd_*.so`. It stops every flow that builds the whole campaign order (`godot/tests/ui_graph_test.sh`, the screenshots).
+
+Cause: godot-cpp links libstdc++ into the extension statically, and the extension used to export those `std::` symbols. A Godot that loads the system `libstdc++.so.6` binds the extension's calls to its own copy for some symbols (the locale tables) and to the extension's copy for others, and the two halves disagree. It is not specific to one build: the library of the main tree (built in the container with GCC 13) and the one built here with GCC 16 crash the same way in the same Godot (4.7.2, Arch). I did not test the exported game; it is not expected to be affected, since the hiding only removes symbols the extension should never have exported.
+
+Fix (in `gdext/CMakeLists.txt`, Linux only): link the extension with `-Wl,--exclude-libs,ALL`, so the static libraries' symbols are hidden and the extension stays on its own copy. After the change `nm -D --defined-only libspike_gd_release.so | grep -c ' _ZNSt'` is 3 instead of about 3400. A library built before this change has to be relinked (`make spike_gd` in the build tree, then copy it to `godot/bin/`).
+
 ## Python quick start
 
 ```

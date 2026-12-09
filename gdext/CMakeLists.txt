@@ -31,6 +31,12 @@ set_target_properties(spike_gd PROPERTIES
 # the extension finds sibling libraries next to itself; spike-run is installed beside it (see engine/CMakeLists.txt)
 set_target_properties(spike_gd PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
 install(TARGETS spike_gd LIBRARY DESTINATION bin COMPONENT game)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # godot-cpp links libstdc++ statically into the extension. Without this, the std:: symbols of that copy are exported, and a Godot that loads the system libstdc++ (a distribution's editor)
+  # binds the extension's calls to ITS copy: two halves of the runtime share one locale table and `ostream << double` crashes (signal 11 in make_m_subtraction, make_m_rhythm).
+  # Hiding the symbols of static libraries keeps the extension on its own copy. docs/BUILD.md, "Godot crashes with a signal 11 inside a std:: stream call".
+  target_link_options(spike_gd PRIVATE -Wl,--exclude-libs,ALL)
+endif()
 if(WIN32)
   # MinGW: spike_gd.dll (no "lib" prefix) lands in gd-out like the .so does on Linux, and carries its own C++ runtime and winpthread
   set_target_properties(spike_gd PROPERTIES PREFIX "" RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/gd-out)
