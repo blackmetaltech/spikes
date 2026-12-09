@@ -1,0 +1,228 @@
+[
+ {
+  "id": "roitman2002",
+  "authors": [
+   "Roitman JD",
+   "Shadlen MN"
+  ],
+  "year": 2002,
+  "title": "Response of neurons in the lateral intraparietal area during a combined visual discrimination reaction time task",
+  "journal": "J Neurosci",
+  "volume": "22",
+  "pages": "9475-9489",
+  "doi": "10.1523/JNEUROSCI.22-21-09475.2002",
+  "pmid": "12417672",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 12417672): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Roitman JD|Roitman (&|and) Shadlen|Roitman et al\\.? \\(?2002"
+ },
+ {
+  "id": "wang2002",
+  "authors": [
+   "Wang XJ"
+  ],
+  "year": 2002,
+  "title": "Probabilistic decision making by slow reverberation in cortical circuits",
+  "journal": "Neuron",
+  "volume": "36",
+  "pages": "955-968",
+  "doi": "10.1016/s0896-6273(02)01092-9",
+  "pmid": "12467598",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 12467598): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Wang XJ|Wang \\(?2002"
+ },
+ {
+  "id": "gold2007",
+  "authors": [
+   "Gold JI",
+   "Shadlen MN"
+  ],
+  "year": 2007,
+  "title": "The neural basis of decision making",
+  "journal": "Annu Rev Neurosci",
+  "volume": "30",
+  "pages": "535-574",
+  "doi": "10.1146/annurev.neuro.29.051605.113038",
+  "pmid": "17600525",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 17600525): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Gold (&|and) Shadlen|Gold JI"
+ },
+ {
+  "id": "whittington2000",
+  "authors": [
+   "Whittington MA",
+   "Traub RD",
+   "Kopell N",
+   "Ermentrout B",
+   "Buhl EH"
+  ],
+  "year": 2000,
+  "title": "Inhibition-based rhythms: experimental and mathematical observations on network dynamics",
+  "journal": "Int J Psychophysiol",
+  "volume": "38",
+  "pages": "315-336",
+  "doi": "10.1016/s0167-8760(00)00173-2",
+  "pmid": "11102670",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 11102670): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Whittington MA|Whittington et al\\.? \\(?2000"
+ },
+ {
+  "id": "traub1996",
+  "authors": [
+   "Traub RD",
+   "Whittington MA",
+   "Colling SB",
+   "Buzsaki G",
+   "Jefferys JG"
+  ],
+  "year": 1996,
+  "title": "Analysis of gamma rhythms in the rat hippocampus in vitro and in vivo",
+  "journal": "J Physiol",
+  "volume": "493",
+  "pages": "471-484",
+  "doi": "10.1113/jphysiol.1996.sp021397",
+  "pmid": "8782110",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 8782110): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Traub RD|Traub et al\\.? \\(?1996"
+ },
+ {
+  "id": "borgers2003",
+  "authors": [
+   "Borgers C",
+   "Kopell N"
+  ],
+  "year": 2003,
+  "title": "Synchronization in networks of excitatory and inhibitory neurons with sparse, random connectivity",
+  "journal": "Neural Comput",
+  "volume": "15",
+  "pages": "509-538",
+  "doi": "10.1162/089976603321192059",
+  "pmid": "12620157",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 12620157): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Borgers (&|and) Kopell|Börgers"
+ },
+ {
+  "id": "buzsaki2012",
+  "authors": [
+   "Buzsaki G",
+   "Wang XJ"
+  ],
+  "year": 2012,
+  "title": "Mechanisms of gamma oscillations",
+  "journal": "Annu Rev Neurosci",
+  "volume": "35",
+  "pages": "203-225",
+  "doi": "10.1146/annurev-neuro-062111-150444",
+  "pmid": "22443509",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 22443509): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Buzsaki (&|and) Wang|Buzsáki (&|and) Wang"
+ },
+ {
+  "id": "brunel2003",
+  "authors": [
+   "Brunel N",
+   "Wang XJ"
+  ],
+  "year": 2003,
+  "title": "What determines the frequency of fast network oscillations with irregular neural discharges? I. Synaptic dynamics and excitation-inhibition balance",
+  "journal": "J Neurophysiol",
+  "volume": "90",
+  "pages": "415-430",
+  "doi": "10.1152/jn.01095.2002",
+  "pmid": "12611969",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 12611969): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Brunel (&|and) Wang"
+ },
+ {
+  "id": "konig1996",
+  "authors": [
+   "Konig P",
+   "Engel AK",
+   "Singer W"
+  ],
+  "year": 1996,
+  "title": "Integrator or coincidence detector? The role of the cortical neuron revisited",
+  "journal": "Trends Neurosci",
+  "volume": "19",
+  "pages": "130-137",
+  "doi": "10.1016/s0166-2236(96)80019-1",
+  "pmid": "8658595",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 8658595): title, authors, journal, year, volume, pages and DOI match",
+  "match": "König P|Konig P|König et al\\.? \\(?1996|Konig et al\\.? \\(?1996"
+ },
+ {
+  "id": "kuhn2003",
+  "authors": [
+   "Kuhn A",
+   "Aertsen A",
+   "Rotter S"
+  ],
+  "year": 2003,
+  "title": "Higher-order statistics of input ensembles and the response of simple model neurons",
+  "journal": "Neural Comput",
+  "volume": "15",
+  "pages": "67-101",
+  "doi": "10.1162/089976603321043702",
+  "pmid": "12590820",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 12590820): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Kuhn A|Kuhn et al\\.? \\(?2003"
+ },
+ {
+  "id": "fries2005",
+  "authors": [
+   "Fries P"
+  ],
+  "year": 2005,
+  "title": "A mechanism for cognitive dynamics: neuronal communication through neuronal coherence",
+  "journal": "Trends Cogn Sci",
+  "volume": "9",
+  "pages": "474-480",
+  "doi": "10.1016/j.tics.2005.08.011",
+  "pmid": "16150631",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 16150631): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Fries \\(?2005"
+ },
+ {
+  "id": "fries2015",
+  "authors": [
+   "Fries P"
+  ],
+  "year": 2015,
+  "title": "Rhythms for cognition: communication through coherence",
+  "journal": "Neuron",
+  "volume": "88",
+  "pages": "220-235",
+  "doi": "10.1016/j.neuron.2015.09.034",
+  "pmid": "26447583",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 26447583): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Fries \\(?2015"
+ },
+ {
+  "id": "ray2015",
+  "authors": [
+   "Ray S",
+   "Maunsell JHR"
+  ],
+  "year": 2015,
+  "title": "Do gamma oscillations play a role in cerebral cortex?",
+  "journal": "Trends Cogn Sci",
+  "volume": "19",
+  "pages": "78-85",
+  "doi": "10.1016/j.tics.2014.12.002",
+  "pmid": "25555444",
+  "status": "verified",
+  "verified_by": "PubMed record read 2026-12-09 (PMID 25555444): title, authors, journal, year, volume, pages and DOI match",
+  "match": "Ray (&|and) Maunsell"
+ }
+]
