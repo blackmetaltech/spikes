@@ -125,3 +125,9 @@ Exact circuit parameters, trial counts, band edges, tolerances and the reference
 - Chapter lives in the Theory wing and opens with it (the alternative, a fifth wing, is more than six levels need).
 - `p_gate` is the riskiest level (contested science, the largest engine need). If it does not pass the honesty contract it is dropped and the chapter ships with five levels.
 - Release number 0.6.1.
+
+## Status
+
+- P1: done (research note, inputs, `lfp_proxy`, analysis).
+- P2: engine side done: `p_accumulate`, `p_decide`, `dx_p_decide` (honesty contract met on the two levels; the case follows the dx pattern); decision-network feasibility in `research/populations.md` section 6.3. The pool raster and ramp view and the game side are in the same iteration (see the Godot commits on this branch).
+- Known limit: a mild one-sided bias in `p_decide` (about 1.15 times) is not detected by the coin-flip test with 24 trials, and the level passes it.
