@@ -594,7 +594,7 @@ const MOD_TAU := 1000.0     # ms
 ## From the task's own `channel_kinds()` when the extension has it (a Dictionary or JSON, {inputs, outputs} or flat name -> kind, or a list of {name, kind, ...}),
 ## else from the channels of the task's reference circuit (circuits/<ref>.json). Channels neither source names are absent: the caller falls back to rate / poisson.
 static func task_channel_kinds(tid: String, task: Variant = null) -> Dictionary:
-	var out := {"inputs": {}, "outputs": {}, "weights": {}}   # "weights": name -> the task's own default input weight (ChannelKind::weight), only where it declares one
+	var out := {"inputs": {}, "outputs": {}, "weights": {}, "free_phase": {}}   # "weights": name -> the task's own default input weight (ChannelKind::weight), only where it declares one; "free_phase": the rhythm sensors whose phase the player sets
 	if tid == "": return out
 	if task != null and task.has_method("channel_kinds"):
 		var v: Variant = task.call("channel_kinds")
@@ -645,6 +645,7 @@ static func _absorb_one(out: Dictionary, side: String, name: String, v: Variant)
 	if side == "inputs":
 		out["inputs"][name] = str(v.get("kind", "poisson")) if v is Dictionary else str(v)
 		if v is Dictionary and float(v.get("weight", 0.0)) > 0.0: out["weights"][name] = float(v["weight"])
+		if v is Dictionary and bool(v.get("free_phase", false)): out["free_phase"][name] = true
 	else: out["outputs"][name] = _out_kind(v if v is Dictionary else {"kind": str(v)})
 
 ## Make output channel `ch` a rate readout or a modulator release (docs/CIRCUIT-FORMAT.md "Output kind modulator"); the unused keys are removed.

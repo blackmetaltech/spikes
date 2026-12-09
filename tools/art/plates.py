@@ -39,7 +39,7 @@ LEVELS = {
     "fly_mb": ["k_sparse", "k_depress", "fly_mb"], "crab": ["s_pacemaker", "s_phase", "crab_pyloric"],
     "dynamics": ["d_class", "d_phasic", "d_switch"], "rates": ["r_oscillate", "r_choose", "r_meanfield"],
     "memory": ["h_complete", "h_two", "h_learn"], "tuning": ["t_tuned", "t_sharpen", "t_decode"],
-    "populations": ["p_accumulate", "p_decide", "p_gamma", "p_coincide"]}
+    "populations": ["p_accumulate", "p_decide", "p_gamma", "p_coincide", "p_gate"]}
 
 # Spots for the diagnosis cases, which hang off a spine level: a quiet patch near their parent with room for a label plate
 # beside it (fractions of the canvas, like PINS). A chapter left out here lets the map find a spot itself.
@@ -47,7 +47,7 @@ BRANCH = {
     "leech": {"dx_leech": (0.91, 0.36)}, "aplysia": {"dx_aplysia": (0.64, 0.86)},
     "fly_mb": {"dx_mb_apl": (0.66, 0.92), "dx_mb_dan": (0.36, 0.90)}, "populations": {"dx_p_decide": (0.64, 0.86), "dx_p_gamma": (0.45, 0.92)}}
 # A chapter whose spine is longer than three levels or does not sit on the arc names its pins here (fractions of the canvas, in LEVELS order).
-PINS_BY = {"populations": [(0.1, 0.49), (0.3, 0.49), (0.52, 0.49), (0.72, 0.49)]}
+PINS_BY = {"populations": [(0.08, 0.49), (0.26, 0.49), (0.44, 0.49), (0.62, 0.49), (0.8, 0.49)]}
 
 # Keep-out rects (image px, weight) for the insets beside the specimen: the little figures, traces, legs and scale bars that
 # carry no lettered call-out of their own, so the map's label plates do not land on them.
@@ -1512,10 +1512,10 @@ def populations():
     pl.label("evidence", (cA[0] - r * 4.2, cA[1] - 16), SOFT, 13, slip=0)
     pl.label("evidence", (cB[0] - r * 4.2, cB[1] - 16), SOFT, 13, slip=0)
     # Fig. 6: a loop of pyramidal cells and interneurons gives the population a rhythm: one narrow peak in the spectrum, inside the gamma band.
-    sx, sw, sh = 110.0, 320.0, 150.0
-    pl.label("Fig. 6.", (80, 668), INK, 13, slip=0, bold=True)
-    pl.label("A loop gives a rhythm: one peak.", (142, 668), SOFT, 13, slip=0)
-    gy = 720.0
+    sx, sw, sh = 110.0, 320.0, 95.0
+    pl.label("Fig. 6.", (80, 645), INK, 13, slip=0, bold=True)
+    pl.label("A loop gives a rhythm: one peak.", (142, 645), SOFT, 13, slip=0)
+    gy = 685.0
     f = np.linspace(0, 150, 200)
     pw = 0.07 + 0.9 * np.exp(-((f - 48) / 5.5) ** 2) + 0.5 * np.exp(-f / 22)
     xs = sx + 10 + f / 150 * (sw - 20)
@@ -1527,22 +1527,40 @@ def populations():
     pl.label("gamma", (sx + 10 + 55 / 150 * (sw - 20), gy + 20), EXC_INK, 13, "l", slip=0.55)
     axes(pl, sx, gy, sw, sh, "frequency", "power", xt=[], yt=[])
     # Fig. 7: a cell that answers spikes that arrive together: the two halves of the input fire together, shown as a peak at zero lag.
-    hy = 1000.0
-    pl.label("Fig. 7.", (80, 948), INK, 13, slip=0, bold=True)
-    pl.label("Spikes together make a peak at zero lag.", (142, 948), SOFT, 13, slip=0)
+    hy = 890.0
+    pl.label("Fig. 7.", (80, 850), INK, 13, slip=0, bold=True)
+    pl.label("Spikes together: a peak at lag zero.", (142, 850), SOFT, 13, slip=0)
     lag = np.linspace(-1, 1, 200)
     sync = 0.1 + 0.9 * np.exp(-(lag / 0.07) ** 2)
     jit = 0.1 + 0.28 * np.exp(-(lag / 0.35) ** 2)
     pl.stroke(np.c_[sx + 10 + (lag + 1) / 2 * (sw - 20), hy + sh - sync / 1.2 * (sh - 14)], EXC, 0.95, 2.2)
     pl.stroke(np.c_[sx + 10 + (lag + 1) / 2 * (sw - 20), hy + sh - jit / 1.2 * (sh - 14)], GAMBOGE, 0.9, 1.6, dash=[6, 4])
     pl.stroke([(sx + 10 + (sw - 20) / 2, hy + 4), (sx + 10 + (sw - 20) / 2, hy + sh)], INK, 0.4, 1.0, dash=[4, 4])
-    pl.label("together", (sx + 10 + (sw - 20) * 0.62, hy + 28), EXC_INK, 13, "l", slip=0.55)
-    pl.label("moved a little", (sx + 10 + (sw - 20) * 0.72, hy + sh - 0.38 * (sh - 14) - 26), SOFT, 13, "l", slip=0.55)
+    pl.label("together", (sx + 10 + (sw - 20) * 0.62, hy + 14), EXC_INK, 13, "l", slip=0.55)
+    pl.label("moved a little", (sx + 10 + (sw - 20) * 0.7, hy + sh - 0.38 * (sh - 14) + 2), SOFT, 13, "l", slip=0.55)
     axes(pl, sx, hy, sw, sh, "lag", "pairs", xt=[], yt=[])
+    # Fig. 8: the inhibition of a receiver beats; a sender whose spikes arrive in the quiet part is heard, one whose spikes arrive in the loud part is not.
+    zy = 1062.0
+    by = zy + 50.0
+    pl.label("Fig. 8.", (80, 1046), INK, 13, slip=0, bold=True)
+    pl.label("The quiet part lets spikes through.", (142, 1046), SOFT, 13, slip=0)
+    tt = np.linspace(0, 3.0, 300)
+    inh = 0.5 - 0.5 * np.cos(2 * np.pi * tt)
+    xs8 = sx + 10 + tt / 3.0 * (sw - 20)
+    pl.stroke(np.c_[xs8, by - 3 - inh * 38], INH, 0.95, 2.2)
+    pl.stroke([(sx, by), (sx + sw, by)], INK, 0.6, 1.2)
+    for cyc in range(3):
+        xq = sx + 10 + (cyc + 0.02) / 3.0 * (sw - 20)
+        pl.stroke([(xq, by + 6), (xq, by + 20)], EXC, 0.95, 2.2)
+        xl = sx + 10 + (cyc + 0.5) / 3.0 * (sw - 20)
+        pl.stroke([(xl, by + 6), (xl, by + 20)], GAMBOGE, 0.9, 1.8)
+    pl.label("inhibition", (sx + sw + 10, by - 24), INH, 13, "l", slip=0.55)
+    pl.label("heard", (sx + sw + 10, by + 4), EXC_INK, 13, "l", slip=0.55)
+    pl.label("shut out", (sx + sw + 10, by + 26), SOFT, 13, "l", slip=0.55)
     pl.keep_rect(120, 100, 1760, 460, 25)
     pl.keep_rect(1330, 620, 560, 520, 25)
     pl.keep_rect(380, 660, 760, 480, 25)
-    pl.keep_rect(70, 650, 400, 520, 25)
+    pl.keep_rect(70, 630, 400, 570, 25)
     return pl
 
 

@@ -9,13 +9,14 @@ extends RefCounted
 ##              the psychometric and reaction-time plots points; the run's length is whole trials of the engine's schedule
 ##   rhythm     p_gamma opens with its reference, the run finishes, and the lfp view draws the raster, the proxy, the spectrum (its peak in the gamma band) and both phase histograms
 ##   coincide   p_coincide opens with its reference, the run finishes, six epochs are published, and the sync view draws the raster, six bars and the correlograms of the three kinds
+##   gate       p_gate opens with its reference, the run finishes, six epochs (three per phase setting) and the gains of the senders are published, and the gate view draws the raster, six bars and the phase histogram
 ##   text       no player-facing string of the new content breaks the text rules (no "real X", no brand, no exclamation mark, no em dash; hints and verdicts carry no number)
 
 var app: Node
 var fails := 0
 var checks := 0
-const LEVELS := ["p_accumulate", "p_decide", "p_gamma", "p_coincide", "dx_p_decide", "dx_p_gamma"]
-const VIEWS := {"p_accumulate": "pools", "p_decide": "pools", "p_gamma": "lfp", "p_coincide": "sync", "dx_p_decide": "pools", "dx_p_gamma": "lfp"}
+const LEVELS := ["p_accumulate", "p_decide", "p_gamma", "p_coincide", "p_gate", "dx_p_decide", "dx_p_gamma"]
+const VIEWS := {"p_accumulate": "pools", "p_decide": "pools", "p_gamma": "lfp", "p_coincide": "sync", "p_gate": "gate", "dx_p_decide": "pools", "dx_p_gamma": "lfp"}
 
 static func run(app_: Node) -> void:
 	var t := PopulationsTest.new()
@@ -52,6 +53,7 @@ func _run(app_: Node) -> void:
 	await _lab()
 	await _rhythm()
 	await _coincide()
+	await _gate()
 	_text()
 	print("POPULATIONS %s (%d checks)" % ["OK" if fails == 0 else "FAILED: %d" % fails, checks])
 	app.get_tree().quit(0 if fails == 0 else 1)
@@ -73,15 +75,15 @@ func _campaign() -> void:
 		if not bool(n["installed"]): continue
 		ids.append(str(n["id"])); if bool(n["spine"]): spine.append(str(n["id"]))
 		parents[str(n["id"])] = str(n["parent"])
-	_check(ids == LEVELS, "the chapter has its six levels in order (got %s)" % str(ids))
-	_check(spine == ["p_accumulate", "p_decide", "p_gamma", "p_coincide"], "the spine is p_accumulate, p_decide, p_gamma, p_coincide (got %s)" % str(spine))
+	_check(ids == LEVELS, "the chapter has its seven levels in order (got %s)" % str(ids))
+	_check(spine == ["p_accumulate", "p_decide", "p_gamma", "p_coincide", "p_gate"], "the spine is p_accumulate, p_decide, p_gamma, p_coincide, p_gate (got %s)" % str(spine))
 	_check(str(parents.get("dx_p_decide", "")) == "p_decide" and str(parents.get("dx_p_gamma", "")) == "p_gamma", "the cases hang off their levels (got '%s', '%s')" % [str(parents.get("dx_p_decide", "")), str(parents.get("dx_p_gamma", ""))])
 	for id in LEVELS:
 		var d := Campaign.info(id)
 		_check(bool(d["ok"]) and d["chapter"] == "populations" and d["view"] == VIEWS[id], "%s is an engine level of chapter populations with the %s view (got %s, %s)" % [id, VIEWS[id], d["chapter"], d["view"]])
 	var kinds := {}
 	for id in LEVELS: kinds[id] = Campaign.info(id)["kind"]
-	_check(kinds == {"p_accumulate": "micro", "p_decide": "task", "p_gamma": "micro", "p_coincide": "micro", "dx_p_decide": "diagnosis", "dx_p_gamma": "diagnosis"}, "the kinds are micro, task, micro, micro and two diagnoses (got %s)" % str(kinds))
+	_check(kinds == {"p_accumulate": "micro", "p_decide": "task", "p_gamma": "micro", "p_coincide": "micro", "p_gate": "task", "dx_p_decide": "diagnosis", "dx_p_gamma": "diagnosis"}, "the kinds are micro, task, micro, micro, task and two diagnoses (got %s)" % str(kinds))
 	# opening: like the other Theory chapters, after the chapter I spine; then in order
 	_check(not Campaign.chapter_open("populations") and Campaign.chapter_lock_reason("populations").begins_with("Pass the"), "the chapter is closed before chapter I is passed (%s)" % Campaign.chapter_lock_reason("populations"))
 	_check(not Campaign.unlocked("p_accumulate"), "p_accumulate is locked with the chapter")
@@ -105,7 +107,12 @@ func _campaign() -> void:
 	for n in Campaign.needs("p_gamma"): gneeds[str(n["level"])] = n
 	_check(gneeds.has("r_oscillate") and str(gneeds["r_oscillate"]["concept"]) == "wilson_cowan", "p_gamma needs r_oscillate (got %s)" % str(gneeds.keys()))
 	Progress.record("p_gamma", 100.0, true, 3)
-	_check(Campaign.unlocked("p_coincide") and Campaign.unlocked("dx_p_gamma"), "passing p_gamma opens p_coincide and its case")
+	_check(Campaign.unlocked("p_coincide") and Campaign.unlocked("dx_p_gamma") and not Campaign.unlocked("p_gate"), "passing p_gamma opens p_coincide and its case; p_gate waits")
+	var tneeds := {}
+	for n in Campaign.needs("p_gate"): tneeds[str(n["level"])] = n
+	_check(tneeds.has("p_gamma") and tneeds.has("p_coincide") and str(tneeds["p_gamma"]["concept"]) == "gamma_loop" and str(tneeds["p_coincide"]["concept"]) == "coincidence" and not bool(tneeds["p_coincide"]["met"]), "p_gate needs p_gamma (gamma loop) and p_coincide (coincidence), the second not met yet (got %s)" % str(tneeds.keys()))
+	Progress.record("p_coincide", 100.0, true, 3)
+	_check(Campaign.unlocked("p_gate"), "passing p_coincide opens p_gate")
 	# the cards: title, brief, kind and the Needs chips on the map's side panel
 	_fresh()
 	for id in Campaign.spine_ids("invertebrates"): Progress.record(str(id), 100.0, true, 3)
@@ -119,7 +126,7 @@ func _campaign() -> void:
 		var d := Campaign.info(id); var lead := str(d["brief"]).substr(0, 40)
 		_check(txt.has(str(d["title"])), "the card of %s shows its title '%s'" % [id, d["title"]])
 		_check(txt.any(func(s): return str(s).contains(lead)), "the card of %s shows the start of its brief" % id)
-		_check(txt.any(func(s): return str(s).to_upper().contains("DIAGNOSIS" if id.begins_with("dx_") else ("TASK" if id == "p_decide" else "MICRO-PUZZLE"))), "the card of %s names its kind" % id)
+		_check(txt.any(func(s): return str(s).to_upper().contains("DIAGNOSIS" if id.begins_with("dx_") else ("TASK" if id == "p_decide" or id == "p_gate" else "MICRO-PUZZLE"))), "the card of %s names its kind" % id)
 		_check(txt.any(func(s): return str(s).to_upper().contains(str(VIEWS[id]).to_upper() + " VIEW")), "the card of %s names the %s view" % [id, VIEWS[id]])
 	ts.select_node("p_decide"); await _frames(3)
 	var nt: Array = _labels(ts.detail_box, [])
@@ -274,6 +281,30 @@ func _coincide() -> void:
 	lab.tele.running = false
 	if lab.tele.sim != null: lab.tele.sim.stop()
 
+func _gate() -> void:
+	var lab := await _open("p_gate", true)
+	_check(lab != null and lab.task_id == "p_gate" and lab.tele != null and lab.tele.sim != null, "the lab opens p_gate with its reference")
+	if lab == null: return
+	await _frames(4)
+	_check(int(GateView.last.get("cells_out", 0)) > 0 and int(GateView.last.get("bars", -1)) == 0, "before the run the gate view draws the receiver and no finished epoch (got %s)" % str(GateView.last))
+	_check(await _finish(lab, 600.0), "the p_gate run finishes")
+	var eps := GateView.epochs(lab.tele)
+	var sets := [0, 0]; var msgs := [0, 0, 0]
+	for e in eps: sets[int(e["setting"])] += 1; msgs[int(e["message"])] += 1
+	_check(eps.size() == 6 and sets == [3, 3] and msgs == [2, 2, 2], "six epochs, three of each phase setting, two of each message (got %s, %s)" % [str(sets), str(msgs)])
+	var g := GateView.gains(lab.tele)
+	_check(not g.is_empty() and float(g.get("own_a", 0.0)) > 5.0 and float(g.get("own_b", 99.0)) < 0.35 * float(g.get("own_a", 0.0)) and float(g.get("swap_b", 0.0)) > 5.0 and float(g.get("swap_a", 99.0)) < 0.35 * float(g.get("swap_b", 0.0)), "the gains show sender a heard at the player's phases and sender b heard when they are swapped (got %s)" % str(g))
+	var h := GateView.phase_hist(lab.tele)
+	_check(int(h.get("n", 0)) > 2000, "the receiver's spike-phase histogram holds spikes (got %s)" % str(h.get("n", 0)))
+	var L := GateView.last
+	_check(int(L.get("bars", 0)) == 6 and int(L.get("spikes_out", 0)) > 0 and int(L.get("hist_n", 0)) > 2000, "the gate view drew six bars, the receiver's raster and the phase histogram (got %s)" % str(L))
+	_check(bool(lab.tele.task.score().get("passed", false)), "the reference passes p_gate")
+	# the sensors carry a phase the player can set, and only these sensors do
+	var kinds := Circuits.task_channel_kinds("p_gate", lab.tele.task)
+	_check(kinds.has("free_phase") and (kinds["free_phase"] as Dictionary).has("sa") and (kinds["free_phase"] as Dictionary).has("sb") and not (kinds["free_phase"] as Dictionary).has("ref"), "sa and sb have a free phase, ref does not (got %s)" % str(kinds.get("free_phase", {})))
+	lab.tele.running = false
+	if lab.tele.sim != null: lab.tele.sim.stop()
+
 # ---------------------------------------------------------------------------------------------------- the text rules
 func _bad(s: String, what: String) -> void:
 	var low := s.to_lower()
@@ -285,7 +316,7 @@ func _text() -> void:
 	var cd := Campaign.chapter_def("populations")
 	texts["chapter title"] = str(cd["title"]); texts["chapter blurb"] = str(cd["blurb"])
 	for pl in Campaign.PLANNED["populations"]: texts["planned " + str(pl[0])] = str(pl[1])
-	for c in ["accumulation", "decision_network", "gamma_loop", "coincidence"]:
+	for c in ["accumulation", "decision_network", "gamma_loop", "coincidence", "phase_gating"]:
 		texts["concept " + c] = Campaign.concept_title(c) + ". " + Campaign.concept_blurb(c)
 		_check(Campaign.concept_blurb(c) != "" and Campaign.concept_title(c) != c, "the glossary has a card for %s" % c)
 	for id in LEVELS:

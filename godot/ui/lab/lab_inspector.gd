@@ -345,13 +345,13 @@ func inspect_proj(i: int, small: int) -> void:
 		var wiring := Circuits.proj_wiring(pr); var off := Circuits.segment_offset(pr)
 		var ch_id := Campaign.chapter_of(lab.task_id); var ring := ch_id == "fly_compass"; var mb := ch_id == "fly_mb"
 		var modes := [["all", "every pair"], ["segment", "neuron k to k"]]
-		if mb or ch_id == "rates" or ch_id == "memory": modes.append(["random", "random few inputs"])
+		if mb or ch_id == "rates" or ch_id == "memory" or ch_id == "populations": modes.append(["random", "random few inputs"])
 		wr.add_child(Kit.label("wiring", small, Kit.TEXT_SOFT))
 		wr.add_child(Kit.stepper(modes, wiring, func(m): Circuits.set_wiring(circuit, pr, str(m), 0, ring); lab._on_structure(); build(), 330.0 if not Layout.phone else 240.0, 18, 40.0))
 		if wiring == "segment":
 			wr.add_child(Kit.label("shift", small, Kit.TEXT_SOFT))
 			wr.add_child(Kit.stepper([[-2, "-2"], [-1, "-1"], [0, "0"], [1, "+1"], [2, "+2"]], str(off), func(o): Circuits.set_wiring(circuit, pr, "segment", int(o), ring); lab._on_structure(); build(), 64.0, 18, 40.0))
-		if wiring == "random": add(val_row("inputs per cell", 1.0, 100.0 if Campaign.chapter_of(lab.task_id) == "rates" else 12.0, 1.0, float(pr.get("indegree", 4)), "", func(x): pr["indegree"] = int(x); lab._on_structure(), 0))
+		if wiring == "random": add(val_row("inputs per cell", 1.0, 100.0 if Campaign.chapter_of(lab.task_id) in ["rates", "populations"] else 12.0, 1.0, float(pr.get("indegree", 4)), "", func(x): pr["indegree"] = int(x); lab._on_structure(), 0))
 		if wiring == "random": add(Kit.label("Random sparse wiring: each cell of %s listens to just this many cells of %s, picked at random (a fresh draw for every circuit seed)." % [post, pre], small, Kit.TEXT_SOFT, true))
 		else: add(Kit.label("Segment wiring connects neuron k of %s to neuron k%s of %s, one synapse per segment%s, instead of all %d x %d pairs." % [pre, ("" if off == 0 else " %+d" % off), post, ("; the ends of a ring are joined" if ring else ""), na, nb], small, Kit.TEXT_SOFT, true))
 	add(val_row("weight", 0.0, wmax, wmax / 200.0, absf(w), unit, func(x): Circuits.set_proj_weight(pr, x * (-1.0 if Circuits.proj_weight(pr) < 0.0 else 1.0)); lab._on_structure(), -1, true))
@@ -493,6 +493,12 @@ func inspect_channel(key: String, name: String, small: int) -> void:
 		var kind := str(ch.get("kind", "dc")); var unit := "pA" if kind == "dc" else "Hz"
 		if kind == "rate_drive": add(Kit.label("A rate drive: the level the task sets is written to the drive of the rate units it reaches (times the weight below).", small, Kit.TEXT_SOFT, true))
 		elif kind == "tuned_poisson": add(Kit.label("A tuned input: the task sets a stimulus angle, and each cell it reaches fires at a rate that depends on how far its preferred angle is from the stimulus.", small, Kit.TEXT_SOFT, true))
+		elif kind == "sinusoidal_poisson":
+			add(Kit.label("A rhythm input: a wave of spikes, each cell it reaches with a train of its own. The level sets its rate, its depth and its frequency.", small, Kit.TEXT_SOFT, true))
+			var free_phase := false
+			if tele.task != null: free_phase = (Circuits.task_channel_kinds(lab.task_id, tele.task)["free_phase"] as Dictionary).has(name)
+			if free_phase: add(val_row("phase", 0.0, 360.0, 1.0, float(ch.get("phase", 0.0)), "deg", func(x): ch["phase"] = x; lab._on_structure(), 0))
+			else: add(Kit.label("The level sets the phase of this rhythm.", small, Kit.TEXT_SOFT, true))
 		else:
 			add(Kit.stepper([["poisson", "Poisson spikes"], ["dc", "DC current"]], kind, func(k):
 				ch["kind"] = str(k); var tm0 := "iaf_psc_alpha"

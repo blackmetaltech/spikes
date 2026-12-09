@@ -316,6 +316,13 @@ func _skeleton(tid: String) -> Dictionary:
 				var kind: String = str((kinds["inputs"] as Dictionary).get(str(s), SENSOR_KIND.get(tid, "poisson")))
 				var tw: float = float((kinds["weights"] as Dictionary).get(str(s), 0.0))   # the task's own sensor weight (ChannelKind::weight), else the heuristic
 				var inp := {"name": str(s), "kind": kind, "targets": [], "weight": tw if tw > 0.0 else Circuits.input_weight("iaf_psc_alpha", kind), "value": 0.0}
+				if kind == "sinusoidal_poisson":   # a rhythm input has no value: rate, depth and frequency are the level's (copied from the reference so the card shows them), the phase starts at 0
+					inp.erase("value")
+					inp["rate"] = 0.0; inp["amplitude"] = 0.0; inp["freq_hz"] = 40.0; inp["phase"] = 0.0
+					for rch in Circuits.parse(Circuits.read_reference(Campaign.ref_path(tid))).get("inputs", []):
+						if str(rch.get("name", "")) == str(s):
+							for k in ["rate", "amplitude", "freq_hz"]:
+								if rch.has(k): inp[k] = rch[k]
 				if kind == "tuned_poisson":   # the tuning of the afferents (v0.6) is the level's: copy it from the reference circuit
 					for rch in Circuits.parse(Circuits.read_reference(Campaign.ref_path(tid))).get("inputs", []):
 						if str(rch.get("name", "")) == str(s):
