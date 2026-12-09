@@ -4,8 +4,8 @@
 // by an amount the level sets; motor 'in' reads the cells the sensor feeds and motor 'out' the cell that is to answer). Three kinds of epoch, two of each, in an order drawn from the episode seed:
 //   asynchronous  the trains are independent (synchrony 0)
 //   synchronous   pairs of trains share a fifth of their spikes (synchrony 0.2)
-//   jittered      the same shared spikes, each moved by a random time of about 20 ms (the synchrony is still there, in a coarser bin; the spikes no longer arrive together)
-// In all three the rate of every train is the same. The first 100 ms of an epoch are dropped; the rate of 'out' is read over the other 1400 ms of the two epochs of each kind (nine seconds in all: a synchronous input has fewer independent events, so its mean rate scatters by about 1 / sqrt(events), 6 percent over 2.8 s; shorter epochs would make the matched-rate check fail on the stimulus, not on the circuit).
+//   jittered      the same shared spikes, each copy moved by its own random time, a normal deviate with an SD of 20 ms (the synchrony is still there, in a coarser bin; the spikes no longer arrive together)
+// In all three the rate of every train is the same. The first 100 ms of an epoch are dropped; the rate of 'out' is read over the other 1400 ms of the two epochs of each kind (8.4 s in all, six epochs of 1.4 s: a synchronous input has fewer independent events, so its mean rate scatters by about 1 / sqrt(events), 6 percent over 2.8 s; shorter epochs would make the matched-rate check fail on the stimulus, not on the circuit).
 // SCORING (rates per cell; the rate of 'in' is per cell of the cells the sensor feeds)
 //   matched   the rate of 'in' in the synchronous and the jittered epochs is within 30 percent of its rate in the asynchronous epochs                 the same input rate for the three kinds
 //   answers   the cell fires on the synchronous input at at least a floor rate                                                                       it hears synchrony
@@ -15,7 +15,7 @@
 // It is published as the part "ratio" (capped) for the lab. The floor and the ceiling are the criteria.
 // MECHANISM (Engine::structure()): the sensor is a sync_poisson input and it feeds relay (parrot) cells only; the cell that 'out' reads is a spiking cell that the sensor does not feed, and at least
 // eight relay cells converge on it through excitatory connections (a detector is downstream of the inputs: cells that select before the relays would change the input rate, and one input cannot coincide with itself).
-// Biology: Konig, Engel and Singer 1996 (integrator or coincidence detector, by the integration interval); Kuhn, Aertsen and Rotter 2003 (rate and correlation, and the statistics of the input).
+// Biology: Konig, Engel and Singer 1996 (integrator or coincidence detector, by the integration interval); Kuhn, Aertsen and Rotter 2003 (the statistics of inputs with the same rates and correlations: they support the kind of input generator, not the detector result, which is this level's own).
 #include "pop_sync.h"
 
 namespace spike::tasks
@@ -175,12 +175,13 @@ Spec spec()
   i.default_model = "iaf_psc_exp";
   i.kinds = { { "spikes", in_kind( "sync_poisson", 0.0, 1.0 ) }, { "in", micro::rate() }, { "out", micro::rate() } };
   i.recipe = "Forty relay cells S (parrot_neuron), one train of the sensor each (the level sets 20 Hz per train), and ten detector cells D, iaf_psc_exp (C_m 250, tau_m 5, tau_syn_ex 2, E_L -70, V_th -55, V_reset -70, t_ref 2). "
-             "Each detector hears 32 of the relays (fixed in-degree), weight 185 pA, delay 1 ms. Six stretches of 1.5 s: independent trains, trains that share a fifth of their spikes, and the same shared spikes moved by about 20 ms. "
-             "The detectors fire about 8 times a second on the shared spikes, hardly ever on the independent trains, and about once a second on the moved ones.";
+             "Each detector hears 32 of the relays (fixed in-degree), weight 185 pA, delay 1 ms. Six stretches of 1.5 s: independent trains, trains that share a fifth of their spikes, and the same shared spikes, each copy moved by a normal deviate with an SD of 20 ms. "
+             "The detectors fire about 8 times a second on the shared spikes, hardly ever on the independent trains, and under 1 Hz on the moved ones.";
   i.note = { "Integrator or coincidence detector",
     "A cell can act as an integrator, adding up its input over a time as long as the gaps between spikes, or as a coincidence detector, whose short integration time lets it answer mainly input that "
     "arrives together. The same mean input rate can then give very different output, depending on how the spikes are spread in time. The synchronous input here is a statistical model: trains of the "
-    "same rate that share a fraction of their spikes. Recorded inputs have more structure than that, and the level does not say which mode cortical cells use.",
+    "same rate that share a fraction of their spikes. Recorded inputs have more structure than that, and the level does not say which mode cortical cells use. The integration interval depends on the synaptic time constants as well as on the membrane time constant. "
+    "The model of the input is of the kind that Kuhn and colleagues (2003) study; their paper is about the statistics of such inputs, not about this detector, whose result is the level's own.",
     "Konig P, Engel AK, Singer W (1996) Trends Neurosci 19:130-137, doi:10.1016/s0166-2236(96)80019-1; Kuhn A, Aertsen A, Rotter S (2003) Neural Comput 15:67-101, doi:10.1162/089976603321043702" };
   s.schedule = [ & ]( bool ) { return sched(); };
   s.stimuli = { { "spikes", { { "base_hz", kBaseHz }, { "jitter_ms", 0.0 } } } };
@@ -236,11 +237,11 @@ Spec spec()
     c.push_back( { "close", close, close ? 1.0 : 0.3, "The cell answers about as well when the shared spikes are spread out over some milliseconds. A coincidence detector hears only spikes that are close in time: its memory of an input has to be short." } );
   };
   s.ok_verdict = "The cell hears synchrony: it answers spikes that arrive together, stays silent on the same number of spikes arriving apart, and answers much less when the shared spikes are spread out.";
-  s.h1 = "A cell that forgets quickly adds up only spikes that come within a short time of each other. A cell that remembers long adds up everything.";
+  s.h1 = "A cell that forgets quickly adds up only spikes that come within a short time of each other. A cell that remembers longer also adds up spikes that are further apart: if its mean drive is high enough, it then answers the rate.";
   s.h2 = "Let the input cells converge on one cell with a short membrane time constant. Set the weights so that the mean input alone stays well under the threshold.";
   s.h2_target = "out";
   s.h3 = "If the cell never fires, make each input stronger. If it fires on asynchronous input too, make each input weaker, or the threshold higher, or the membrane time constant shorter. "
-         "If it answers the spread-out input as well as the synchronous input, shorten its membrane time constant. Raising the rate of the input is not a way out: the rates in the three kinds of stretch are the same.";
+         "If it answers the spread-out input as well as the synchronous input, shorten how long it remembers: its membrane time constant, and the decay time of its synapses too. Raising the rate of the input is not a way out: the rates in the three kinds of stretch are the same.";
   s.metric_name = "answer";
   s.metric_unit = "Hz";
   s.metric_lower = false;

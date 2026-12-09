@@ -156,6 +156,16 @@ Reading it:
 - **The design's expectation about the "high-gain integrator" did not hold in this form.** The design says such a cell keeps its response ratio near one. In these runs a slow cell with a modest mean drive is silent for both inputs, so the ratio is 0/0, not near one. A ratio near one (1.6 here) appears only for a cell that fires on the mean drive alone (14 mV of 15). So a response ratio cannot be the criterion on its own: with async 0.00 Hz it is infinite. **Recommendation for P3:** score the synchronous response above a floor (for example at least 3 Hz) and the asynchronous response below a ceiling (for example under 0.5 Hz) at matched input rate, and keep the ratio as a hint only. The two cheap circuits that must fail are then a slow cell (silent for both) and a mean-driven cell (fires for both).
 - **The jitter has a weak effect at 2 ms** (6.03 to 5.33 Hz). A larger jitter (10 ms or more) is needed to show that the answer needs the spikes to be close in time; the level should try it before it claims this.
 
+**The shipped level `p_coincide` [run].** The table above is for 100 relays, s = 0.1 and a jitter of 2 ms. The level has 40 relays, s = 0.2 and a jitter that is a normal deviate with an SD of 20 ms, drawn on its own for each copy of a shared spike; the detectors are `iaf_psc_exp` with `tau_m` 5 ms, 32 relays each at 185 pA; two epochs of each kind, 1.4 s analysed per epoch (8.4 s in all). Rates of the answering cell by kind, standard mode, seeds 1, 2, 3 and 101 (`spike-run --task p_coincide --seeds 1,2,3,101`):
+
+| kind | seed 1 | seed 2 | seed 3 | seed 101 |
+|---|---|---|---|---|
+| synchronous | 6.43 Hz | 9.50 | 6.82 | 8.86 |
+| jittered (SD 20 ms) | 0.46 | 0.14 | 0.46 | 0.68 |
+| independent | 0.00 | 0.11 | 0.04 | 0.00 |
+
+So the moved input gives under 1 Hz, and the jitter at 20 ms does what 2 ms did not: it takes the answer away.
+
 ### 6.3 Decision network (P2) [run]
 
 Source: `engine/tests/test_decision_feasibility.cpp` (about 5.5 s wall time for 60 trials and 45 s of model time, one thread; the same file with `key=value` arguments is the exploration tool). The levels `p_accumulate` and `p_decide` (`engine/src/tasks/`) run this network.

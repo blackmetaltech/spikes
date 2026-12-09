@@ -28,7 +28,7 @@ The Theory levels use the same [lab](how-to-read-the-lab.html) as the rest of th
 | Tuning dial, bars and curve | World panel of the Tuning levels | A dial for the stimulus shown, a bar per cell, a single cell's tuning curve, and a decoded-direction arrow. |
 | Population-vector readout | Output kind of `t_decode` | A motor channel that turns a ring of cells into one angle. |
 | Pool raster and ramp view | World panel of `p_accumulate` and `p_decide` | The spikes of the two pools of a decision, the rate of each pool against the bound, and across trials how often the choice was right and how long it took. |
-| LFP proxy and spectrum | World panel of `p_gamma` | A raster of the pyramidal cells over the interneurons for the last 400 ms, the band-passed rate of the pyramidal cells under it, and the spectrum of that rate with the gamma band shaded. |
+| LFP proxy and spectrum | World panel of `p_gamma` | A raster of the pyramidal cells over the interneurons for the last 400 ms, the rate of the pyramidal cells under it (an offline zero-phase band-pass filter), and the spectrum of that rate with the gamma band shaded. |
 | Spike-phase histogram | World panel of `p_gamma` | Where in the cycle of the rhythm the spikes of each group fall, with a locking value from 0 (no preference) to 1 (always at one phase). |
 | Shuffle-corrected cross-correlogram | World panel of `p_coincide` | How often two halves of the input fire within a few milliseconds of each other, with the count the rates alone would give subtracted. |
 | Gate view | World panel of `p_gate` | The reference rhythm and the two senders' waves, the receiver's spikes under them, the rate of the receiver in each epoch, how much each sender's message got through, and where in the reference cycle the receiver fires. |
@@ -399,11 +399,11 @@ A model of a decision circuit has one broken connection. The pools fire at modes
 
 ## A rhythm from a loop (`p_gamma`)
 
-**The idea.** Pyramidal cells excite fast interneurons, and the interneurons inhibit the pyramidal cells. A burst of pyramidal spikes calls up inhibition that shuts it off, and when the inhibition fades the next burst begins. The population has a rhythm although the drive is steady and every cell fires only now and then.
+**The idea.** Pyramidal cells excite fast interneurons, and the interneurons inhibit the pyramidal cells. A volley of pyramidal spikes calls up inhibition that shuts it off, and when the inhibition fades the next volley begins. The population has a rhythm although the drive is steady and every cell fires only now and then.
 
 **The goal.** The `drive` sensor is the same steady input on every cell. Build pyramidal cells and a smaller group of interneurons; `e` reads the first and `i` the second.
 
-**What the pass rule asks.** The spectrum of the pyramidal rate has a clear peak in the gamma band, 30 to 80 spikes a second. A single pyramidal cell fires only a few times a second, far slower than the rhythm, and at irregular intervals. Hardly any pyramidal cell is silent. The structure check reads the circuit: the input is steady, so the rhythm is not put in, and an excitatory-inhibitory-excitatory loop exists. Phase locking is not scored.
+**What the pass rule asks.** The spectrum of the pyramidal rate has a clear peak in the gamma band, here 30 to 80 spikes a second (conventions differ). A single pyramidal cell fires only a few times a second, far slower than the rhythm, and at irregular intervals. Hardly any pyramidal cell is silent. The structure check reads the circuit: the input is steady, so the rhythm is not put in, and an excitatory-inhibitory-excitatory loop exists. After the run the level switches off each link of the loop for a moment, and the rhythm has to go with either one: a group of cells that fire on a clock does not pass. Phase locking is not scored.
 
 **What is simplified.** The proxy for the field potential is the rate of the pyramidal spikes, so the locking of those same spikes to it is partly built in. What gamma is for is debated and the level does not say.
 
@@ -411,13 +411,13 @@ A model of a decision circuit has one broken connection. The pools fire at modes
 
 ### Stuck?
 
-A burst of pyramidal spikes can call up inhibition that shuts the burst off. Let the interneurons inhibit the pyramidal cells and each other, and give the drive to both groups.
+A volley of pyramidal spikes can call up inhibition that shuts the volley off. Let the interneurons inhibit the pyramidal cells and each other, and give the drive to both groups.
 
 ## Spikes that arrive together (`p_coincide`)
 
 **The idea.** A cell with a short memory and a threshold above its average input answers spikes that arrive at once, and not the same number of spikes spread out in time.
 
-**The goal.** Six stretches of 1.5 seconds. In some the input trains are independent, in some they share spikes, in some the shared spikes are moved by about 20 milliseconds. Every train has the same rate. Build input cells that pass the spikes on and one cell that listens to them.
+**The goal.** Six stretches of 1.5 seconds. In some the input trains are independent, in some they share spikes, in some each copy of a shared spike is moved by a random time with a spread of about 20 milliseconds. Every train has the same rate. Build input cells that pass the spikes on and one cell that listens to them.
 
 **What the pass rule asks.** The cell answers the shared spikes at a clear rate, stays almost silent on independent trains, and answers far less when the shared spikes are spread out. The ratio of the two responses is shown and never scored. The structure check refuses a sensor wired straight to the cell that answers.
 
@@ -427,7 +427,7 @@ A burst of pyramidal spikes can call up inhibition that shuts the burst off. Let
 
 ### Stuck?
 
-A cell that adds up everything it hears answers the rate, which is the same in every stretch. Make it forget quickly and set its threshold above what the average rate brings.
+A cell that adds up spikes from far apart, and whose average input reaches its threshold, answers the rate, which is the same in every stretch. Make it forget quickly and set its threshold above what the average rate brings.
 
 ## The rhythm that is gone (`dx_p_gamma`)
 
