@@ -224,7 +224,6 @@ static func _plot(c: Control, P: Rect2, pts: Array, slots: Array, ytop: String, 
 	if chance:
 		var yy := P.end.y - P.size.y * 0.5
 		Gfx.dashed(c, PackedVector2Array([Vector2(P.position.x, yy), Vector2(P.end.x, yy)]), Color(Kit.INK, 0.5), 1.0, 5.0, 4.0)
-		c.draw_string(Fonts.regular, Vector2(P.end.x - 4.0 - P.size.x * 0.6, yy - 3.0), "chance", HORIZONTAL_ALIGNMENT_RIGHT, P.size.x * 0.6, tf, Kit.TEXT_SOFT)
 	var hw := Fonts.regular.get_string_size(ytop, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x   # the scale of the top edge, at the right end of the title line (the points may reach the top)
 	if title_w + hw + 12.0 < P.size.x: c.draw_string(Fonts.regular, Vector2(P.end.x - hw, P.position.y - 4.0), ytop, HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
 	else:   # no room on the title line: the scale goes inside the frame at the top right (the reaction curve falls, so the corner is free), on a paper halo (the points are drawn over it)
@@ -240,13 +239,26 @@ static func _plot(c: Control, P: Rect2, pts: Array, slots: Array, ytop: String, 
 	for q in pts:
 		var k := _slot_of(slots, float(q["c"])) if not slots.is_empty() else placed.size()
 		var x := P.position.x + P.size.x * (float(k) + 0.5) / float(ns)
-		var y := P.end.y - 7.0 - (P.size.y - 14.0) * clampf(float(q["y"]), 0.0, 1.0)   # a little room inside the frame at both ends
+		var top_room := 14.0 if Kit.vh < 900.0 and not compact else 7.0   # a short window (1280x800): room above the top point for its count, beside it, clear of the line and of "chance"
+		var y := P.end.y - 7.0 - (P.size.y - 7.0 - top_room) * clampf(float(q["y"]), 0.0, 1.0)   # a little room inside the frame at both ends
 		placed.append(k); line.append(Vector2(x, y)); at[k] = true
 		if slots.is_empty(): c.draw_string(Fonts.regular, Vector2(x - 24.0, P.end.y + float(tf) + 5.0), pct(float(q["c"])), HORIZONTAL_ALIGNMENT_CENTER, 48.0, tf, Kit.TEXT_SOFT)
 	for k in slots.size():   # the coherences the run still has to show: a faint hollow marker on the axis, so the frame is not empty
 		if at.has(k): continue
 		var x := P.position.x + P.size.x * (float(k) + 0.5) / float(ns)
 		c.draw_arc(Vector2(x, P.end.y - 7.0), 4.5, 0.0, TAU, 16, Color(Kit.INK, 0.35), 1.2, true)
+	var chance_y := P.end.y - P.size.y * 0.5
+	var chance_w := Fonts.regular.get_string_size("chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x
+	var chance_r := Rect2(P.end.x - 4.0 - chance_w, chance_y - 3.0 - float(tf), chance_w, float(tf) + 2.0)   # the word sits at the right end of the dashed line, or at the left end when the line of points runs through it
+	if chance and line.size() > 1:
+		var left := Rect2(P.position.x + 4.0, chance_r.position.y, chance_w, chance_r.size.y); var cr := 0.0; var cl := 0.0
+		for j in line.size() - 1:
+			for u in 13:
+				var q := line[j].lerp(line[j + 1], float(u) / 12.0)
+				if chance_r.grow(3.0).has_point(q): cr += 1.0
+				if left.grow(3.0).has_point(q): cl += 1.0
+		if cl < cr: chance_r = left
+	if chance and pts.is_empty(): c.draw_string(Fonts.regular, chance_r.position + Vector2(0.0, chance_r.size.y - 2.0), "chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
 	if pts.is_empty():
 		var msg := Kit.fit_words(Gfx.serif_italic(), empty_msg, P.size.x - 12.0, tf)
 		c.draw_string(Gfx.serif_italic(), Vector2(P.position.x + 6.0, P.get_center().y), msg, HORIZONTAL_ALIGNMENT_LEFT, P.size.x - 12.0, tf, Kit.TEXT_SOFT)
@@ -255,7 +267,9 @@ static func _plot(c: Control, P: Rect2, pts: Array, slots: Array, ytop: String, 
 	for k in line.size():
 		c.draw_circle(line[k], 5.0, Kit.GAMBOGE); c.draw_arc(line[k], 5.0, 0.0, TAU, 20, Kit.INK, 1.2, true)
 	var taken := []   # the label rectangles already placed
-	var chance_y := P.end.y - P.size.y * 0.5
+	if chance:
+		taken.append(chance_r)
+		c.draw_string(Fonts.regular, chance_r.position + Vector2(0.0, chance_r.size.y - 2.0), "chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf, Kit.TEXT_SOFT)
 	if chance: taken.append(Rect2(P.end.x - 4.0 - Fonts.regular.get_string_size("chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x, chance_y - 3.0 - float(tf), Fonts.regular.get_string_size("chance", HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x, float(tf) + 2.0))   # the word "chance" is in the way too
 	for k in (0 if compact else line.size()):   # the label goes to the side of the point where the line is not (above, left or right of it, else under it)
 		var txt := str(pts[k]["label"])
