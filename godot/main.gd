@@ -516,6 +516,12 @@ func _task_checks() -> void:
 		for ch in (c["inputs"] as Array) + (c["outputs"] as Array):
 			if str(ch.get("kind", "")) in ["rate_drive", "rate_value"] and rid == null: rid = Circuits.add_neuron(c, "threshold_lin_rate_ipn", 0, Vector2(300, 200), "E")
 		for ch in c["inputs"]: (ch["targets"] as Array).append(rid if str(ch.get("kind", "")) == "rate_drive" else nid)
+		# Populations: an evidence input has two streams, and stream B needs its own cell (a cell cannot be in both)
+		var nid_b = null
+		for ch in c["inputs"]:
+			if str(ch.get("kind", "")) != "evidence_poisson": continue
+			if nid_b == null: nid_b = Circuits.add_neuron(c, "iaf_psc_alpha", 0, Vector2(250, 260), "E")
+			ch["targets_b"] = [nid_b]
 		for ch in c["outputs"]: (ch["neurons"] as Array).append({"pop": rid if str(ch.get("kind", "")) == "rate_value" else nid})
 		var sim = ClassDB.instantiate("SpikeSim")
 		var loaded: bool = sim.load_circuit(Circuits.to_json(Telemetry.sanitized(c)))
