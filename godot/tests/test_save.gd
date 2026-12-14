@@ -354,6 +354,36 @@ func _zip() -> void:
 		z.start_file(case[0]); z.write_file(str(case[1]).to_utf8_buffer()); z.close_file(); z.close()
 		_check(SaveIO.import_zip(bp) != "", "a bad save zip (%s) was imported" % case[0])
 	_check(SaveIO.import_zip(ProjectSettings.globalize_path("user://nothing.zip")) != "", "a missing zip was imported")
+	# the export is the kit's .bmsave: BmSave reads it, and a file from the older zip format (spike-save.json) still imports
+	var bi: Dictionary = BmSave.inspect(zp)
+	_check(bool(bi.ok) and str(bi.manifest.get("game", "")) == "spike" and bi.files.has("progress.cfg") and bi.files.has("circuits/reflex/slot_B.json"), "the export is not a valid .bmsave (%s)" % str(bi.message))
+	_check(not FileAccess.file_exists(zp + ".part"), "the export left its .part file")
+	var legacy := ProjectSettings.globalize_path("user://t_old.zip")
+	var lz := ZIPPacker.new(); lz.open(legacy)
+	lz.start_file(SaveIO.MANIFEST); lz.write_file(JSON.stringify({"format": "spike-save-1", "save_version": 1}).to_utf8_buffer()); lz.close_file()
+	lz.start_file("progress.cfg"); lz.write_file(bi.files["progress.cfg"]); lz.close_file(); lz.close()
+	Progress.reset()
+	_check(SaveIO.import_zip(legacy) == "", "the older zip format no longer imports")
+	Progress.reload(); _check(bool(Progress.best("reflex")["passed"]), "the older zip format did not restore progress")
+	# bad .bmsave files are refused whole: wrong game, a changed byte, a future save, a damaged progress file, an unsafe name
+	var mk := func(manifest_patch: Dictionary, name: String, content: String, lie_sum := false) -> String:
+		var data := content.to_utf8_buffer()
+		var hc := HashingContext.new(); hc.start(HashingContext.HASH_SHA256); hc.update(data)
+		var man := {"format": 1, "game": "spike", "title": "Spike", "save_version": 1, "files": {name: {"sha256": "00" if lie_sum else hc.finish().hex_encode(), "size": data.size()}}}
+		man.merge(manifest_patch, true)
+		var bp := ProjectSettings.globalize_path("user://t_bad.bmsave")
+		var bz := ZIPPacker.new(); bz.open(bp)
+		bz.start_file("manifest.json"); bz.write_file(JSON.stringify(man).to_utf8_buffer()); bz.close_file()
+		bz.start_file("files/" + name); bz.write_file(data); bz.close_file(); bz.close()
+		return SaveIO.import_zip(bp)
+	var good_prog := FileAccess.get_file_as_string("user://progress.cfg")
+	_check(mk.call({}, "progress.cfg", good_prog) == "", "a good hand-made .bmsave was refused")
+	_check(mk.call({"game": "other"}, "progress.cfg", good_prog) != "", "a .bmsave of another game was imported")
+	_check(mk.call({}, "progress.cfg", good_prog, true) != "", "a .bmsave with a wrong checksum was imported")
+	_check(mk.call({"save_version": 99}, "progress.cfg", good_prog) != "", "a .bmsave from a newer game was imported")
+	_check(mk.call({}, "progress.cfg", "[best]\n\nreflex={") != "", "a .bmsave with a damaged progress file was imported")
+	_check(mk.call({}, "../evil.cfg", "x") != "", "a .bmsave with an unsafe name was imported")
+	_check(mk.call({}, "bm/snapshots/x.cfg", "x") == "" and not _exists("bm/snapshots/x.cfg"), "a file this game does not keep was written from a .bmsave")
 
 func _scale() -> void:
 	var win := root

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **BLACKMETAL kit** (`godot/addons/blackmetal`, autoload `BM`): the launch screen, the launcher's `--bm-*` / `BLACKMETAL_PROFILE` settings, and automatic verified snapshots in `user://bm`. `SaveIO` stays the one writer of the save. Export save now writes the kit's `.bmsave` (manifest with checksums, `files/<path>`), Import save reads `.bmsave` and the older `spike-save.json` zip, and a new `BmGate` autoload keeps BM quiet in every run where `SaveIO.enabled()` is false.
+
 ## [0.6.1] - 2026-12-10 — Populations
 
 One new chapter in the Theory wing: Populations (five levels and two diagnosis cases, 94 levels in all).

@@ -127,14 +127,14 @@ func _say(msg: String) -> void:
 func _export_save() -> void:
 	var dir := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 	if dir == "" or not DirAccess.dir_exists_absolute(dir): dir = ProjectSettings.globalize_path("user://")
-	var path := dir.path_join("spike-save-%s.zip" % Time.get_datetime_string_from_system().replace(":", "").replace("-", ""))
+	var path := dir.path_join("spike-save-%s.bmsave" % Time.get_datetime_string_from_system().replace(":", "").replace("-", ""))
 	var err := SaveIO.export_zip(path)
 	_say(("Saved to " + path) if err == "" else "Could not export: " + err)
 
 func _import_dialog() -> void:
 	if _import_dlg == null:
 		_import_dlg = FileDialog.new(); Kit.ident(_import_dlg, "ImportDlg"); _import_dlg.access = FileDialog.ACCESS_FILESYSTEM; _import_dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-		_import_dlg.filters = PackedStringArray(["*.zip ; Spike save"]); _import_dlg.title = "Import save"; add_child(_import_dlg)
+		_import_dlg.filters = PackedStringArray(["*.bmsave,*.zip ; Spike save"]); _import_dlg.title = "Import save"; add_child(_import_dlg)
 		_import_dlg.file_selected.connect(func(p): ConfirmCard.ask(self, "Replace your save?", "Progress, settings, goals, the play log and circuits are replaced by the ones in %s. The files they replace keep their backups." % p.get_file(), "Import", func(): _do_import(p), true))
 	_import_dlg.popup_centered_clamped(Vector2i(900, 560), 0.9)
 

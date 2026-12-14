@@ -11,6 +11,11 @@ config/description="Spike: grow a nervous system. Wire spiking neurons into circ
 boot_splash/bg_color=Color(0.937, 0.902, 0.831, 1)
 boot_splash/show_image=false
 
+[autoload]
+
+BmGate="*res://game/bm_gate.gd"
+BM="*res://addons/blackmetal/bm.gd"
+
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080

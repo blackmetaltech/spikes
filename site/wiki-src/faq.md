@@ -103,7 +103,7 @@ Settings, Game tab, **Reset progress**. A card asks first. Every star, score and
 
 ### How do I move my save to another computer?
 
-Settings, Game tab, **Export save** writes one zip (`spike-save-<time>.zip`, in your Documents folder) with your progress, settings, pinned goals, play log, circuit autosaves and solution slots. On the other machine use **Import save** and pick the zip. The game checks every file first. If one is bad, nothing is imported and the message says why.
+Settings, Game tab, **Export save** writes one zip (`spike-save-<time>.bmsave`, in your Documents folder) with your progress, settings, pinned goals, play log, circuit autosaves and solution slots. On the other machine use **Import save** and pick the zip. The game checks every file first. If one is bad, nothing is imported and the message says why.
 
 ### The game says my save was damaged.
 
