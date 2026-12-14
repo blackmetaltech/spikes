@@ -28,6 +28,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #ifdef __APPLE__
+#include <TargetConditionals.h>  // TARGET_OS_IPHONE
 #include <mach-o/dyld.h>  // _NSGetExecutablePath
 #include <crt_externs.h>  // _NSGetEnviron
 #endif
@@ -609,6 +610,12 @@ long headless_start( const std::string& task_id, const std::string& circuit_json
     err = "circuit_seeds must be empty, one value, or one per seed";
     return 0;
   }
+#if defined( __ANDROID__ ) || ( defined( __APPLE__ ) && defined( TARGET_OS_IPHONE ) && TARGET_OS_IPHONE )
+  // Phones and tablets never start a helper process (iOS has no fork or exec; the Android package ships no spike-run). The game checks
+  // Platform.inproc() first and runs the check in its own process (godot/game/inproc_check.gd); this is the net for a caller that did not.
+  err = "spike-run is not started on this platform: run the check in-process (InProcCheck)";
+  return 0;
+#endif
   std::string runner, tried;
   {
     std::lock_guard< std::mutex > l( g_mu );

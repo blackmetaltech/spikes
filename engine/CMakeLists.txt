@@ -3,7 +3,10 @@
 #   spike::engine  the engine (+ every .cpp in src/tasks, src/analysis and src/body, picked up by glob)
 #   spike-run      CLI: spike-run <circuit.json> <ms> [--threads n]
 set(NEST_SRC "${CMAKE_SOURCE_DIR}/third_party/nest-simulator")
-set(NEST_BLD "${CMAKE_SOURCE_DIR}/third_party/nest-build")
+# a cross build (scripts/build-android.sh) points this at its own NEST tree: -DNEST_BLD=<dir>
+if(NOT NEST_BLD)
+  set(NEST_BLD "${CMAKE_SOURCE_DIR}/third_party/nest-build")
+endif()
 
 set(NEST_LIBS "")
 foreach(l models/libmodels.a nestkernel/libnestkernel.a libnestutil/libnestutil.a)

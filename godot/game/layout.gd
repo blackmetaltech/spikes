@@ -19,15 +19,15 @@ const REF_SHORT := {"desktop": 1080.0, "handheld": 800.0, "phone": 390.0}
 
 ## Desktop and handheld both stretch at least up to their target; phones may shrink below 1.0 (the target is a logical short side).
 
-static func is_mobile() -> bool: return OS.has_feature("android") or OS.has_feature("ios")
+## A phone or tablet: Android or iOS, or a desktop imitating one (BM_FORCE_MOBILE=1|phone|tablet, the kit's switch, to look at the layouts without a device).
+static func is_mobile() -> bool: return Platform.mobile()
 
 static func detect(win: Window) -> String:
 	var forced := OS.get_environment("SP_LAYOUT") if OS.has_environment("SP_LAYOUT") else Settings.layout
 	if forced in KINDS: return forced
 	var sz := Vector2(win.size); var short := minf(sz.x, sz.y); var long_ := maxf(sz.x, sz.y)
-	if is_mobile():
-		var dpi := float(maxi(DisplayServer.screen_get_dpi(), 120))
-		return "phone" if short / dpi < 3.6 else "handheld"
+	if is_mobile():   # the kit's form(): a phone below 600 dp on its shorter side, else a tablet (laid out as handheld: bigger targets, two columns)
+		return "phone" if Platform.form() == "phone" else "handheld"
 	if Settings.deck: return "handheld"
 	if short < 600.0 or sz.x < 820.0 or sz.y > sz.x * 1.3: return "phone"
 	if long_ < 1500.0 and short < 900.0: return "handheld"
@@ -62,7 +62,19 @@ static var touch: bool:
 	get: return is_mobile() or kind == "phone" or DisplayServer.is_touchscreen_available()
 
 ## Minimum touch target in logical px (about 7 mm).
-static func tap() -> float: return 52.0 if kind == "phone" else (46.0 if kind == "handheld" else 0.0)
+## On a phone or tablet at least 48 dp, in logical px (Platform.dp() is the logical px of one dp through the stretch).
+static func tap() -> float:
+	var base := 52.0 if kind == "phone" else (46.0 if kind == "handheld" else 0.0)
+	return maxf(base, 48.0 * Platform.dp()) if is_mobile() else base
+
+## What the notch, rounded corners and system bars cover: {left, top, right, bottom} in logical px (all 0 on a desktop and when the kit cannot tell).
+static func safe() -> Dictionary: return Platform.safe_margins() if is_mobile() else {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+
+## Keep a full-rect container inside the safe area: its offsets are the insets. Backgrounds painted by the window itself (the clear colour) run under the cutouts.
+static func inset(c: Control) -> void:
+	var m := safe()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.offset_left = float(m["left"]); c.offset_top = float(m["top"]); c.offset_right = -float(m["right"]); c.offset_bottom = -float(m["bottom"])
 
 ## Clamp a design width (px at 1080p) to the visible logical width.
 static func fit(w: float, root: Node) -> float:

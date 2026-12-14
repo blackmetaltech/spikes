@@ -54,7 +54,9 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Kit.BENCH)
 	ui = CanvasLayer.new(); ui.layer = 10; add_child(ui)
 	root = Control.new(); root.name = "Root"; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = Kit.make_theme(); ui.add_child(root)
-	holder = Control.new(); holder.name = "Screens"; holder.set_anchors_preset(Control.PRESET_FULL_RECT); holder.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(holder)
+	holder = Control.new(); holder.name = "Screens"; Layout.inset(holder); holder.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(holder)   # the screens sit inside the notch and system bars; the clear colour (the bench) runs under them
+	if Platform.bm() != null: Platform.bm().connect("back_requested", _on_back_requested)   # Android's Back, when no kit panel took it
+	if Platform.bm() != null: Platform.bm().connect("focus_lost", _on_focus_lost)
 	tutorial = Tutorial.new(); tutorial.app = self; root.add_child(tutorial)
 	pad = Pad.new(); pad.app = self; add_child(pad)
 	_update_metrics()
@@ -112,7 +114,7 @@ func flush_all() -> void:
 	SaveIO.log_line("closing")
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED: flush_all()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: flush_all()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: Settings.focused = false; Settings.apply_fps()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: Settings.focused = true; Settings.idle = false; Settings.apply_fps()
 
@@ -133,6 +135,7 @@ func _run_playing() -> bool:
 # ---------- layout ----------
 func _on_resized() -> void:
 	var was := Layout.kind
+	Layout.inset(holder)   # a phone turned: the notch moved
 	get_window().content_scale_factor = Settings.effective_ui_scale(get_window())
 	_update_metrics()
 	if was != Layout.kind: call_deferred("relayout")
@@ -144,6 +147,7 @@ func _update_metrics() -> void:
 ## Re-apply the content scale and rebuild the open screen (the layout class, UI scale or text size changed).
 func relayout() -> void:
 	get_window().content_scale_factor = Settings.effective_ui_scale(get_window())
+	Layout.inset(holder)
 	Layout.update(get_window()); _kind = Layout.kind
 	_update_metrics()
 	if screen != null and is_instance_valid(screen): screen.refresh(); if Kit.pad_mode: pad.ensure_focus(true)
@@ -181,14 +185,28 @@ func _focus_new() -> void:
 func hint_refresh() -> void:
 	if pad != null and pad.hint != null: pad.hint.visible = pad.active and show_hint()
 
-## B / Esc: let the screen handle it, else go to the screen it came from.
-func back() -> void:
-	if ConfirmCard.dismiss(): return
-	if tutorial != null and tutorial.on_back(): return   # Esc / B always leaves the tutorial or the mode picker
-	if screen != null and screen.on_back(): return
-	if cur == "analysis": open_lab(analysis_task, false, true); return
-	if origin.has(cur) and SCREENS.has(origin[cur]) and origin[cur] != cur: show_screen(origin[cur], true); return
-	if BACK_TO.has(cur): show_screen(BACK_TO[cur], true)
+## B / Esc: let the screen handle it, else go to the screen it came from. False when there was nowhere to go (the title).
+func back() -> bool:
+	if ConfirmCard.dismiss(): return true
+	if tutorial != null and tutorial.on_back(): return true   # Esc / B always leaves the tutorial or the mode picker
+	if screen != null and screen.on_back(): return true
+	if cur == "analysis": open_lab(analysis_task, false, true); return true
+	if origin.has(cur) and SCREENS.has(origin[cur]) and origin[cur] != cur: show_screen(origin[cur], true); return true
+	if BACK_TO.has(cur): show_screen(BACK_TO[cur], true); return true
+	return false
+
+## Android's Back means what B and Esc mean; on the title, where there is nowhere to go, it asks before leaving (the kit never quits for it).
+func _on_back_requested() -> void:
+	if back() or cur != "title" or screen == null: return
+	ConfirmCard.ask(screen, "Leave Spike?", "Your progress and the circuit on the bench are saved.", "Leave", quit_game)
+
+## The phone's app went to the background (focus out and pause are one event): write what is only in memory, and stop a run that nobody is watching.
+## A desktop's alt-tab is not a reason to do either.
+func _on_focus_lost() -> void:
+	if not Platform.mobile(): return
+	var lab := screen as LabScreen if screen is LabScreen else null
+	if lab != null and lab.tele != null and lab.tele.sim != null and lab.tele.running and not lab.tele.finished: lab._toggle_run()
+	flush_all()
 
 ## Open the lab on a task ("" = free run), empty bench or with the reference circuit.
 func open_lab(task: String, reference := false, back_nav := false) -> void:
@@ -214,13 +232,15 @@ func _show_notice(msg: String) -> void:
 		_notice_box.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL_HI, Kit.RED, 2, 12, 14, true))
 		var l := Kit.label("", 17, Kit.TEXT, true); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.name = "Msg"; _notice_box.add_child(l)
 		ui.add_child(_notice_box); _notice_box.z_index = 200
-		_notice_box.set_anchors_preset(Control.PRESET_TOP_WIDE); _notice_box.offset_left = 120.0; _notice_box.offset_right = -120.0; _notice_box.offset_top = 10.0
+		var sm := Layout.safe()
+		_notice_box.set_anchors_preset(Control.PRESET_TOP_WIDE); _notice_box.offset_left = 120.0 if not Layout.touch else 12.0 + float(sm["left"]); _notice_box.offset_right = -120.0 if not Layout.touch else -12.0 - float(sm["right"]); _notice_box.offset_top = 10.0 + float(sm["top"])
 	(_notice_box.get_node("Msg") as Label).text = msg; _notice_box.visible = true
 	get_tree().create_timer(20.0).timeout.connect(func(): if _notice_box != null and is_instance_valid(_notice_box): _notice_box.visible = false)
 
 ## CHECK runs the bundled spike-run next to the game. A zip that lost its executable bit (some unzippers, some file managers) would make Check fail with no hint:
 ## set the bit when we can, say so plainly when we cannot. Returns "" or the message.
 func _ensure_runner_exec() -> String:
+	if Platform.inproc(): return ""   # a phone never starts spike-run
 	if OS.has_feature("windows"): return ""   # no execute bit on Windows; the runner is spike-run.exe beside Spike.exe
 	for p in [OS.get_executable_path().get_base_dir().path_join("spike-run"), OS.get_executable_path().get_base_dir().path_join("../Frameworks/spike-run"), ProjectSettings.globalize_path("res://bin/spike-run")]:
 		if not FileAccess.file_exists(p): continue

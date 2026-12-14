@@ -8,6 +8,7 @@ var hint_panel: HintPanel = null
 var hint_open := false
 var _check_task = null             # instant check: the task handle that owns the async job
 var _check_job := 0
+var _inproc: InProcCheck = null     # the check on phones and tablets (Platform.inproc()): inside this process, on the engine the live view gave up
 var checks_done := 0                # results shown so far (the tutorial's Check step counts them: a quick check can finish within one slow frame)
 var _check_t0 := 0
 var _check_worlds := 1             # how many worlds the running check covers (5, or 1 for a challenge variant)
@@ -159,8 +160,9 @@ func check_start() -> void:
 	if tid == "" or tele == null or tele.task == null or _check_job != 0: return
 	if Circuits.neuron_count(lab.circuit) == 0 or tele.wiring_issue() != "": lab._banner_raw(tele.wiring_issue() if tele != null and tele.wiring_issue() != "" else "Add a neuron first."); return
 	# CHECK runs the task's quick episode (Task::quick_duration_ms, the same rules on a shorter run; tasks without one run their full episode). Older extensions fall back to the full run.
+	var inproc := Platform.inproc()   # a phone or tablet never starts spike-run: the check runs in this process
 	var quick := ClassDB.class_has_method("SpikeTask", "score_headless_quick_async")
-	if not quick and not ClassDB.class_has_method("SpikeTask", "score_headless_async"):
+	if not inproc and not quick and not ClassDB.class_has_method("SpikeTask", "score_headless_async"):
 		lab.celebration.toast("Instant check is not in this build", "Rebuild the extension (scripts/build-gd.sh) to get headless scoring.", Kit.RED, 4.0); return
 	_check_task = Campaign.make(tid)
 	if _check_task == null: return
@@ -170,8 +172,20 @@ func check_start() -> void:
 	_check_worlds = 1 if lab.variant != "" else (lab.TEST_SEEDS as Array).size()
 	var seeds := PackedInt64Array(lab.TEST_SEEDS) if _check_worlds > 1 else PackedInt64Array([cseed])
 	var pin := -1 if _check_worlds > 1 else cseed
-	_check_job = int(_check_task.score_headless_quick_async(cj, seeds, lab.mode, lab.variant, pin)) if quick \
-		else int(_check_task.score_headless_async(cj, seeds, lab.mode, lab.variant, pin))
+	if inproc:
+		if tele.sim != null: tele.sim.stop()   # the engine is one per process: the live view gives it up until the check is done (check_poll reloads it)
+		tele.running = false
+		_inproc = InProcCheck.new()
+		_check_job = 1 if _inproc.begin(tid, cj, Array(seeds), lab.mode, lab.variant, pin) else 0
+		if _check_job == 0:
+			var why := _inproc.failed
+			_inproc = null; _check_task = null; lab._reload()
+			lab.celebration.toast("Check could not start", why, Kit.RED, 4.0)
+			return
+		_check_task = _inproc
+	else:
+		_check_job = int(_check_task.score_headless_quick_async(cj, seeds, lab.mode, lab.variant, pin)) if quick \
+			else int(_check_task.score_headless_async(cj, seeds, lab.mode, lab.variant, pin))
 	_check_t0 = Time.get_ticks_msec()
 	_check_snap = {"fp": Circuits.fingerprint(lab.circuit), "ref": lab._is_reference(), "n": Circuits.neuron_count(lab.circuit)}   # what was checked: a result for another bench is dropped
 	if _check_job == 0: _check_task = null; lab.celebration.toast("Check could not start", "The headless scorer refused the circuit.", Kit.RED, 4.0); return
@@ -180,11 +194,17 @@ func check_start() -> void:
 	Playlog.event("check", {"task": tid})
 
 ## Stop a running instant check (leaving the lab, or a new check): the worker process is killed when the extension can, else the result is just dropped.
-func check_cancel() -> void:
-	if _check_job != 0 and _check_task != null:
+func check_cancel(reload := true) -> void:
+	var was_inproc := _inproc != null
+	if was_inproc: _inproc.cancel(); _inproc = null
+	elif _check_job != 0 and _check_task != null:
 		if _check_task.has_method("headless_cancel") or ClassDB.class_has_method("SpikeTask", "headless_cancel"): _check_task.call("headless_cancel", _check_job)
 	_check_job = 0; _check_task = null; _check_snap = {}
 	_check_button_reset()
+	if was_inproc and reload and lab != null and is_instance_valid(lab) and lab.is_inside_tree(): lab._reload()   # the live view takes the engine back
+
+## An in-process check is running: it owns the engine, so the live view must not step or reload it (anything that does cancels the check).
+func inproc_busy() -> bool: return _inproc != null
 
 func _check_button_reset() -> void:
 	check_progress(false)
@@ -193,6 +213,7 @@ func _check_button_reset() -> void:
 
 ## A check that has not answered after this long is killed (a stalled model never finishes; the button must not stay disabled for ever).
 const CHECK_TIMEOUT_MS := 60000
+const CHECK_TIMEOUT_INPROC_MS := 240000   # in the game's own process on a phone: slices of a frame, no stalled child to kill, a slower CPU
 
 ## While the async check runs: a card under the header with the seed count and the elapsed time (the worker reports no finer progress than done / not done).
 func check_progress(on: bool) -> void:
@@ -209,13 +230,15 @@ func check_progress(on: bool) -> void:
 
 func check_poll() -> void:
 	if _check_job == 0 or _check_task == null: return
-	if Time.get_ticks_msec() - _check_t0 > CHECK_TIMEOUT_MS:
+	var limit := CHECK_TIMEOUT_INPROC_MS if _inproc != null else CHECK_TIMEOUT_MS
+	if Time.get_ticks_msec() - _check_t0 > limit:
 		check_cancel()
-		lab.celebration.toast("Check timed out", "The check ran for %d s without finishing and was stopped. A cell model may be stuck: look for a huge weight or current, or press Run to watch the live circuit." % (CHECK_TIMEOUT_MS / 1000), Kit.RED, 8.0)
+		lab.celebration.toast("Check timed out", "The check ran for %d s without finishing and was stopped. A cell model may be stuck: look for a huge weight or current, or press Run to watch the live circuit." % (limit / 1000), Kit.RED, 8.0)
 		return
-	var r: Dictionary = _check_task.score_headless_poll(_check_job)
+	var r: Dictionary = _inproc.poll() if _inproc != null else _check_task.score_headless_poll(_check_job)
 	if not bool(r.get("done", false)): check_progress(true); return
 	check_progress(false)
+	if _inproc != null: _inproc = null; lab._reload()   # the check is over: the live view takes the engine back, paused at t = 0
 	var snap := _check_snap; _check_snap = {}
 	_check_job = 0; _check_task = null
 	_check_button_reset()

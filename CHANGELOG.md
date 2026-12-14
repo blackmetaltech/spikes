@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Phones and tablets, first pass (untested on a device)**: CHECK runs inside the game on Android and iOS (`Platform.inproc()`, `InProcCheck`; `SP_INPROC=1` on a desktop) and spike-run is never started there; Android Back, pause and the notch (`Layout.safe()`) are wired to the kit; MSAA 2x on mobile; settings export and import go through the kit's saves sheet and the lab's file dialog stays in the app folder; settings fit a portrait phone; Android export preset, gdextension Android entries and `scripts/build-android.sh` (never run); `docs/MOBILE.md`. The game scripts reach `BM` through `Platform`, so tests that load them outside the running tree compile.
 - **BLACKMETAL kit** (`godot/addons/blackmetal`, autoload `BM`): the launch screen, the launcher's `--bm-*` / `BLACKMETAL_PROFILE` settings, and automatic verified snapshots in `user://bm`. `SaveIO` stays the one writer of the save. Export save now writes the kit's `.bmsave` (manifest with checksums, `files/<path>`), Import save reads `.bmsave` and the older `spike-save.json` zip, and a new `BmGate` autoload keeps BM quiet in every run where `SaveIO.enabled()` is false.
 
 ## [0.6.1] - 2026-12-10 — Populations

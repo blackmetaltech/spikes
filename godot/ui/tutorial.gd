@@ -563,13 +563,16 @@ func _layout_ui() -> void:
 	_ensure_ui()
 	if active and (_lbl_text.text != _text_of(_steps()[step - 1] as Dictionary) or _btn_next.visible != ((str((_steps()[step - 1] as Dictionary).get("kind", "")) != "act") or _revisit)): _refresh_text()
 	var vp := _vp(); var phone := Layout.phone; var m := 12.0 if phone else 24.0
+	var sm := Layout.safe()   # the banner stays inside the notch and system bars (zeros on a desktop)
+	var avail := vp.x - float(sm["left"]) - float(sm["right"])
 	if _banner.visible:
-		var w := minf(vp.x - 2.0 * m, 880.0 * Kit.f() if not phone else vp.x)
+		var w := minf(avail - 2.0 * m, 880.0 * Kit.f() if not phone else avail)
 		_lbl_text.custom_minimum_size.x = w - 44.0
 		_banner.custom_minimum_size.x = w; _banner.size = Vector2(w, 0); _banner.reset_size()
 		var h := _banner.size.y
 		var u := _union(_spots + ([Rect2(_ghost[0], Vector2.ZERO)] if _ghost.size() == 2 else []))
-		var top := Rect2(Vector2((vp.x - w) * 0.5, m), Vector2(w, h)); var bot := Rect2(Vector2((vp.x - w) * 0.5, vp.y - h - m), Vector2(w, h))
+		var x0 := float(sm["left"]) + (avail - w) * 0.5
+		var top := Rect2(Vector2(x0, m + float(sm["top"])), Vector2(w, h)); var bot := Rect2(Vector2(x0, vp.y - h - m - float(sm["bottom"])), Vector2(w, h))
 		var first_top := u.size == Vector2.ZERO or u.get_center().y > vp.y * 0.5
 		var a: Rect2 = top if first_top else bot; var b: Rect2 = bot if first_top else top
 		# the banner never covers what the player must click (the lit controls, the tabs); informational areas (scopes) may be partly covered

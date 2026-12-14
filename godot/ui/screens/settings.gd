@@ -21,10 +21,10 @@ func build() -> void:
 	margin.add_theme_constant_override("margin_top", my); margin.add_theme_constant_override("margin_bottom", my); add_child(margin)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(18 * f) if not phone else 6); margin.add_child(v)
 	var hb := Kit.page_head("Settings", func(): app.back(), phone); var head: HBoxContainer = hb[0]; back_btn = hb[1]; v.add_child(head)
-	if phone:   # one slim header row: back, title, tabs
+	if phone and not Layout.portrait:   # one slim header row: back, title, tabs (a phone held upright is too narrow for it: the tabs get their own row)
 		tab_row = Kit.tabs(TABS, tab, func(t): set_tab(t)); tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tab_row.alignment = BoxContainer.ALIGNMENT_END; head.add_child(tab_row)
 	else:
-		head.add_child(Kit.running_head("Plate III  ·  the instrument"))
+		if not phone: head.add_child(Kit.running_head("Plate III  ·  the instrument"))
 		tab_row = Kit.tabs(TABS, tab, func(t): set_tab(t)); v.add_child(tab_row)
 	scroll = ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(scroll)
@@ -42,7 +42,7 @@ func set_tab(t: String) -> void:
 	var old := tab_row; var idx := old.get_index(); var par := old.get_parent()
 	par.remove_child(old); old.queue_free()
 	tab_row = Kit.tabs(TABS, tab, func(x): set_tab(x)); par.add_child(tab_row); par.move_child(tab_row, idx)
-	if Layout.phone: tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tab_row.alignment = BoxContainer.ALIGNMENT_END
+	if Layout.phone and not Layout.portrait: tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tab_row.alignment = BoxContainer.ALIGNMENT_END
 	_fill(); scroll.scroll_vertical = 0
 	if Kit.pad_mode: app.pad.ensure_focus(true)
 
@@ -113,9 +113,12 @@ func _game() -> void:
 	sv.add_child(Kit.label("Progress, settings, goals, the play log and every circuit you have on a bench live in %s. Each file is written safely and keeps three backups." % ProjectSettings.globalize_path("user://"), 17, Kit.TEXT, true))
 	_save_note = Kit.label("", 17, Kit.TEXT_SOFT, true); sv.add_child(_save_note)
 	var sb := HFlowContainer.new(); sb.add_theme_constant_override("h_separation", 12); sb.add_theme_constant_override("v_separation", 8); sv.add_child(sb)
-	sb.add_child(Kit.btn("Export save", _export_save, "panel", 22))
-	sb.add_child(Kit.btn("Import save", _import_dialog, "panel", 22))
-	sb.add_child(Kit.btn("Open log folder", func(): OS.shell_open(SaveIO.log_dir()), "panel", 22))
+	if Platform.mobile():   # no file dialog and no file manager to open on a phone (scoped storage): the kit's sheet exports to the app's own folder and the system's "save to" picker, imports through the system's picker
+		sb.add_child(Kit.btn("Export and import saves", _saves_panel, "panel", 22))
+	else:
+		sb.add_child(Kit.btn("Export save", _export_save, "panel", 22))
+		sb.add_child(Kit.btn("Import save", _import_dialog, "panel", 22))
+		sb.add_child(Kit.btn("Open log folder", func(): OS.shell_open(SaveIO.log_dir()), "panel", 22))
 	sb.add_child(Kit.btn("Reset progress", func(): ConfirmCard.ask(self, "Reset all progress?", "Every star, score and unlock goes. Your circuits stay. The old progress file is kept next to the new one (progress.cfg.reset-...), so it can be put back by hand.", "Reset progress", _reset_progress, true), "danger", 22))
 
 var _mode_note: Label
@@ -130,6 +133,16 @@ func _export_save() -> void:
 	var path := dir.path_join("spike-save-%s.bmsave" % Time.get_datetime_string_from_system().replace(":", "").replace("-", ""))
 	var err := SaveIO.export_zip(path)
 	_say(("Saved to " + path) if err == "" else "Could not export: " + err)
+
+## The kit's phone-safe saves sheet (BmSavesPanel); after an import or a restore the game reads its files again.
+func _saves_panel() -> void:
+	var p = Platform.saves_panel().open(self)
+	p.imported.connect(func(r: Dictionary):
+		if bool(r.get("ok", false)): _reload_saves())
+
+func _reload_saves() -> void:
+	SaveIO.readonly.clear(); SaveIO.status.clear()
+	Progress.reload(); Settings.load_all(); Settings.apply(get_window()); app.relayout()
 
 func _import_dialog() -> void:
 	if _import_dlg == null:

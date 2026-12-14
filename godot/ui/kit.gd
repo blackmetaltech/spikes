@@ -477,6 +477,9 @@ static func row(text: String, ctl: Control, hint := "") -> Control:
 	var left := VBoxContainer.new(); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; left.add_theme_constant_override("separation", 0); left.alignment = BoxContainer.ALIGNMENT_CENTER
 	left.add_child(label(text, 21, TEXT))
 	if hint != "": left.add_child(label(hint, 17, TEXT_SOFT, true))
+	if Layout.phone and Layout.portrait:   # a phone held upright (about 390 logical px wide): the control goes under its label, full width, instead of beside it
+		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(left); ctl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(ctl); return v
 	h.add_child(left); h.add_child(ctl); return h
 
 ## A faint rule between rows.
@@ -552,10 +555,10 @@ static func stepper(options: Array, selected: String, cb: Callable, width := 240
 
 ## Tab row; the current tab is ink-filled (the primary), the others outlined cards.
 static func tabs(names: Array, current: String, cb: Callable) -> HBoxContainer:
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); h.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6 if Layout.phone and Layout.portrait else 12); h.alignment = BoxContainer.ALIGNMENT_BEGIN
 	for n in names:
 		var on_: bool = n == current
-		var b := btn(n, func(): cb.call(n), "amber" if on_ else "panel", 22 if Layout.phone else 24)
+		var b := btn(n, func(): cb.call(n), "amber" if on_ else "panel", (16 if Layout.portrait else 22) if Layout.phone else 24)
 		b.set_meta("tab", n); ident(b, "Tab" + slug(str(n))); h.add_child(b)
 	return h
 
