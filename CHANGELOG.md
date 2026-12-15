@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-15 — Plate
+
+An art layer. No level, score or engine change.
+
+### Changed
+- **Cells on the bench**: an excitatory cell is drawn as a pyramidal cell (triangular body, apical dendrite with a tuft, basal dendrites, axon). An inhibitory cell stays a round multipolar interneuron, so the two signs differ by shape as well as by colour. A cell with another stacked close above it draws a short apical dendrite. A pacemaker cell of the heart is drawn round, without dendrites. The body keeps the radius it had, so clicking and wiring are unchanged.
+- **Lab**: every instrument is an inked card with a hard shadow and a figure number (Fig. 1 the circuit, Fig. 2 the body, Fig. 3 the raster, Fig. 4 the membrane potential, Fig. 5 the motor output). The bench and the brief are framed plates.
+- **Empty bench**: the membrane panel shows blank chart paper and says what will be drawn there; the motor panel shows the level's channels as empty rails.
+- **Lamprey view**: the body stays in the frame when it swims off its lane; the tank has a wash and a ruler in body lengths.
+- **Body views**: the readouts are label slips pasted on the plate.
+- **Paper**: one grain layer over every screen, so the cards and the page are one sheet.
+- **Parts bin**: each card is a plate with its cell drawn, the two curves on chart paper and the constants as one ruled line. A long description shows four lines until the card is chosen.
+- **Analysis**: bars and the null histogram are hatched ink; the motif table is a ruled ledger.
+- **Notebook**: an entry not yet earned is a dashed slip ("not yet written", "not yet observed"). A wide page has two cells in its margin.
+- **Settings and Credits**: a cell in the margin of the page.
+- **Status words and labels** are set in the plate's lettering.
+
+### Fixed
+- **Membrane panel in a short window**: a lone lane's name no longer prints over the panel's head.
+- **Phone score card**: the stamp's lettering stays inside the card and the verdict line ends before the buttons.
+- **README**: the eye and gut pictures showed an empty bench with an error ("unknown task"); they show the levels now. `scripts/readme-shots.sh` retakes every README picture.
+
+### Known gaps
+- Not played by a person: the look was judged from screenshots at 1280x800, 1920x1080, 2560x1440 and 3840x2160 and from the scripted walks (interaction graph, tutorial, editor, save, wiring, populations).
+- The engine and Python tests were not run for this release (nothing under `engine/` or `python/` changed but the version number). The release workflow's smoke test of each zip is the only run of the packaged game.
+- The scripts `atlas_test.sh` and `play2_test.sh` print one script error each from a lookup inside the test file (it was there in 0.6.1); their checks pass.
+- The heart, lungs and limb in the lab are drawn more simply than the campaign plates. Steppers and toggles are plain.
+- Parts-bin cards differ in height, so rows are uneven.
+- The colour that decides a cell's shape is its stain: a cell coloured as a sensor or a motor is drawn pyramidal.
+
 ## [0.6.1] - 2026-12-10 — Populations
 
 One new chapter in the Theory wing: Populations (five levels and two diagnosis cases, 94 levels in all).

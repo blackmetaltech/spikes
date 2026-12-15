@@ -6,7 +6,7 @@
 
 The front-end is a **Godot 4.7** game drawn as a 19th-century histology plate: India ink and Golgi stain on paper, sienna for excitation, Prussian blue for inhibition. Underneath it, the NEST kernel is linked statically into a C++ engine (no Python at runtime) that runs the circuit and a simplified body in a closed loop, 1 ms at a time.
 
-> **Alpha (0.6.1).** Playable on Linux, macOS (Apple Silicon) and Windows. Rough in places: see the [changelog](CHANGELOG.md) for known gaps. Tell us what broke or confused you in [issues](https://github.com/blackmetaltech/spikes/issues).
+> **Alpha (0.6.2).** Playable on Linux, macOS (Apple Silicon) and Windows. Rough in places: see the [changelog](CHANGELOG.md) for known gaps. Tell us what broke or confused you in [issues](https://github.com/blackmetaltech/spikes/issues).
 
 ![A lamprey swimming on a half-centre oscillator](docs/readme/lamprey.png)
 

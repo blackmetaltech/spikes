@@ -9,6 +9,15 @@ summary: What changed in each version of Spike, in plain words and newest first,
 
 This is a player's summary of `CHANGELOG.md` in the repository. It is newest first. The game's title screen shows the version of the build you run.
 
+## 0.6.2 (2026-12-15): Plate
+
+- **Cells are drawn as cells**: an excitatory cell is a pyramidal cell with its dendrites and axon, an inhibitory cell a round interneuron. Shape now tells the two apart as well as colour.
+- **The lab is a set of numbered figures**: each instrument is an inked card, Fig. 1 to Fig. 5.
+- **The parts bin is a catalogue of specimen cards**, each with its cell drawn and its two curves on chart paper.
+- **Analysis** is drawn in hatched ink. **The notebook** shows unwritten entries as dashed slips.
+- **Fixed**: a name printed over the membrane panel's head in a short window; the phone score card.
+- **Known gaps**: no person has played this build; the heart, lungs and limb in the lab are simpler than the campaign plates.
+
 ## 0.6.1 (2026-12-10): Populations
 
 - **A fifth Theory chapter, Populations**: two pools that decide between two noisy streams of evidence, a rhythm made by a loop of excitatory and inhibitory cells, a cell that answers spikes arriving together, and a receiver that hears one of two senders by the phase of their rhythm. Five levels and two diagnosis cases; the campaign has 94 levels in four wings.
