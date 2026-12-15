@@ -234,16 +234,76 @@ static func dendrites(ci: CanvasItem, c: Vector2, r: float, col: Color, seed := 
 		for i in src.size(): pts[i] = c + src[i] * r * (1.0 + (reach - 1.0) * (src[i].length() - 0.9))
 		ci.draw_multiline(pts, Color(col, col.a * (1.0 - 0.18 * d)), maxf(0.7, float(ws[d]) * clampf(r / 22.0, 0.7, 1.4)), true)
 
-## A Golgi-stained soma: inked dendrite sprigs, a stained body in `fill` with a lighter crown and darker belly, and a fine ink outline.
-## `dark` (0..1) deepens the stain (a spike); `fade` greys it toward the paper (silenced, empty).
+## A Golgi-stained cell. An excitatory cell is a PYRAMIDAL cell: a rounded triangular body, apex up, one apical dendrite rising from the apex to a small
+## tuft, basal dendrites from the two base corners and a fine axon straight down. An inhibitory cell (Prussian blue) is a round multipolar interneuron
+## with dendrites all round, so the two signs differ by shape as well as by stain. The body stays inside radius `r`, so hit tests and wire ends keep
+## the disc they had. `dark` (0..1) deepens the stain (a spike); `fade` greys it toward the paper (silenced, empty). `sprigs` = false draws the body alone.
+static func is_inh(fill: Color) -> bool: return fill.b > fill.r + 0.12
 static func soma(ci: CanvasItem, c: Vector2, r: float, fill: Color, seed := 0, dark := 0.0, fade := 0.0, sprigs := true) -> void:
-	if sprigs: dendrites(ci, c, r, Color(INK, 0.62 * (1.0 - fade)), seed, 7)
 	var body := fill.darkened(0.22 * dark).lerp(SHEET, fade)
-	ci.draw_circle(c, r, body)
-	ci.draw_circle(c + Vector2(0.10, 0.14) * r, r * 0.86, Color(body.darkened(0.14), 0.4))
-	ci.draw_circle(c - Vector2(0.18, 0.22) * r, r * 0.52, Color(body.lightened(0.16), 0.75))
-	ci.draw_circle(c - Vector2(0.32, 0.36) * r, r * 0.16, Color(SHEET, 0.35 * (1.0 - fade)))
-	ci.draw_arc(c, r, 0, TAU, maxi(24, int(r * 1.6)), Color(INK, 0.88 * (1.0 - 0.5 * fade)), clampf(r * 0.07, 1.1, 2.2), true)
+	var ink := Color(INK, 0.88 * (1.0 - 0.5 * fade)); var lw := clampf(r * 0.07, 1.1, 2.2)
+	if is_inh(fill) or r < 4.5:   # the interneuron (and any cell too small to show a shape): a round soma
+		if sprigs: dendrites(ci, c, r, Color(INK, 0.62 * (1.0 - fade)), seed, 8, 1.15)
+		ci.draw_circle(c, r, body)
+		ci.draw_circle(c + Vector2(0.10, 0.14) * r, r * 0.86, Color(body.darkened(0.14), 0.4))
+		ci.draw_circle(c - Vector2(0.18, 0.22) * r, r * 0.52, Color(body.lightened(0.16), 0.75))
+		ci.draw_circle(c - Vector2(0.32, 0.36) * r, r * 0.16, Color(SHEET, 0.35 * (1.0 - fade)))
+		ci.draw_arc(c, r, 0, TAU, maxi(24, int(r * 1.6)), ink, lw, true)
+		return
+	if sprigs: pyramidal_arbor(ci, c, r, Color(INK.lerp(body, 0.25), 0.74 * (1.0 - fade)), seed)
+	var shape := _pyr_body()
+	ci.draw_colored_polygon(_xf(shape, c, r), body)
+	ci.draw_colored_polygon(_xf(shape, c + Vector2(0.05, 0.16) * r, r * 0.80), Color(body.darkened(0.16), 0.42))
+	ci.draw_colored_polygon(_xf(shape, c - Vector2(0.10, 0.06) * r, r * 0.50), Color(body.lightened(0.16), 0.72))
+	ci.draw_circle(c - Vector2(0.14, 0.02) * r, r * 0.13, Color(SHEET, 0.32 * (1.0 - fade)))
+	var line := _xf(shape, c, r); line.append(line[0]); ci.draw_polyline(line, ink, lw, true)
+
+## The pyramidal body in unit space: a triangle, apex up, its corners rounded and its flanks a little hollow. Fits the unit disc.
+static func _pyr_body() -> PackedVector2Array:
+	if _shape_cache.has("pyr"): return _shape_cache["pyr"]
+	var out := PackedVector2Array(); var n := 48
+	for i in n:
+		var a := TAU * float(i) / float(n) - PI * 0.5          # 0 at the apex
+		var w := fposmod(a + PI * 0.5 + PI / 3.0, TAU / 3.0) - PI / 3.0   # angle from the nearest corner direction
+		var tri := cos(PI / 3.0) / cos(PI / 3.0 - absf(w))       # a triangle's radius: 1 at a corner, 0.5 at mid-side
+		var rr := lerpf(tri, 0.78, 0.30)
+		var q := Vector2(cos(a), sin(a)) * rr
+		out.append(Vector2(q.x * 1.08, q.y * 1.12 - 0.02 if q.y < 0.0 else q.y * 0.96 - 0.02))   # taller toward the apex, flatter at the base
+	_shape_cache["pyr"] = out; return out
+
+## The dendrites and axon of a pyramidal cell in unit space, three levels of thickness (cached by seed): [trunk lines, branches, twigs, axon].
+static func _pyr_den(seed: int) -> Array:
+	var key := "p%d" % (seed % 24)
+	if _den_cache.has(key): return _den_cache[key]
+	var rng := RandomNumberGenerator.new(); rng.seed = 9100 + (seed % 24) * 131
+	var lv := [[], [], []]
+	# the apical dendrite: up from the apex, two or three oblique branches, a tuft
+	var q := Vector2(0.0, -1.0); var ang := -PI * 0.5 + rng.randf_range(-0.10, 0.10); var segs := 5; var L := rng.randf_range(1.35, 1.7)
+	for k in segs:
+		ang += rng.randf_range(-0.14, 0.14); var nq := q + Vector2(cos(ang), sin(ang)) * L / float(segs)
+		(lv[0] as Array).append(q); (lv[0] as Array).append(nq); q = nq
+		if k >= 1 and k <= 3 and rng.randf() < 0.9: _branch(lv, rng, q, ang + rng.randf_range(0.7, 1.1) * (1.0 if (k + seed) % 2 == 0 else -1.0), 0.55, 1)
+	for t in 3: _branch(lv, rng, q, ang + (float(t) - 1.0) * 0.6 + rng.randf_range(-0.15, 0.15), 0.42, 1)
+	# basal dendrites: two or three from each base corner, spreading sideways and down
+	for si in 2:
+		var side := -1.0 if si == 0 else 1.0
+		var corner := Vector2(0.82 * side, 0.50)
+		for t in 2 + (1 if rng.randf() < 0.6 else 0):
+			var a: float = (PI * 0.5 - side * (0.55 + 0.42 * float(t))) + rng.randf_range(-0.12, 0.12)
+			_branch(lv, rng, corner, a, rng.randf_range(0.7, 1.0), 0)
+	var ax := PackedVector2Array(); var aq := Vector2(rng.randf_range(-0.12, 0.12), 0.72); var aa := PI * 0.5
+	for k in 4:
+		aa += rng.randf_range(-0.10, 0.10); var an := aq + Vector2(cos(aa), sin(aa)) * 0.36; ax.append(aq); ax.append(an); aq = an
+	var out := [PackedVector2Array(lv[0]), PackedVector2Array(lv[1]), PackedVector2Array(lv[2]), ax]
+	_den_cache[key] = out; return out
+
+static func pyramidal_arbor(ci: CanvasItem, c: Vector2, r: float, col: Color, seed := 0) -> void:
+	var lv := _pyr_den(seed); var ws := [2.0, 1.15, 0.8, 0.8]; var k := clampf(r / 22.0, 0.7, 1.5)
+	for d in 4:
+		var src: PackedVector2Array = lv[d]; if src.is_empty(): continue
+		var pts := PackedVector2Array(); pts.resize(src.size())
+		for i in src.size(): pts[i] = c + src[i] * r
+		ci.draw_multiline(pts, Color(col, col.a * (1.0 - 0.16 * d)), maxf(0.7, float(ws[d]) * k), true)
 
 ## The firing stain: a wash of `col` that spreads and fades as `f` (1 at the spike, decaying to 0) falls. Reduced motion: no spread, only the fade.
 static func spike_stain(ci: CanvasItem, c: Vector2, r: float, col: Color, f: float, seed := 0) -> void:
@@ -282,6 +342,13 @@ const CARD_INK := 0.82
 static func card(ci: CanvasItem, size: Vector2, fill: Color = Kit.CARD) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, size), fill)
 	ci.draw_rect(Rect2(Vector2(0.75, 0.75), size - Vector2(1.5, 1.5)), Color(INK, CARD_INK), false, 1.5)
+
+## An engraved bar: a pale tint of its colour, hatched with it, inside a thin ink outline (how a plate shades a quantity; no flat fills).
+static func ink_bar(ci: CanvasItem, r: Rect2, col: Color, strong := true, gap := 4.0) -> void:
+	if r.size.x < 0.75 or r.size.y < 0.75: return
+	ci.draw_rect(r, Color(col, 0.16 if strong else 0.07))
+	if r.size.x > 3.0 and r.size.y > 3.0: hatch(ci, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), -PI * 0.3, gap, Color(col, 0.95 if strong else 0.5), 1.4)
+	ci.draw_rect(r, Color(col.lerp(INK, 0.35), 0.95 if strong else 0.6), false, 1.0)
 
 ## An ink-ruled plate frame: thin double rule (outer heavy, inner hairline) like an engraved plate.
 static func plate_frame(ci: CanvasItem, r: Rect2, fill: Color = SHEET) -> void:

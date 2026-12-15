@@ -107,33 +107,48 @@ func _card(m: String, f: float, phone: bool) -> Control:
 	var w := (360.0 * f) if not phone else 300.0
 	var p := PanelContainer.new(); p.custom_minimum_size = Vector2(w, 0); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var edge := Kit.exc() if is_sel else (Kit.LINE if usable else Color(Kit.LINE, 0.6))
-	p.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL if usable else Kit.WELL, edge, 2 if is_sel else 1, 12, 14, false))
+	# a specimen card: an inked plate with its letterpress shadow (sienna when it is the chosen part); a part not open yet is a pale slip
+	if usable and not phone: p.add_theme_stylebox_override("panel", Kit.plate_sb(Kit.PANEL_HI if is_sel else Kit.PANEL, 16, Kit.exc() if is_sel else Kit.LINE, Kit.TEXT, 4.0))
+	else: p.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL if usable else Kit.WELL, edge, 2 if is_sel else 1, 12, 14, false))
 	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _select(m))
 	if mode == "pick" and usable: p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(7 * f) if not phone else 5); p.add_child(v)
 	var tcol := Kit.TEXT if usable else Kit.TEXT_SOFT
-	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 8); v.add_child(hd)
-	var tl := Kit.shout(Catalog.title(m), int(21 * f) if not phone else 18, tcol); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tl.autowrap_mode = TextServer.AUTOWRAP_WORD; hd.add_child(tl)   # break at word boundaries only ("integrate-and-fir / e")
+	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 10); v.add_child(hd)
+	if not phone:   # the cell itself, drawn as a stained specimen: sienna or blue when the model suits one sign, ink when it suits either
+		var sp := Specimen.new(); sp.seed_n = hash(m) % 997; sp.dim = not usable
+		var ei := str(Catalog.card(m).get("ei", "")).to_lower()
+		sp.col = Kit.inh() if ei.begins_with("inh") else (Kit.exc() if ei.begins_with("exc") else Color("#6B5A4A"))
+		sp.custom_minimum_size = Vector2(58, 58) * f; sp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; hd.add_child(sp)
+	var tl := Kit.shout(Catalog.title(m), int(22 * f) if not phone else 18, tcol); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tl.autowrap_mode = TextServer.AUTOWRAP_WORD; hd.add_child(tl)   # break at word boundaries only ("integrate-and-fir / e")
 	var chap: String = Catalog.chapter_of(m)
 	var tag := "AVAILABLE"; var tc := Kit.GREEN
 	if not avail: tag = "NOT IN THIS BUILD"; tc = Kit.TEXT_SOFT
 	elif not open: tag = "UNLOCKS IN " + str(Campaign.chapter_def(chap)["title"]).to_upper(); tc = Kit.exc()
 	var chip := Kit.chip(tag, tc, 14); chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; hd.add_child(chip)
-	v.add_child(Kit.label(str(Catalog.card(m).get("model", m)) + ("   " + str(Catalog.card(m).get("family", "")) if str(Catalog.card(m).get("family", "")) != "" else ""), 15, Gfx.VIOLET))
-	var dl := Kit.label(Catalog.description(m), int(16 * f) if not phone else 15, Kit.TEXT_SOFT, true); v.add_child(dl)
-	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 8); v.add_child(th)
+	var ml := HBoxContainer.new(); ml.add_theme_constant_override("separation", 10); v.add_child(ml)
+	ml.add_child(Kit.mono(str(Catalog.card(m).get("model", m)), 15, Gfx.VIOLET))
+	if str(Catalog.card(m).get("family", "")) != "": var fl0 := Kit.italic(str(Catalog.card(m).get("family", "")), 16, Kit.TEXT_SOFT); fl0.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fl0.clip_text = true; ml.add_child(fl0)
+	var dl := Kit.label(Catalog.description(m), int(16 * f) if not phone else 15, Kit.TEXT if usable else Kit.TEXT_SOFT, true); v.add_child(dl)
+	if not phone and not is_sel: dl.max_lines_visible = 4; dl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # the card is a plate, not a page: the chosen card shows the whole text
+	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 10); v.add_child(th)
 	for kind in ["fi", "vm"]:
 		var s := Catalog.series(m, kind); var t := Thumb.new(); t.kind = kind; t.xs = s[0]; t.ys = s[1]; t.dim = not usable
-		t.custom_minimum_size = Vector2(0, 74 * f if not phone else 66); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(t)
+		t.custom_minimum_size = Vector2(0, 104 * f if not phone else 66); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(t)
 	var ex := Catalog.examples(m)
-	if not ex.is_empty(): v.add_child(Kit.label("Examples: " + ", ".join(ex), int(15 * f) if not phone else 15, Kit.TEXT_SOFT, true))
+	if not ex.is_empty():
+		var el := Kit.italic("Found in: " + ", ".join(ex), int(16 * f) if not phone else 15, Kit.TEXT_SOFT, true); v.add_child(el)
+		if not phone and not is_sel: el.max_lines_visible = 2; el.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var pr := Catalog.params(m)
 	if not pr.is_empty():
-		var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 6); fl.add_theme_constant_override("v_separation", 6); v.add_child(fl)
+		v.add_child(Kit.hsep())
+		var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 8); fl.add_theme_constant_override("v_separation", 3); v.add_child(fl)
 		for q in pr:
 			var txt := "%s %s %s" % [q[0], q[1], q[2]] if str(q[1]) != "" else str(q[0])
-			var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", Kit.sb(Kit.WELL, Kit.LINE, 1, 6, 6, false)); (pc.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top = 2; (pc.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_bottom = 2
-			pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; pc.add_child(Kit.label(txt.strip_edges(), 15, Kit.TEXT)); fl.add_child(pc)
+			# the constants as a ruled line of readouts (name in soft ink, value in ink), not a row of boxes
+			var pc := HBoxContainer.new(); pc.add_theme_constant_override("separation", 5); pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pc.add_child(Kit.italic(str(q[0]), 15, Kit.TEXT_SOFT)); pc.add_child(Kit.mono(txt.strip_edges().trim_prefix(str(q[0])).strip_edges(), 14, Kit.TEXT))
+			var sep := Kit.spacer(0); sep.custom_minimum_size.x = 6; pc.add_child(sep); fl.add_child(pc)
 	if is_sel:   # the selected card shows where its numbers come from and who it suits
 		var cd := Catalog.card(m)
 		if str(cd.get("ei", "")) != "": v.add_child(Kit.label("Suits: %s. %s" % [str(cd["ei"]), str(cd.get("ei_note", ""))], 15, Kit.TEXT_SOFT, true))
@@ -153,10 +168,10 @@ class Thumb extends Control:
 	func min_text_px() -> float: return float(Kit.fs(14)) * Kit.ppl
 	func _draw() -> void:
 		var fz := Kit.fs(14); var f := Fonts.regular
-		draw_style_box(Kit.sb(Gfx.SHEET, Color(Kit.INK, 0.5), 1, 2, 0, false), Rect2(Vector2.ZERO, size))
+		Gfx.chart_strip(self, Rect2(Vector2.ZERO, size), 10.0)   # a strip of chart paper, the curve penned on it
 		var col := (Kit.exc() if kind == "fi" else Kit.TEXT); if dim: col = Color(col, 0.45)   # the voltage trace in ink: blue is for inhibition only
 		var title := "f-I" if kind == "fi" else "V_m"
-		draw_string(f, Vector2(8, float(fz) + 2.0), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, fz, Color(Kit.TEXT_SOFT, 0.95))
+		draw_string(Fonts.italic, Vector2(8, float(fz) + 3.0), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, fz + 1, Kit.TEXT_SOFT)
 		if xs.size() < 2:
 			draw_string(f, Vector2(8, size.y - 8.0), "not rendered yet", HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, fz, Color(Kit.TEXT_SOFT, 0.6)); return
 		var x0 := xs[0]; var x1 := xs[xs.size() - 1]; var lo := ys[0]; var hi := ys[0]
@@ -168,7 +183,18 @@ class Thumb extends Control:
 		for i in xs.size(): pts.append(Vector2(inner.position.x + inner.size.x * (xs[i] - x0) / maxf(x1 - x0, 1e-6), inner.end.y - inner.size.y * (ys[i] - lo) / maxf(hi - lo, 1e-6)))
 		if kind == "vm" and lo < -60.0 and hi > -60.0: pass
 		draw_line(Vector2(inner.position.x, inner.end.y), Vector2(inner.end.x, inner.end.y), Color(Kit.LINE, 0.8), 1.0)
-		draw_polyline(pts, col, 1.6, true)
-		if size.x < 200.0: return   # a narrow thumbnail has no room for the range text
+		draw_polyline(pts, col, 1.9, true)
+		if size.x < 170.0: return   # a narrow thumbnail has no room for the range text
 		var rng := ("%d Hz" % int(roundf(hi))) if kind == "fi" else ("%d to %d mV" % [int(roundf(lo + 3.0)), int(roundf(hi - 3.0))])
-		draw_string(f, Vector2(size.x - 8.0 - 120.0, float(fz) + 2.0), rng, HORIZONTAL_ALIGNMENT_RIGHT, 120, fz, Color(Kit.TEXT, 0.9))
+		draw_string(Fonts.mono, Vector2(size.x - 8.0 - 130.0, float(fz) + 3.0), rng, HORIZONTAL_ALIGNMENT_RIGHT, 130, fz, Color(Kit.TEXT, 0.9))
+
+## The card's cell: one stained soma with its inked dendrites on a faint wash.
+class Specimen extends Control:
+	var col := Kit.AMBER
+	var seed_n := 0
+	var dim := false
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size * 0.5; var r := minf(size.x, size.y) * 0.24
+		Gfx.wash(self, c, r * 2.0, col, 0.16 if dim else 0.34, seed_n)
+		Gfx.soma(self, c, r, col, seed_n, 0.0, 0.55 if dim else 0.0)

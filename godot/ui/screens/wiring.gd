@@ -520,7 +520,7 @@ class Strip extends Control:
 			var bw := gw / float(nb); var lo := float(h["lo"]); var span := float(int(h["hi"]) - int(h["lo"]) + 1)
 			for i in nb:
 				var bh := gh * float(bins[i]) / float(top)
-				draw_rect(Rect2(gx + float(i) * bw + 1.0, gy + gh - bh, maxf(bw - 2.0, 1.0), bh), Color(Kit.TEXT_SOFT, 0.55))
+				Gfx.ink_bar(self, Rect2(gx + float(i) * bw + 1.0, gy + gh - bh, maxf(bw - 2.0, 1.0), bh), Color("#6B5A4A"), true, 5.0)
 			var mx := gx + gw * (float(m.get("null_mean", 0.0)) - lo + 0.5) / span
 			if mx >= gx and mx <= gx + gw: Gfx.dashed(self, PackedVector2Array([Vector2(mx, gy), Vector2(mx, gy + gh)]), Kit.TEXT_SOFT, 1.5)
 			var rx := gx + gw * (float(count) - lo + 0.5) / span

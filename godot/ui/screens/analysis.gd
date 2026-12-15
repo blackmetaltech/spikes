@@ -460,7 +460,7 @@ class MotifChart extends Control:
 		for m in ms: maxc = maxf(maxc, float(m["count"]))
 		for i in ms.size():
 			var m: Dictionary = ms[i]; var y := top + rh * i; var cy := y + rh * 0.5
-			if i % 2 == 0: draw_rect(Rect2(8, y, size.x - 24, rh), Color(Kit.LINE, 0.22))
+			draw_line(Vector2(12, y + rh), Vector2(size.x - 18, y + rh), Color(Kit.LINE, 0.7), 1.0)   # a ruled ledger, not striped rows
 			_glyph(Vector2(gx + gw * 0.5, cy), minf(rh * 0.42, 14.0), int(m["milo_id"]))
 			draw_string(f, Vector2(gx + gw + 8, cy + float(fz) * 0.35), _pretty(str(m["name"])), HORIZONTAL_ALIGNMENT_LEFT, name_w, fz, Kit.TEXT)
 			var cnt := int(m["count"]); draw_string(fb, Vector2(gx + gw + name_w + 8, cy + float(fz) * 0.35), str(cnt), HORIZONTAL_ALIGNMENT_RIGHT, cnt_w, fz, Kit.TEXT if cnt > 0 else Kit.TEXT_SOFT)
@@ -471,14 +471,11 @@ class MotifChart extends Control:
 				continue
 			var z := clampf(float(zv), -zmax, zmax); var x1 := mid + bw * 0.5 * z / zmax; var col := Kit.exc() if z > 0.0 else Color("#4F5C66")   # under-represented: slate (blue means inhibition)
 			if absf(z) > 0.02:
-				Gfx.glow(self, Vector2(x1, cy), rh * 0.9, Color(col, 0.12 if sig else 0.0))
-				draw_rect(Rect2(minf(mid, x1), cy - rh * 0.27, absf(x1 - mid), rh * 0.54), Color(col, 0.95 if sig else 0.4))
+				Gfx.ink_bar(self, Rect2(minf(mid, x1), cy - rh * 0.27, absf(x1 - mid), rh * 0.54), col, sig)
 			var zs := ("%+.1f" % float(zv)) if cnt > 0 or absf(z) > 0.0 else "-"
 			zs += "*" if sig else ""
-			if absf(x1 - mid) > 70.0:   # a long bar carries its label inside, at the far end
-				draw_string(fb, Vector2(x1 - 74.0 if z > 0.0 else x1 + 6.0, cy + float(fz) * 0.35), zs, HORIZONTAL_ALIGNMENT_RIGHT if z > 0.0 else HORIZONTAL_ALIGNMENT_LEFT, 68, fz, Kit.BENCH)
-			else:
-				draw_string(f, Vector2(x1 + (6.0 if z >= 0 else -6.0 - 48.0), cy + float(fz) * 0.35), zs, HORIZONTAL_ALIGNMENT_LEFT if z >= 0 else HORIZONTAL_ALIGNMENT_RIGHT, 48, fz, Kit.TEXT_SOFT)
+			# the value in mono just past the bar's end (a hatched bar carries no lettering inside it)
+			draw_string(Fonts.mono_med if sig else Fonts.mono, Vector2(x1 + (6.0 if z >= 0 else -6.0 - 56.0), cy + float(fz) * 0.35), zs, HORIZONTAL_ALIGNMENT_LEFT if z >= 0 else HORIZONTAL_ALIGNMENT_RIGHT, 56, fz, Kit.TEXT if sig else Kit.TEXT_SOFT)
 		draw_multiline_string(f, Vector2(16, top + rh * 13.0 + float(fz) + 4.0), foot_txt, HORIZONTAL_ALIGNMENT_LEFT, fw, fz, -1, Kit.RED if degenerate else Kit.TEXT_SOFT)
 
 	func _footer(degenerate: bool, acc: float) -> String:
@@ -719,11 +716,12 @@ class StatsView extends Control:
 		for i in show:
 			var yy := y + i * 26.0 + 18.0; var pi := tele.pop_of[i]; var col: Color = Kit.inh() if tele.kinds[i] == "I" else Kit.exc()
 			var lab := str(pops[pi].get("id", "")) + ("[%d]" % (i - Circuits.pop_first(circuit, pi)) if Circuits.pop_n(pops[pi]) > 1 else "")
-			draw_string(f, Vector2(16, yy), lab, HORIZONTAL_ALIGNMENT_LEFT, 100, fz, col)
+			draw_string(Fonts.italic, Vector2(16, yy), lab, HORIZONTAL_ALIGNMENT_LEFT, 100, fz, Kit.legible(col))
 			var bx := 16.0 + 100.0; var bw := size.x - bx - 200.0; var r := tele.rate_hz(i)
-			draw_rect(Rect2(bx, yy - 11.0, bw, 10.0), Color(Kit.LINE, 0.5)); draw_rect(Rect2(bx, yy - 11.0, bw * clampf(r / mx, 0, 1), 10.0), Color(col, 0.9))
-			draw_string(f, Vector2(size.x - 190, yy), "%.1f" % r, HORIZONTAL_ALIGNMENT_RIGHT, 80, fz, Kit.TEXT)
-			var cv := tele.isi_cv(i); draw_string(f, Vector2(size.x - 90, yy), "%.2f" % cv if cv >= 0.0 else "-", HORIZONTAL_ALIGNMENT_RIGHT, 74, fz, Kit.TEXT)
+			var rail := Rect2(bx, yy - 12.0, bw, 11.0)
+			draw_rect(rail, Color("#FBF7EE")); Gfx.ink_bar(self, Rect2(rail.position, Vector2(bw * clampf(r / mx, 0, 1), rail.size.y)), col, true, 3.5); draw_rect(rail, Color(Kit.INK, 0.55), false, 1.0)
+			draw_string(Fonts.mono, Vector2(size.x - 190, yy), "%.1f" % r, HORIZONTAL_ALIGNMENT_RIGHT, 80, fz, Kit.TEXT)
+			var cv := tele.isi_cv(i); draw_string(Fonts.mono, Vector2(size.x - 90, yy), "%.2f" % cv if cv >= 0.0 else "-", HORIZONTAL_ALIGNMENT_RIGHT, 74, fz, Kit.TEXT)
 		var ptop := size.y - psth_h - 8.0
 		if show < tele.n: draw_string(f, Vector2(16, y + float(show) * 26.0 + 18.0), "+ %d more neurons" % (tele.n - show), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT)
 		if with_psth: _psth(f, fz, Rect2(16, ptop + 22.0, size.x - 32.0, psth_h - 40.0), ptop)
