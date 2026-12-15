@@ -481,6 +481,8 @@ class MarginCell extends Control:
 	var letter := ""
 	var span := 900.0   # the design height the cell is fitted to
 	var at := Vector2(0.5, 0.6)
+	var faint := 1.0
+	var fit := Callable()   # when set: the rect (in this control) the cell is fitted to; an empty rect draws nothing
 	func setup(kind: String, seed: int, c: Color, lt: String) -> MarginCell:
 		var r := RandomNumberGenerator.new(); r.seed = seed
 		cell = Kit.Cajal.pyramidal(r, Vector2.ZERO, 1.0) if kind == "pyramidal" else Kit.Cajal.basket(r, Vector2.ZERO, 1.0)
@@ -488,9 +490,13 @@ class MarginCell extends Control:
 		col = c; letter = lt; mouse_filter = Control.MOUSE_FILTER_IGNORE; clip_contents = true
 		resized.connect(queue_redraw); return self
 	func _draw() -> void:
-		var kk := size.y / span; var o := size * at
-		Kit.draw_wash(self, o, 62.0 * kk, col, 0.5, 4)
-		Kit.Cajal.draw(self, cell, col, 0.62, o, kk)
+		var box := Rect2(Vector2.ZERO, size)
+		if fit.is_valid():
+			box = fit.call()
+			if not box.has_area(): return
+		var kk := box.size.y / span; var o := box.position + box.size * at
+		Kit.draw_wash(self, o, 62.0 * kk, col, 0.5 * faint, 4)
+		Kit.Cajal.draw(self, cell, col, 0.62 * faint, o, kk)
 		if letter != "": draw_string(Fonts.italic, o + Vector2(34, 44) * kk, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(Kit.fs(18), int(30 * kk)), Kit.legible(col))
 
 ## The sheet's tooth: a full-screen layer multiplied over whatever is drawn, so every card and plate is the same piece of paper as the page.

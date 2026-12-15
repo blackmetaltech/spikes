@@ -239,18 +239,22 @@ static func dendrites(ci: CanvasItem, c: Vector2, r: float, col: Color, seed := 
 ## with dendrites all round, so the two signs differ by shape as well as by stain. The body stays inside radius `r`, so hit tests and wire ends keep
 ## the disc they had. `dark` (0..1) deepens the stain (a spike); `fade` greys it toward the paper (silenced, empty). `sprigs` = false draws the body alone.
 static func is_inh(fill: Color) -> bool: return fill.b > fill.r + 0.12
+## Set by a caller round its soma() calls, then reset: `cell_round` draws a round cell whatever its sign (a pacemaker cell of the heart is
+## not a neuron with dendrites); `apical` (0..1) shortens the apical dendrite (a cell with another stacked close above it).
+static var cell_round := false
+static var apical := 1.0
 static func soma(ci: CanvasItem, c: Vector2, r: float, fill: Color, seed := 0, dark := 0.0, fade := 0.0, sprigs := true) -> void:
 	var body := fill.darkened(0.22 * dark).lerp(SHEET, fade)
 	var ink := Color(INK, 0.88 * (1.0 - 0.5 * fade)); var lw := clampf(r * 0.07, 1.1, 2.2)
-	if is_inh(fill) or r < 4.5:   # the interneuron (and any cell too small to show a shape): a round soma
-		if sprigs: dendrites(ci, c, r, Color(INK, 0.62 * (1.0 - fade)), seed, 8, 1.15)
+	if is_inh(fill) or r < 4.5 or cell_round:   # the interneuron (and any cell too small to show a shape): a round soma
+		if sprigs and not cell_round: dendrites(ci, c, r, Color(INK, 0.62 * (1.0 - fade)), seed, 8, 1.15)
 		ci.draw_circle(c, r, body)
 		ci.draw_circle(c + Vector2(0.10, 0.14) * r, r * 0.86, Color(body.darkened(0.14), 0.4))
 		ci.draw_circle(c - Vector2(0.18, 0.22) * r, r * 0.52, Color(body.lightened(0.16), 0.75))
 		ci.draw_circle(c - Vector2(0.32, 0.36) * r, r * 0.16, Color(SHEET, 0.35 * (1.0 - fade)))
 		ci.draw_arc(c, r, 0, TAU, maxi(24, int(r * 1.6)), ink, lw, true)
 		return
-	if sprigs: pyramidal_arbor(ci, c, r, Color(INK.lerp(body, 0.25), 0.74 * (1.0 - fade)), seed)
+	if sprigs: pyramidal_arbor(ci, c, r, Color(INK.lerp(body, 0.25), 0.74 * (1.0 - fade)), seed, apical)
 	var shape := _pyr_body()
 	ci.draw_colored_polygon(_xf(shape, c, r), body)
 	ci.draw_colored_polygon(_xf(shape, c + Vector2(0.05, 0.16) * r, r * 0.80), Color(body.darkened(0.16), 0.42))
@@ -297,12 +301,15 @@ static func _pyr_den(seed: int) -> Array:
 	var out := [PackedVector2Array(lv[0]), PackedVector2Array(lv[1]), PackedVector2Array(lv[2]), ax]
 	_den_cache[key] = out; return out
 
-static func pyramidal_arbor(ci: CanvasItem, c: Vector2, r: float, col: Color, seed := 0) -> void:
+static func pyramidal_arbor(ci: CanvasItem, c: Vector2, r: float, col: Color, seed := 0, apical_k := 1.0) -> void:
 	var lv := _pyr_den(seed); var ws := [2.0, 1.15, 0.8, 0.8]; var k := clampf(r / 22.0, 0.7, 1.5)
 	for d in 4:
 		var src: PackedVector2Array = lv[d]; if src.is_empty(): continue
 		var pts := PackedVector2Array(); pts.resize(src.size())
-		for i in src.size(): pts[i] = c + src[i] * r
+		for i in src.size():
+			var u := src[i]
+			if apical_k < 1.0 and u.y < -1.0: u = Vector2(u.x * lerpf(0.6, 1.0, apical_k), -1.0 + (u.y + 1.0) * apical_k)   # everything above the apex is the apical tree
+			pts[i] = c + u * r
 		ci.draw_multiline(pts, Color(col, col.a * (1.0 - 0.16 * d)), maxf(0.7, float(ws[d]) * k), true)
 
 ## The firing stain: a wash of `col` that spreads and fades as `f` (1 at the spike, decaying to 0) falls. Reduced motion: no spread, only the fade.

@@ -68,6 +68,14 @@ func build() -> void:
 	var insp_footer := VBoxContainer.new(); Kit.ident(insp_footer, "InspFooter"); insp_footer.visible = false; insp_box.add_child(insp_footer)   # pinned below the scroll: the diagnosis Submit row
 	lab.insp_body = VBoxContainer.new(); lab.insp_body.add_theme_constant_override("separation", 8); lab.insp_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lab.insp_scroll.add_child(lab.insp_body)
 	lab.insp_body.set_meta("footer", insp_footer)
+	if not phone:   # room left under a short brief: a faint specimen in the corner of the card instead of blank paper
+		var corner := Kit.MarginCell.new().setup("pyramidal", 7, Color("#6B5A4A"), ""); corner.faint = 0.45
+		corner.set_anchors_preset(Control.PRESET_FULL_RECT); inspector.add_child(corner); inspector.move_child(corner, 0)
+		corner.fit = func() -> Rect2:
+			if lab.insp_body == null or lab.insp_scroll == null: return Rect2()
+			var free := lab.insp_scroll.size.y - lab.insp_body.get_combined_minimum_size().y
+			return Rect2(corner.size.x - free * 1.25 - 16.0, corner.size.y - free - 6.0, free * 1.25, free) if free >= 60.0 else Rect2()
+		lab.insp_body.resized.connect(corner.queue_redraw); lab.insp_scroll.resized.connect(corner.queue_redraw)
 	var ov := Control.new(); lab.ov = ov; ov.set_anchors_preset(Control.PRESET_FULL_RECT); ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if phone:   # the inspector is a bottom sheet over the editor, so the canvas keeps the whole screen when nothing is selected
 		inspector.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); inspector.grow_vertical = Control.GROW_DIRECTION_BEGIN

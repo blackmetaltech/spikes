@@ -148,13 +148,20 @@ static func hmax(t: Telemetry, k: String, floor_ := 1e-6) -> float:
 static var overflow := 0
 static func _tile(c: Control, r: Rect2, cap: String, val: String, col: Color, big := 30) -> void:
 	var fz := Kit.fs(14); var wd := r.size.x - 14.0
-	c.draw_style_box(Kit.sb(Gfx.SHEET, Kit.LINE, 1, 2, 0, false), r)
+	_slip(c, r)
 	var cf := Kit.fit_size(Gfx.serif_italic(), cap, wd, 14, 10)
 	if Gfx.serif_italic().get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cf).x > wd: cap = Kit.fit_words(Gfx.serif_italic(), cap, wd, cf)
 	c.draw_string(Gfx.serif_italic(), Vector2(r.position.x + 9, r.position.y + float(fz) + 3.0), cap, HORIZONTAL_ALIGNMENT_LEFT, wd, cf, Kit.TEXT)
 	var vf := Kit.fit_size(Gfx.mono(), val, wd, big, 12)
 	if Gfx.mono().get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, vf).x > wd + 0.5: overflow += 1
 	c.draw_string(Gfx.mono(), Vector2(r.position.x + 9, r.end.y - 8.0), val, HORIZONTAL_ALIGNMENT_LEFT, -1, vf, col.darkened(0.1) if col != Kit.TEXT else col)
+
+## A readout slip: a small label pasted on the plate (bright paper, an ink outline, a hard 2 px shadow, a hairline under its caption).
+static func _slip(c: Control, r: Rect2) -> void:
+	c.draw_rect(Rect2(r.position + Vector2(2.5, 2.5), r.size), Color(Kit.LINE, 0.9))
+	c.draw_rect(r, Color("#FBF7EE")); c.draw_rect(r, Color(Kit.INK, 0.72), false, 1.2)
+	var y := r.position.y + float(Kit.fs(14)) + 8.0
+	if r.size.y > float(Kit.fs(14)) * 2.6: c.draw_line(Vector2(r.position.x + 8.0, y), Vector2(r.end.x - 8.0, y), Color(Kit.INK, 0.22), 1.0)
 
 static func _tile_h(big := 30) -> float: return float(Kit.fs(big)) + float(Kit.fs(14)) + 18.0
 
@@ -826,7 +833,7 @@ static func _gauge(c: Control, t: Telemetry, r: Rect2, b: Dictionary, v: float, 
 	var title := str(pretty(key)[0])
 	var cap := title if unit == "" or title.contains(unit) else "%s (%s)" % [title, unit]
 	if compact and r.size.x < 150.0: cap = title   # a narrow box: the unit is on the timeline's axis label
-	c.draw_style_box(Kit.sb(Gfx.SHEET, Color(Kit.INK, 0.55), 1, 2, 0, false), r)
+	_slip(c, r)
 	var cfz := Kit.fit_size(Gfx.serif_italic(), cap, r.size.x - 16.0, 14, 10)
 	if Gfx.serif_italic().get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cfz).x > r.size.x - 16.0: cap = Kit.fit_words(Gfx.serif_italic(), cap, r.size.x - 16.0, cfz)
 	c.draw_string(Gfx.serif_italic(), r.position + Vector2(10, float(fz) + 4.0), cap, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16.0, cfz, Kit.TEXT_SOFT)
@@ -872,7 +879,7 @@ static func _tiles(c: Control, t: Telemetry, r: Rect2, keys: Array, d: Dictionar
 	for i in keys.size():
 		var cr := Rect2(r.position + Vector2(cw * float(i % cols), chh * float(i / cols)), Vector2(cw, chh)).grow(-3.0)
 		if cr.end.y > r.end.y + 1.0: break
-		c.draw_style_box(Kit.sb(Gfx.SHEET, Kit.LINE, 1, 2, 0, false), cr)
+		_slip(c, cr)
 		c.draw_string(Gfx.serif_italic(), cr.position + Vector2(8, float(fz) + 2.0), Kit.fit_words(Gfx.serif_italic(), titled(str(keys[i])), cr.size.x - 12.0, fz), HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 12.0, fz, Kit.TEXT_SOFT)
 		var arr := hist(t, str(keys[i]))
 		var nt := num(rv(d, str(keys[i])), str(keys[i])); var nw := cr.size.x * (0.5 if cr.size.x > 150.0 else 1.0) - 10.0

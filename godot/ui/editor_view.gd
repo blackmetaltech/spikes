@@ -1067,12 +1067,23 @@ func _ink_cells(ci: CanvasItem, p: Dictionary, col: Color, silenced: bool) -> vo
 	if int(p["n"]) > 1 and p.has("box"): Gfx.dashed(ci, _group_outline(p["box"]), Color(col, 0.3), 1.0, 2.0, 5.0)
 	if not silenced:
 		for k in pts.size(): Gfx.wash(ci, pts[k], _rg * 1.5, col, 0.09, (first + k) * 3 + 1)
+	Gfx.cell_round = _is_myocyte(p)
 	for k in pts.size():
 		var gi := first + k; var q := pts[k]
+		Gfx.apical = 1.0
+		for j in pts.size():   # a cell stacked close above: this one's apical dendrite stops short of it
+			if j != k and pts[j].y < q.y and absf(pts[j].x - q.x) < _rg * 1.2 and q.y - pts[j].y < _rg * 3.4: Gfx.apical = clampf((q.y - pts[j].y - _rg * 2.0) / (_rg * 1.7), 0.12, 1.0)
 		Gfx.soma(ci, q, _rg, col, gi * 7 + 3, 0.0, 0.65 if silenced else 0.0, _rg >= 9.0)
+		Gfx.apical = 1.0
 		if silenced:
 			ci.draw_arc(q, _rg + 4.0, 0, TAU, 40, Color(Kit.RED, 0.95), 2.4, true)
 			ci.draw_line(q + Vector2(-_rg, _rg) * 0.75, q + Vector2(_rg, -_rg) * 0.75, Kit.RED, 3.0, true)
+	Gfx.cell_round = false
+
+## A pacemaker cell of the heart is a muscle cell, not a neuron: it is drawn round, without dendrites.
+func _is_myocyte(p: Dictionary) -> bool:
+	var pi := int(p.get("pi", -1)); var pops: Array = circuit.get("populations", [])
+	return pi >= 0 and pi < pops.size() and str((pops[pi] as Dictionary).get("model", "")).contains("sa_node")
 
 func _group_outline(bx: Rect2) -> PackedVector2Array:   # a rounded rectangle round a group's stain, closed
 	var gpts := PackedVector2Array(); var cnr := minf(minf(bx.size.x, bx.size.y) * 0.5, 30.0)
@@ -1094,7 +1105,7 @@ func _live_cells(p: Dictionary, col: Color, isel: bool, ihov: bool, silenced: bo
 		if ihov and not isel: draw_circle(q, rr + 5.0, Color(Kit.GAMBOGE, 0.25))
 		if not silenced and (f > 0.02 or (ihov and not isel)):
 			Gfx.spike_stain(self, q, _rg, col, f, gi * 3 + 2)
-			Gfx.soma(self, q, rr, col, gi * 7 + 3, f, 0.0, false)
+			Gfx.cell_round = _is_myocyte(p); Gfx.soma(self, q, rr, col, gi * 7 + 3, f, 0.0, false); Gfx.cell_round = false
 		if volt:   # membrane potential as a thin arc of the traced neurons
 			var a: PackedFloat32Array = tele.volt[gi]
 			if a.size() > 0 and is_finite(a[a.size() - 1]):   # a model without a membrane (relay, generator) reports NaN

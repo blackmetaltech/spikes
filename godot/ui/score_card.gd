@@ -191,7 +191,7 @@ static func detail_items(t: Telemetry) -> Array:
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular; var fb := Fonts.bold
 	Gfx.card(self, size)
-	var r := minf(RING_R, size.y * 0.5 - 8.0); var c := Vector2(14.0 + r, size.y * 0.5)
+	var r := minf(RING_R, size.y * 0.5 - (8.0 if size.y >= 120.0 else 14.0)); var c := Vector2(16.0 + r, size.y * 0.5)   # a short card (a phone): the stamp's tilted lettering stays inside the card
 	var sc: Dictionary = tele.score if tele != null else {}
 	var v := float(sc.get("value", 0.0)); var passed := bool(sc.get("passed", false)); var has_task := tele != null and tele.task != null
 	var bare := has_task and _bare()   # nothing runs, or nothing is built: no score, no criteria met (a vacuous criterion is not a result)
@@ -226,6 +226,7 @@ func _draw() -> void:
 		return
 	var line_h := float(fz) + 9.0
 	var rows_max := maxi(1, int((size.y - top - 4.0 - (_acts_h() + 6.0 if _acts_h() > 0.0 else 0.0)) / line_h))
+	if _acts_h() > 0.0 and size.y - top - 4.0 - _acts_h() - 6.0 < line_h: w -= _acts.size.x + 14.0   # a short card: the one line ends before the buttons, it does not run under them
 	if details: _draw_details(x, top, w, rows_max, passed)
 	else: _draw_criteria(x, top, w, rows_max, line_h)
 
