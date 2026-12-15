@@ -375,7 +375,7 @@ static func chip(t: String, col: Color = AMBER, size := 16) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", s); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# a specimen label: letter-spaced Fraunces capitals (the plate's lettering), not a sans badge
 	# (a phone keeps the narrower sans capitals: its chip rows have no room to spare)
-	var l := Label.new(); l.text = t; l.label_settings = ls_font(Fonts.display, size, TEXT if light else col, 1) if not Layout.phone else ls_font(Fonts.bold, size, TEXT if light else col)
+	var l := Label.new(); l.text = t; l.label_settings = ls_font(Fonts.display, size, TEXT if light else col, 1) if not Layout.phone and t == t.to_upper() else ls_font(Fonts.bold, size, TEXT if light else col)
 	p.add_child(l); return p
 
 # ---------- panels ----------
