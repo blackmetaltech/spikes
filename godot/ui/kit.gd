@@ -370,10 +370,12 @@ static func chip(t: String, col: Color = AMBER, size := 16) -> PanelContainer:
 	var p := PanelContainer.new()
 	var light := col.get_luminance() > 0.7
 	var edge := LINE if light else col
-	var s := sb(PANEL_HI, edge, 2, 2, 8, false); s.border_width_left = 6
-	s.content_margin_top = 2; s.content_margin_bottom = 2; s.content_margin_left = 10
+	var s := sb(PANEL_HI, edge, 1, 2, 8, false); s.border_width_left = 4
+	s.content_margin_top = 2; s.content_margin_bottom = 2; s.content_margin_left = 9
 	p.add_theme_stylebox_override("panel", s); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(shout(t, size, TEXT if light else col)); return p
+	# a specimen label: letter-spaced Fraunces capitals (the plate's lettering), not a sans badge
+	var l := Label.new(); l.text = t; l.label_settings = ls_font(Fonts.display, size, TEXT if light else col, 1)
+	p.add_child(l); return p
 
 # ---------- panels ----------
 ## A plate: card fill, ink outline, hard 5 px offset shadow. (Dark fills from older screens are mapped to the recessed paper tone.)
@@ -469,6 +471,14 @@ static func bench() -> ColorRect:
 	var fit := func(): m.set_shader_parameter("area", r.size)
 	r.resized.connect(fit); fit.call(); return r
 static func paper() -> ColorRect: return bench()
+
+## The sheet's tooth: a full-screen layer multiplied over whatever is drawn, so every card and plate is the same piece of paper as the page.
+const TOOTH_SHADER := preload("res://assets/shaders/tooth.gdshader")
+static func tooth() -> ColorRect:
+	var r := ColorRect.new(); r.name = "Tooth"; r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.color = Color.WHITE
+	var m := ShaderMaterial.new(); m.shader = TOOTH_SHADER; r.material = m
+	var fit := func(): m.set_shader_parameter("area", r.size)
+	r.resized.connect(fit); fit.call(); return r
 
 # ---------- rows (settings) ----------
 ## label on the left, control on the right

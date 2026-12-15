@@ -46,14 +46,23 @@ func build() -> void:
 	fill_palette()
 	var editor := CircuitEditor.new(); Kit.ident(editor, "Editor"); lab.editor = editor; editor.size_flags_vertical = Control.SIZE_EXPAND_FILL; editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	editor.custom_minimum_size = Vector2(300, 200)
-	var edp := PanelContainer.new(); edp.add_theme_stylebox_override("panel", Kit.sb(Gfx.SHEET, Color(Kit.INK, 0.75), 1, 2, 0, false)); edp.size_flags_vertical = Control.SIZE_EXPAND_FILL; edp.add_child(editor); left.add_child(edp)
+	var edp := PanelContainer.new(); var eds := Kit.sb(Gfx.SHEET, Color(Kit.INK, Gfx.CARD_INK), Kit.OUTLINE, 2, 0, false)
+	if not phone: Kit._hard_shadow(eds, Kit.LINE, CARD_SHADOW + 1.0)
+	edp.add_theme_stylebox_override("panel", eds); edp.size_flags_vertical = Control.SIZE_EXPAND_FILL; edp.add_child(editor); left.add_child(edp)
+	# the plate's ink outline and its figure number, over the drawing (the editor paints the whole sheet)
+	var frame := Control.new(); Kit.ident(frame, "BenchFrame"); frame.mouse_filter = Control.MOUSE_FILTER_IGNORE; edp.add_child(frame)
+	frame.draw.connect(func():
+		frame.draw_rect(Rect2(Vector2.ONE, frame.size - Vector2(2, 2)), Color(Kit.INK, Gfx.CARD_INK), false, Kit.OUTLINE)
+		if not phone: Kit.draw_fig(frame, Vector2(14, 26), 1, "Circuit", 220.0, "", 16))
 	editor.structure_changed.connect(lab._on_structure); editor.moved.connect(lab._autosave)   # a dropped neuron is saved at once
 	editor.history_changed.connect(sync_undo); editor.circuit_restored.connect(_on_restored); editor.command.connect(_on_command)
 	editor.blocked = modal_open
 	editor.selection_changed.connect(func(_s): lab._sel_audio(); lab._build_inspector())
 	editor.lesion_clicked.connect(lab.les.click)
 	editor.editable = not lab._is_dx()   # a diagnosis case is probed, never rebuilt
-	var inspector := PanelContainer.new(); Kit.ident(inspector, "Inspector"); lab.inspector = inspector; inspector.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL, Kit.LINE, 1, 12, 12 if phone else 14, false))
+	var inspector := PanelContainer.new(); Kit.ident(inspector, "Inspector"); lab.inspector = inspector; var ins := Kit.sb(Kit.PANEL, Color(Kit.INK, Gfx.CARD_INK), Kit.OUTLINE if not phone else 1, 12, 12 if phone else 14, false)
+	if not phone: Kit._hard_shadow(ins, Kit.LINE, CARD_SHADOW + 1.0)
+	inspector.add_theme_stylebox_override("panel", ins)
 	var insp_box := VBoxContainer.new(); insp_box.add_theme_constant_override("separation", 8); inspector.add_child(insp_box)
 	lab.insp_scroll = ScrollContainer.new(); lab.insp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; lab.insp_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; insp_box.add_child(lab.insp_scroll)
 	var insp_footer := VBoxContainer.new(); Kit.ident(insp_footer, "InspFooter"); insp_footer.visible = false; insp_box.add_child(insp_footer)   # pinned below the scroll: the diagnosis Submit row
@@ -88,6 +97,7 @@ func build() -> void:
 	if body_view: lab.task_view.custom_minimum_size.y = 110.0 if phone else (230.0 if Kit.vh >= 900.0 else (128.0 if crowded else 136.0))   # a body view needs room for its readouts (less in a short window: 1366x768, Large text)
 	var scopes := VBoxContainer.new(); scopes.size_flags_vertical = Control.SIZE_EXPAND_FILL; scopes.size_flags_stretch_ratio = 3.1 if has_tl else 4.1; scopes.add_theme_constant_override("separation", rsep); right.add_child(scopes)
 	lab.panels["scopes_only"] = scopes
+	if not phone: _shadows(world); _shadows(scopes)
 	lab.raster = RasterView.new(); lab.raster.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.raster.size_flags_stretch_ratio = 0.8; scopes.add_child(lab.raster)
 	lab.traces = TraceView.new(); lab.traces.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.traces.size_flags_stretch_ratio = 1.3; scopes.add_child(lab.traces)
 	var n_rates := maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2)
@@ -105,6 +115,14 @@ func build() -> void:
 	lab.celebration.open_notebook = func(): lab.app.show_screen("notebook")   # Back on the notebook returns to this lab (main.gd origin), circuit kept (lab_keep)
 	lab.celebration.blocked = func() -> bool: return lab._overlay != null and is_instance_valid(lab._overlay)
 	lab.add_child(ov)
+
+## The hard offset shadow of every instrument card in a column, drawn by the column behind its cards (the instruments clip their own drawing).
+const CARD_SHADOW := 4.0
+func _shadows(box: Container) -> void:
+	box.draw.connect(func():
+		for c in box.get_children():
+			if c is Control and (c as Control).visible and not (c is BoxContainer): box.draw_rect(Rect2((c as Control).position + Vector2(CARD_SHADOW, CARD_SHADOW), (c as Control).size), Kit.LINE))
+	box.sort_children.connect(box.queue_redraw)
 
 static func tid_motors(tid: String) -> int: return (Campaign.info(tid).get("motors", []) as Array).size() if tid != "" else 0
 

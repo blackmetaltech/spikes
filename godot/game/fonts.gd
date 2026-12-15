@@ -14,6 +14,7 @@ static var display_med: Font = _var(_roman, 500, 36, 50)    # menu entries, ligh
 static var display_heavy: Font = _var(_roman, 720, 144, 60) # the wordmark and big numerals
 static var italic: Font = _var(_ital, 420, 24, 100)         # captions
 static var italic_bold: Font = _var(_ital, 600, 24, 100)
+static var caps: Font = _spaced(display, 1)                 # letter-spaced capitals: specimen labels and status words
 static var mono: Font = _fb(load("res://assets/fonts/IBMPlexMono-Regular.ttf"))
 static var mono_med: Font = _fb(load("res://assets/fonts/IBMPlexMono-Medium.ttf"))
 
@@ -23,6 +24,10 @@ static func _var(base: FontFile, wght: int, opsz: int, soft: int) -> FontVariati
 	var v := FontVariation.new(); v.base_font = base
 	v.variation_opentype = {_tag("wght"): wght, _tag("opsz"): opsz, _tag("SOFT"): soft, _tag("WONK"): 0}   # WONK 1 swaps italic h and b for leaning forms that read as "6" ("6pm" for "bpm")
 	v.fallbacks = [regular]
+	return v
+
+static func _spaced(base: Font, glyph: int) -> FontVariation:
+	var v := FontVariation.new(); v.base_font = base; v.spacing_glyph = glyph; v.fallbacks = [regular]
 	return v
 
 static func _fb(f: FontFile) -> Font:

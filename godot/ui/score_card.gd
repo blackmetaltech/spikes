@@ -190,7 +190,7 @@ static func detail_items(t: Telemetry) -> Array:
 # ---------------------------------------------------------------- drawing
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular; var fb := Fonts.bold
-	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
+	Gfx.card(self, size)
 	var r := minf(RING_R, size.y * 0.5 - 8.0); var c := Vector2(14.0 + r, size.y * 0.5)
 	var sc: Dictionary = tele.score if tele != null else {}
 	var v := float(sc.get("value", 0.0)); var passed := bool(sc.get("passed", false)); var has_task := tele != null and tele.task != null
@@ -209,10 +209,11 @@ func _draw() -> void:
 		status = "PASSED" if passed else ("RUNNING" if (tele.running and not tele.finished) else ("FINISHED: NOT PASSED" if tele.finished else ("PRESS RUN" if tele.t_ms <= 0.0 else "PAUSED")))
 		if tele.sim == null or bare: status = "BUILD A CIRCUIT"
 	var scol := Kit.success() if passed else (Kit.TEXT_SOFT if status in ["RUNNING", "PAUSED", "PRESS RUN", "BUILD A CIRCUIT", "NO TASK"] else Kit.RED)
-	var sw := fb.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 16.0
+	var fc := Fonts.caps   # a specimen label: the plate's lettering, not a sans badge
+	var sw := fc.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 18.0
 	var hy := 10.0
-	draw_rect(Rect2(x, hy, sw, float(fz) + 8.0), Color(scol, 0.08)); draw_rect(Rect2(x, hy, sw, float(fz) + 8.0), scol, false, 1.4)
-	draw_string(fb, Vector2(x + 8, hy + float(fz) + 1.0), status, HORIZONTAL_ALIGNMENT_LEFT, sw, fz, Kit.legible(scol))
+	draw_rect(Rect2(x, hy, sw, float(fz) + 8.0), Color(scol, 0.08)); draw_rect(Rect2(x, hy, sw, float(fz) + 8.0), scol, false, 1.0)
+	draw_string(fc, Vector2(x + 9, hy + float(fz) + 1.0), status, HORIZONTAL_ALIGNMENT_LEFT, sw, fz, Kit.legible(scol))
 	var btn_w := (_details_btn.size.x + 14.0) if _details_btn != null and _details_btn.visible else 0.0
 	var stars_x := size.x - btn_w - 3.0 * 25.0 - 8.0
 	if has_task:

@@ -106,7 +106,7 @@ func w2s(p: Vector2) -> Vector2: return size * 0.5 + Vector2((p.x - _view_c.x) *
 
 func _draw() -> void:
 	var fz := Kit.fs(14); var font := Fonts.regular
-	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
+	Gfx.card(self, size)
 	if tele == null or tele.task == null or (_bounds.size == Vector2.ZERO and not BodyViews.KINDS.has(_view)):
 		draw_string(font, Vector2(0, size.y * 0.5), "Free run: no task selected. Pick a task to see its world here.", HORIZONTAL_ALIGNMENT_CENTER, size.x, Kit.fs(18), Kit.TEXT_SOFT); return
 	if BodyViews.KINDS.has(_view) and not ["worm", "lamprey", "reflex"].has(_tid):   # a v0.2 body view: drawn from the task's readouts
@@ -117,9 +117,12 @@ func _draw() -> void:
 	if follow:
 		var bl := 0.0
 		for i in range(pts.size() - 1): bl += pts[i].distance_to(pts[i + 1])
-		_view_s = inner.size.x / (2.7 * maxf(bl, 0.01)); _view_c = pts[0] + Vector2(-0.9 * bl, 0)
+		_view_s = inner.size.x / (2.3 * maxf(bl, 0.01)); _view_c = pts[0] + Vector2(-0.72 * bl, 0)
 		_view_c.x = clampf(_view_c.x, _bounds.position.x + inner.size.x * 0.5 / _view_s, _bounds.end.x - inner.size.x * 0.5 / _view_s) if _bounds.size.x * _view_s > inner.size.x else _bounds.get_center().x
-		_view_c.y = _bounds.get_center().y
+		var my := 0.0   # the body stays in the frame when it swims off its lane
+		for p in pts: my += p.y
+		my /= float(pts.size())
+		_view_c.y = clampf(my, _bounds.position.y + inner.size.y * 0.5 / _view_s, _bounds.end.y - inner.size.y * 0.5 / _view_s) if _bounds.size.y * _view_s > inner.size.y else _bounds.get_center().y
 		_view_c = Vector2(_view_c.x, _view_c.y)
 	else:
 		_view_s = minf(inner.size.x / _bounds.size.x, inner.size.y / _bounds.size.y); _view_c = _bounds.get_center()
@@ -211,17 +214,24 @@ func _draw_water(font: Font, fz: int) -> void:
 	# the tank: paper with engraved ripple strokes fixed in the world (so the motion is visible), the arena ruled in ink
 	var step := 1.0
 	var x0 := floorf((_view_c.x - size.x * 0.5 / _view_s) / step) * step
+	var tl0 := w2s(Vector2(_bounds.position.x, _bounds.end.y)); var br0 := w2s(Vector2(_bounds.end.x, _bounds.position.y))
+	var water := Rect2(tl0, br0 - tl0).intersection(Rect2(Vector2(2, 2), size - Vector2(4, 4)))
+	if water.has_area():   # the water: a thin slate wash, deeper toward the two banks
+		draw_rect(water, Color(Specimens.SLATE, 0.07))
+		var bank := minf(water.size.y * 0.22, 46.0); var wa := Color(Specimens.SLATE, 0.10); var wz := Color(Specimens.SLATE, 0.0)
+		draw_polygon(PackedVector2Array([water.position, Vector2(water.end.x, water.position.y), Vector2(water.end.x, water.position.y + bank), Vector2(water.position.x, water.position.y + bank)]), PackedColorArray([wa, wa, wz, wz]))
+		draw_polygon(PackedVector2Array([Vector2(water.position.x, water.end.y - bank), Vector2(water.end.x, water.end.y - bank), water.end, Vector2(water.position.x, water.end.y)]), PackedColorArray([wz, wz, wa, wa]))
 	var rng := RandomNumberGenerator.new(); var waves := PackedVector2Array()
 	for i in int(size.x / (step * _view_s)) + 3:
 		var wx := x0 + i * step
-		for j in 7:
+		for j in 13:
 			rng.seed = int(wx * 7.0) * 31 + j * 977
 			var wy := _bounds.position.y + _bounds.size.y * rng.randf()
 			var s0 := w2s(Vector2(wx + rng.randf() * step, wy)); var L := (10.0 + 14.0 * rng.randf()) * clampf(_view_s / 120.0, 0.6, 1.6)
 			var prev := s0
 			for k in range(1, 7):   # a short wavy engraver's stroke
 				var q := s0 + Vector2(L * float(k) / 6.0, sin(float(k) * 1.2) * 1.6); waves.append(prev); waves.append(q); prev = q
-	if waves.size() > 1: draw_multiline(waves, Color(Specimens.SLATE, 0.22), 1.0, true)
+	if waves.size() > 1: draw_multiline(waves, Color(Specimens.SLATE, 0.30), 1.0, true)
 	var tl := w2s(Vector2(_bounds.position.x, _bounds.end.y)); var br := w2s(Vector2(_bounds.end.x, _bounds.position.y))
 	draw_rect(Rect2(tl, br - tl), Color(Kit.INK, 0.55), false, 1.2)
 	var s0b := w2s(Vector2(0, _bounds.end.y)); var s1 := w2s(Vector2(0, _bounds.position.y))
@@ -229,9 +239,17 @@ func _draw_water(font: Font, fz: int) -> void:
 	draw_string(Gfx.serif_italic(), s0b + Vector2(6, float(fz) + 28.0), "start", HORIZONTAL_ALIGNMENT_LEFT, 80, fz, Kit.TEXT_SOFT)
 	# scale bar: one body length
 	var ro: Dictionary = tele.body.get("readouts", {})
-	var sb := Vector2(size.x - 20.0 - _view_s, size.y - 34.0)
-	draw_line(sb, sb + Vector2(_view_s, 0), Kit.INK, 1.6); draw_line(sb - Vector2(0, 5), sb + Vector2(0, 5), Kit.INK, 1.4); draw_line(sb + Vector2(_view_s, -5), sb + Vector2(_view_s, 5), Kit.INK, 1.4)
-	draw_string(Gfx.serif_italic(), sb + Vector2(0, -8), "1 body length", HORIZONTAL_ALIGNMENT_LEFT, 200, fz, Kit.TEXT_SOFT)
+	# a ruler in body lengths, fixed in the world: the distance swum is read off it
+	var ry := size.y - 42.0; var rx0 := 14.0; var rx1 := size.x - 14.0
+	draw_line(Vector2(rx0, ry), Vector2(rx1, ry), Color(Kit.INK, 0.8), 1.3)
+	var u0 := floori((_view_c.x - size.x * 0.5 / _view_s) * 2.0); var u1 := ceili((_view_c.x + size.x * 0.5 / _view_s) * 2.0)
+	for u in range(u0, u1 + 1):
+		var sx := w2s(Vector2(float(u) * 0.5, 0.0)).x
+		if sx < rx0 or sx > rx1: continue
+		var whole := u % 2 == 0
+		draw_line(Vector2(sx, ry), Vector2(sx, ry - (8.0 if whole else 4.0)), Color(Kit.INK, 0.8), 1.2)
+		if whole and u >= 0 and sx < rx1 - 150.0 and _view_s > float(fz) * 2.2: draw_string(Gfx.mono(), Vector2(sx - 20.0, ry - 11.0), str(u / 2), HORIZONTAL_ALIGNMENT_CENTER, 40, fz, Kit.TEXT_SOFT)
+	draw_string(Gfx.serif_italic(), Vector2(rx1 - 150.0, ry - 11.0), "body lengths", HORIZONTAL_ALIGNMENT_RIGHT, 150, fz, Kit.TEXT_SOFT)
 	if ro.has("speed"): draw_string(Gfx.mono(), Vector2(14, size.y - 24), "speed %.2f BL/s" % float(ro["speed"]), HORIZONTAL_ALIGNMENT_LEFT, 240, fz, Kit.TEXT)
 
 func _draw_wake() -> void:
@@ -371,7 +389,7 @@ func _draw_limb(pts: PackedVector2Array, ro: Dictionary) -> void:
 ## The plate's caption (task title in italic), the model clock in mono, and the run's progress as an inked rule along the bottom.
 func _hud(fz: int) -> void:
 	var t := tele.t_ms * 0.001; var dur := tele.duration() * 0.001
-	draw_string(Gfx.serif_italic(), Vector2(14, 22), str(tele.task.title()), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, Kit.fs(16), Kit.TEXT)
+	Kit.draw_fig(self, Vector2(14, 22), 2, str(tele.task.title()), size.x * 0.6, "", 16)
 	draw_string(Gfx.mono(), Vector2(size.x - 230, 22), "t %5.1f / %.0f s" % [t, dur], HORIZONTAL_ALIGNMENT_RIGHT, 216, fz, Kit.TEXT_SOFT)
 	var pw := size.x - 28.0
 	draw_line(Vector2(14, size.y - 12), Vector2(14 + pw, size.y - 12), Color(Kit.INK, 0.35), 1.0)

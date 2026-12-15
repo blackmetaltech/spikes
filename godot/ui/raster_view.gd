@@ -154,13 +154,13 @@ func bands() -> Array:
 
 func _draw() -> void:
 	var fz := Kit.fs(14); var pl := _plot()
-	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
+	Gfx.card(self, size)
 	Gfx.chart_strip(self, pl, 12.0)
 	if _rate_only():
-		draw_string(Gfx.serif_italic(), Vector2(14, 20), "Population rates", HORIZONTAL_ALIGNMENT_LEFT, 200, Kit.fs(16), Kit.TEXT)
+		Kit.draw_fig(self, Vector2(14, 21), 3, "Population rates", 260.0, "", 16)
 		_draw_rate_strip(pl); return
 	var heat := heat_mode()
-	draw_string(Gfx.serif_italic(), Vector2(14, 20), "Spike raster" if not heat else "Population activity", HORIZONTAL_ALIGNMENT_LEFT, 220, Kit.fs(16), Kit.TEXT)
+	Kit.draw_fig(self, Vector2(14, 21), 3, "Spike raster" if not heat else "Population activity", 280.0, "", 16)
 	var span := span_ms()
 	var gs := TraceView.grid_step(span); var lab_every := maxi(1, int(ceilf(64.0 / maxf(pl.size.x * gs / span, 1.0)))); var t := 0.0
 	while t <= span:

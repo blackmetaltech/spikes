@@ -55,6 +55,7 @@ func _ready() -> void:
 	ui = CanvasLayer.new(); ui.layer = 10; add_child(ui)
 	root = Control.new(); root.name = "Root"; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = Kit.make_theme(); ui.add_child(root)
 	holder = Control.new(); holder.name = "Screens"; holder.set_anchors_preset(Control.PRESET_FULL_RECT); holder.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(holder)
+	root.add_child(Kit.tooth())   # the sheet's grain over every screen (under the tutorial and the notices)
 	tutorial = Tutorial.new(); tutorial.app = self; root.add_child(tutorial)
 	pad = Pad.new(); pad.app = self; add_child(pad)
 	_update_metrics()

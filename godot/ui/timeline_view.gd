@@ -22,7 +22,7 @@ func _info() -> Dictionary: return Campaign.info(str(tele.task.id())) if tele !=
 
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular; var fb := Fonts.bold
-	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
+	Gfx.card(self, size)
 	var info := _info()
 	if info.is_empty(): return
 	var dur := maxf(float(info["duration_ms"]), 1.0); var events: Array = info["timeline"]; var bands: Array = info["bands"]

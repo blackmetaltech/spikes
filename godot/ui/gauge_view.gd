@@ -39,9 +39,19 @@ static func rows_in_col(n: int) -> int: return maxi(1, ceili(float(n) / float(co
 
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular
-	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
-	if tele == null or tele.sim == null: return
-	draw_string(Gfx.serif_italic(), Vector2(14, 20), "Motor output", HORIZONTAL_ALIGNMENT_LEFT, 200, Kit.fs(16), Kit.TEXT)
+	Gfx.card(self, size)
+	Kit.draw_fig(self, Vector2(14, 21), 5, "Motor output", 260.0, "", 16)
+	if tele == null or tele.sim == null:   # nothing built yet: the level's motor channels as empty rails
+		var names: Array = (Campaign.info(str(tele.task.id())).get("motors", []) as Array) if tele != null and tele.task != null else []
+		var ebh := minf(18.0, (size.y - 34.0) / float(maxi(names.size(), 1)) - 6.0); var elw := float(fz) * 9.0
+		for i in names.size():
+			var ey := 32.0 + float(i) * (ebh + 8.0)
+			if ey + ebh > size.y - 4.0: break
+			draw_string(Gfx.serif_italic(), Vector2(14, ey + ebh * 0.5 + float(fz) * 0.35), str(names[i]), HORIZONTAL_ALIGNMENT_LEFT, elw, fz, Kit.TEXT_SOFT)
+			var er := Rect2(14.0 + elw, ey + 2.0, size.x - 14.0 - elw - 70.0, ebh - 4.0)
+			draw_rect(er, Color("#FBF7EE")); draw_rect(er, Color(Kit.INK, 0.45), false, 1.0)
+			draw_string(Gfx.mono(), Vector2(er.end.x + 8, ey + ebh * 0.5 + float(fz) * 0.35), "–", HORIZONTAL_ALIGNMENT_RIGHT, 52, fz, Kit.TEXT_SOFT)
+		return
 	var unit := ("rate" if not tele.rate_units.is_empty() else "Hz") + ((", whole run" if tele.finished and _any_run_mean() else ", last 0.5 s") if size.x > 420.0 else "")
 	if not mods.is_empty(): unit = "   ".join(mods.map(func(m): return "%s %.2f" % [str(m), tele.modulator_level(str(m))])) + "     " + ("rate" if not tele.rate_units.is_empty() else "Hz")
 	draw_string(Gfx.mono(), Vector2(170, 20), unit, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 184.0, fz, Kit.TEXT_SOFT)

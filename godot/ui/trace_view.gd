@@ -130,9 +130,14 @@ func _kind(i: int) -> String: return str(tele.kinds[i]) if tele != null and i < 
 
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular
-	draw_rect(Rect2(Vector2.ZERO, size), Kit.CARD)
-	draw_string(Gfx.serif_italic(), Vector2(14, 20), "Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, 240, Kit.fs(16), Kit.TEXT)
-	if tele == null or tele.sim == null: return
+	Gfx.card(self, size)
+	Kit.draw_fig(self, Vector2(14, 21), 4, "Membrane potential", 300.0, "", 16)
+	if tele == null or tele.sim == null:   # nothing built yet: the blank chart paper the first trace will be drawn on, and a line saying so
+		var er := Rect2(fz * 3.4, 30.0, size.x - fz * 3.4 - 12.0, size.y - 42.0)
+		if er.size.y > 30.0:
+			Gfx.chart_strip(self, er, 10.0)
+			draw_string(Gfx.serif_italic(), Vector2(er.position.x, er.get_center().y + float(fz) * 0.35), "the voltage of a cell is drawn here once the circuit runs", HORIZONTAL_ALIGNMENT_CENTER, er.size.x, fz, Kit.TEXT_SOFT)
+		return
 	if _collapsed:   # one line: the cell has no membrane, so there is no trace to draw
 		var nid0 := int(tele.watched[0]) if not tele.watched.is_empty() else 0
 		var pi0: int = tele.pop_of[nid0] if nid0 < tele.pop_of.size() else 0

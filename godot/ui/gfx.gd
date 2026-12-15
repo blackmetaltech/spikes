@@ -276,6 +276,13 @@ static func chart_strip(ci: CanvasItem, r: Rect2, cell := 12.0) -> void:
 	graph_paper(ci, r, cell, SHEET, r.position, 5, Color(Kit.GRID, 0.85))
 	ci.draw_rect(r, Color(INK, 0.55), false, 1.0)
 
+## An instrument card (a panel of the lab's right column): card fill and an ink outline. Its hard offset shadow is drawn by the column behind it
+## (LabLayout._shadows), because the instruments clip their own drawing.
+const CARD_INK := 0.82
+static func card(ci: CanvasItem, size: Vector2, fill: Color = Kit.CARD) -> void:
+	ci.draw_rect(Rect2(Vector2.ZERO, size), fill)
+	ci.draw_rect(Rect2(Vector2(0.75, 0.75), size - Vector2(1.5, 1.5)), Color(INK, CARD_INK), false, 1.5)
+
 ## An ink-ruled plate frame: thin double rule (outer heavy, inner hairline) like an engraved plate.
 static func plate_frame(ci: CanvasItem, r: Rect2, fill: Color = SHEET) -> void:
 	if fill.a > 0.0: ci.draw_rect(r, fill)
