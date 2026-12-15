@@ -126,12 +126,17 @@ func _lanes() -> Array:
 	for i in k: out.append({"n": ws[i], "rect": Rect2(x0, top + (h + gap) * i, w, h)})
 	return out
 
+## The width of the panel's head, "Fig. 4. Membrane potential", as Kit.draw_fig sets it.
+static func _head_w() -> float:
+	var z := Kit.fs(16)
+	return Fonts.display.get_string_size("Fig. 4.", HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + z * 0.45 + Fonts.italic.get_string_size("Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
+
 func _kind(i: int) -> String: return str(tele.kinds[i]) if tele != null and i < tele.kinds.size() else "E"
 
 func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular
 	Gfx.card(self, size)
-	Kit.draw_fig(self, Vector2(14, 21), 4, "Membrane potential", 300.0, "", 16)
+	Kit.draw_fig(self, Vector2(14, 21), 4, "Membrane potential", _head_w() + 12.0, "", 16)
 	if tele == null or tele.sim == null:   # nothing built yet: the blank chart paper the first trace will be drawn on, and a line saying so
 		var er := Rect2(fz * 3.4, 30.0, size.x - fz * 3.4 - 12.0, size.y - 42.0)
 		if er.size.y > 30.0:
@@ -143,7 +148,7 @@ func _draw() -> void:
 		var pi0: int = tele.pop_of[nid0] if nid0 < tele.pop_of.size() else 0
 		var pops0: Array = tele.circuit.get("populations", [])
 		var mdl := str(pops0[pi0].get("model", "this cell")) if pi0 < pops0.size() else "this cell"
-		var x0 := 14.0 + Gfx.serif_italic().get_string_size("Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.fs(16)).x + 14.0
+		var x0 := 14.0 + _head_w() + 14.0
 		draw_string(Gfx.serif_italic(), Vector2(x0, 20), Kit.fit_words(Gfx.serif_italic(), "%s has no membrane: there is no voltage to trace." % mdl, size.x - x0 - 8.0, fz), HORIZONTAL_ALIGNMENT_LEFT, size.x - x0 - 8.0, fz, Kit.TEXT_SOFT)
 		return
 	var span := span_ms()
@@ -250,7 +255,7 @@ func _lane_label(ci: CanvasItem, r: Rect2, nid: int, col: Color, alone := false)
 	if tele.circuit["populations"][pop_i].get("n", 1) > 1: label += "  [%d]" % (nid - Circuits.pop_first(tele.circuit, pop_i))
 	var lab_w := fi.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
 	if alone and r.size.y < COMPACT_LANE_H:   # a short lane (1280x800): the name and the voltage go on the title line, so no chip covers the trace
-		var title_w := fi.get_string_size("Membrane potential", HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.fs(16)).x
+		var title_w := _head_w()
 		var vx := 14.0 + title_w + 16.0
 		var av: PackedFloat32Array = tele.volt.get(nid, PackedFloat32Array())
 		var vt := ""

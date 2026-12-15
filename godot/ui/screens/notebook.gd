@@ -112,7 +112,22 @@ static func _roman(n: int) -> String:
 
 ## An index card: ink plate once written, a pale ruled card while it is still blank.
 func _card_box(done: bool) -> StyleBox:
-	return Kit.plate_sb(Kit.PANEL_HI, 18) if done else Kit.sb(Kit.WELL, Kit.LINE, 2, 3, 18, false)
+	return Kit.plate_sb(Kit.PANEL_HI, 18) if done else _blank
+
+## A card not yet written: the bare page inside a dashed ink outline, like a slip marked out on the sheet and not yet cut.
+class BlankBox extends StyleBox:
+	func _init() -> void:
+		for s in [SIDE_LEFT, SIDE_RIGHT]: set_content_margin(s, 18.0)
+		for s in [SIDE_TOP, SIDE_BOTTOM]: set_content_margin(s, 18.0 * 0.7)
+	func _draw(to_canvas_item: RID, rect: Rect2) -> void:
+		var col := Color(Kit.INK, 0.42); var r := rect.grow(-1.0)
+		RenderingServer.canvas_item_add_rect(to_canvas_item, r, Color(Kit.PANEL_HI, 0.35))
+		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for k in 4:
+			var a: Vector2 = corners[k]; var b: Vector2 = corners[(k + 1) % 4]; var len := a.distance_to(b); var d := (b - a) / maxf(len, 1.0); var t := 0.0
+			while t < len:
+				RenderingServer.canvas_item_add_line(to_canvas_item, a + d * t, a + d * minf(t + 7.0, len), col, 1.2); t += 12.0
+static var _blank := BlankBox.new()
 
 func _entry(n: Dictionary) -> Control:
 	var id := str(n["id"]); var done := Campaign.passed(id); var e := Campaign.notebook(id)
@@ -125,7 +140,7 @@ func _entry(n: Dictionary) -> Control:
 		v.add_child(Kit.label(str(e["text"]), 18, Kit.TEXT, true))
 		if str(e["citation"]) != "": v.add_child(Kit.italic(str(e["citation"]), 17, Kit.TEXT_SOFT, true))
 	else:
-		v.add_child(Kit.italic("Not written yet", 22, Kit.TEXT_SOFT))
+		v.add_child(Kit.italic("not yet written", 22, Kit.TEXT_SOFT))
 		v.add_child(Kit.label(Campaign.lock_reason(id) + " to unlock." if Campaign.lock_reason(id) != "" else "Pass this level to unlock.", 17, Kit.TEXT_SOFT, true))
 	return p
 
@@ -151,7 +166,7 @@ func _concept_card(c: String, ix: Dictionary) -> Control:
 	var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.size_flags_vertical = Control.SIZE_FILL
 	p.add_theme_stylebox_override("panel", _card_box(done))
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); p.add_child(v)
-	var t := Kit.shout(Campaign.concept_title(c) if done else "???", 22, Kit.TEXT if done else Kit.TEXT_SOFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size.x = 120; v.add_child(t)
+	var t := Kit.shout(Campaign.concept_title(c), 22, Kit.TEXT) if done else Kit.italic("not yet observed", 22, Kit.TEXT_SOFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size.x = 120; v.add_child(t)
 	if done:
 		var bl := Campaign.concept_blurb(c)
 		if bl != "": v.add_child(Kit.label(bl, 18, Kit.TEXT, true))

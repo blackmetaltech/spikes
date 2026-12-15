@@ -374,7 +374,8 @@ static func chip(t: String, col: Color = AMBER, size := 16) -> PanelContainer:
 	s.content_margin_top = 2; s.content_margin_bottom = 2; s.content_margin_left = 9
 	p.add_theme_stylebox_override("panel", s); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# a specimen label: letter-spaced Fraunces capitals (the plate's lettering), not a sans badge
-	var l := Label.new(); l.text = t; l.label_settings = ls_font(Fonts.display, size, TEXT if light else col, 1)
+	# (a phone keeps the narrower sans capitals: its chip rows have no room to spare)
+	var l := Label.new(); l.text = t; l.label_settings = ls_font(Fonts.display, size, TEXT if light else col, 1) if not Layout.phone else ls_font(Fonts.bold, size, TEXT if light else col)
 	p.add_child(l); return p
 
 # ---------- panels ----------
@@ -471,6 +472,26 @@ static func bench() -> ColorRect:
 	var fit := func(): m.set_shader_parameter("area", r.size)
 	r.resized.connect(fit); fit.call(); return r
 static func paper() -> ColorRect: return bench()
+
+## A specimen drawn in the margin of a text page (Settings, Credits): one seeded Golgi cell in thin ink with its plate letter, behind the page's
+## cards. `kind` is "pyramidal" or "basket"; the cell is fitted to the control's height. Desktop pages only: a phone has no margin to spare.
+class MarginCell extends Control:
+	var cell: Dictionary
+	var col: Color
+	var letter := ""
+	var span := 900.0   # the design height the cell is fitted to
+	var at := Vector2(0.5, 0.6)
+	func setup(kind: String, seed: int, c: Color, lt: String) -> MarginCell:
+		var r := RandomNumberGenerator.new(); r.seed = seed
+		cell = Kit.Cajal.pyramidal(r, Vector2.ZERO, 1.0) if kind == "pyramidal" else Kit.Cajal.basket(r, Vector2.ZERO, 1.0)
+		if kind != "pyramidal": span = 560.0; at = Vector2(0.5, 0.5)
+		col = c; letter = lt; mouse_filter = Control.MOUSE_FILTER_IGNORE; clip_contents = true
+		resized.connect(queue_redraw); return self
+	func _draw() -> void:
+		var kk := size.y / span; var o := size * at
+		Kit.draw_wash(self, o, 62.0 * kk, col, 0.5, 4)
+		Kit.Cajal.draw(self, cell, col, 0.62, o, kk)
+		if letter != "": draw_string(Fonts.italic, o + Vector2(34, 44) * kk, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(Kit.fs(18), int(30 * kk)), Kit.legible(col))
 
 ## The sheet's tooth: a full-screen layer multiplied over whatever is drawn, so every card and plate is the same piece of paper as the page.
 const TOOTH_SHADER := preload("res://assets/shaders/tooth.gdshader")

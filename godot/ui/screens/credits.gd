@@ -21,6 +21,9 @@ func build() -> void:
 	var f := f()
 	var phone := Layout.phone
 	add_child(Kit.bench())
+	if not phone and size.y >= 900.0:   # the foot of the page: the two cells of Plate I, drawn small
+		var a := Kit.MarginCell.new().setup("basket", 3, Kit.inh(), "b"); a.anchor_left = 0.56; a.anchor_right = 0.90; a.anchor_top = 0.60; a.anchor_bottom = 1.0; add_child(a)
+		var b := Kit.MarginCell.new().setup("pyramidal", 5, Kit.exc(), "a"); b.anchor_left = 0.12; b.anchor_right = 0.40; b.anchor_top = 0.56; b.anchor_bottom = 1.0; add_child(b)
 	var margin := MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var mx := int(Kit.f() * 190) if not phone else 28; var my := int(34 * f) if not phone else 10
 	margin.add_theme_constant_override("margin_left", mx); margin.add_theme_constant_override("margin_right", mx)

@@ -15,6 +15,8 @@ func on_back() -> bool: return false
 func build() -> void:
 	var f := f(); var phone := Layout.phone
 	add_child(Kit.bench())
+	if not phone and size.x >= 1500.0:   # the page's right margin: a specimen, as on Plate I
+		var art := Kit.MarginCell.new().setup("pyramidal", 11, Kit.TEXT, "A"); art.anchor_left = 0.70; art.anchor_right = 0.94; art.anchor_top = 0.12; art.anchor_bottom = 1.0; add_child(art)
 	var margin := MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var mx := int((Kit.f() * 150) if not phone else 28); var my := int(34 * f) if not phone else 10
 	margin.add_theme_constant_override("margin_left", mx); margin.add_theme_constant_override("margin_right", mx)
