@@ -20,7 +20,11 @@ func build() -> void:
 	add_child(Kit.bench())
 	var margin := MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var mx := int(Kit.f() * 120) if not phone else 24; var my := int(32 * f) if not phone else 10
-	margin.add_theme_constant_override("margin_left", mx); margin.add_theme_constant_override("margin_right", mx)
+	var wide := not phone and size.x >= 1500.0   # a wide page keeps a margin for a specimen, as Settings does
+	if wide:
+		var art := Kit.MarginCell.new().setup("basket", 3, Kit.inh(), "b"); art.anchor_left = 0.74; art.anchor_right = 0.99; art.anchor_top = 0.16; art.anchor_bottom = 0.62; add_child(art)
+		var art2 := Kit.MarginCell.new().setup("pyramidal", 5, Kit.exc(), "a"); art2.anchor_left = 0.76; art2.anchor_right = 0.97; art2.anchor_top = 0.50; art2.anchor_bottom = 1.0; add_child(art2)
+	margin.add_theme_constant_override("margin_left", mx); margin.add_theme_constant_override("margin_right", int(size.x * 0.27) if wide else mx)
 	margin.add_theme_constant_override("margin_top", my); margin.add_theme_constant_override("margin_bottom", my); add_child(margin)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(16 * f) if not phone else 6); margin.add_child(v)
 	var hb := Kit.page_head("Lab notebook", func(): app.back(), phone); var head: HBoxContainer = hb[0]; back_btn = hb[1]; v.add_child(head)
