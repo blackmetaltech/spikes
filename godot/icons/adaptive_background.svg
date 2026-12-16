@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432"><defs>
+<linearGradient id="bone" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="760"><stop offset="0" stop-color="#f8f4ea"/><stop offset=".55" stop-color="#ddd6c8"/><stop offset="1" stop-color="#989287"/></linearGradient>
+<linearGradient id="ion" gradientUnits="userSpaceOnUse" x1="0" y1="620" x2="0" y2="940"><stop offset="0" stop-color="#1f86b4"/><stop offset=".5" stop-color="#39c6f0"/><stop offset="1" stop-color="#8fe6ff"/></linearGradient>
+<radialGradient id="bg" cx=".5" cy=".4" r=".78"><stop offset="0" stop-color="#17212a"/><stop offset=".6" stop-color="#090c10"/><stop offset="1" stop-color="#000"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#39c6f0" stop-opacity=".5"/><stop offset="1" stop-color="#39c6f0" stop-opacity="0"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f7780"/><stop offset="1" stop-color="#20252b"/></linearGradient>
+</defs><rect width="432" height="432" fill="url(#bg)"/><g transform="translate(216.0 216.0) scale(0.37035398230088495) translate(-512 -512)"><circle cx="512" cy="760" r="330" fill="url(#glow)"/></g></svg>
