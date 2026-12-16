@@ -18,6 +18,11 @@ extends Control
 ## Keyboard and pad: Tab / arrows / D-pad move a cursor over cards, cells and axons; Enter / A selects (and completes a wire), W / X starts a wire from the
 ## cursor, I / Y opens the inspector, Delete removes; Space (Start) runs or pauses, C checks, R resets (the `command` signal; the lab does them).
 ##
+## Fingers (docs/TOUCH.md): the bench reads touch events itself and skips the engine's mouse copy of the first finger. A tap selects (a second tap on the empty bench
+## inside DOUBLE_MS fits the view); a drag that starts on a cell, a card or a rim does what the mouse's does once it has moved past the slop; a drag that starts on the
+## empty bench slides the view; two fingers zoom about the point between them and carry the bench with them (nothing turns: the bench has one way up). The selected cell
+## or sensor carries a wire handle of finger size: drag it onto the target, or tap it and then tap the target. The readout in the corner still fits the view.
+##
 ## Geometry is cached in "scaled space" (model * view_scale, plus the display offsets): a pan only moves the canvas transform, a redraw rebuilds nothing.
 ## Hit tests go through a grid index. Public geometry for overlays (tutorial, celebration) is in editor-local pixels: card_rect, pop_rect, proj_at, proj_mid.
 signal structure_changed          # populations / projections / channels added or removed: the lab must reload the engine
@@ -96,8 +101,12 @@ var _cursor := {}                  # keyboard / pad cursor: a hit dictionary
 var _kbd := false                  # the cursor is in use (shown)
 var _wire := {}                    # keyboard / pad wiring: the source picked with W / X
 var _space := 0                    # Space: 0 up, 1 held, 2 held and used to pan
-var _touch := {}                   # touch index -> position (pinch)
-var _pinch := {}
+const DOUBLE_MS := 350             # two taps on the empty bench closer than this fit the view
+var _gest: SpGesture = null        # the fingers on the bench (one- and two-finger state machine)
+var _tf := {}                      # what the one finger is doing: {start, last, mode: "" (not moved yet) | "pan" | "edit" | "wire"}
+var _fingers := false              # a finger has been on the bench: hit tests take a finger's width, the wire handle is shown
+var _in_finger := false            # inside a finger handler (hit tests are a finger wide)
+var _tap_ms := -100000; var _tap_at := Vector2.ZERO
 var _note := ""                    # a short message drawn in the corner (Copied, Pasted, Imported ...)
 var _note_t := -1.0
 var _zoom_ms := -100000            # the last zoom step: while zooming, the cached geometry is drawn scaled and rebuilt once the zoom rests
@@ -105,6 +114,10 @@ var _stale := false
 
 func _ready() -> void:
 	clip_contents = true; mouse_filter = Control.MOUSE_FILTER_STOP; focus_mode = Control.FOCUS_ALL
+	set_meta("own_drag", true)   # the list scroller (TouchScroll) leaves a finger on the bench alone
+	_gest = SpGesture.new(); _fingers = Platform.mobile()
+	_gest.pressed.connect(_f_pressed); _gest.tapped.connect(_f_tapped); _gest.dragged.connect(_f_dragged); _gest.pinched.connect(_f_pinched); _gest.finished.connect(_f_finished)
+	visibility_changed.connect(func(): if not is_visible_in_tree(): drop_fingers())
 	_paper = Control.new(); _paper.name = "Paper"; _paper.mouse_filter = Control.MOUSE_FILTER_IGNORE; _paper.show_behind_parent = true
 	_paper.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(_paper, false, Node.INTERNAL_MODE_FRONT)
 	_paper.draw.connect(func(): Gfx.graph_paper(_paper, Rect2(Vector2.ZERO, size), clampf(22.0 * view_scale, 12.0, 40.0), Gfx.SHEET, view_off); Gfx.aged_sheet(_paper, Rect2(Vector2.ZERO, size)))
@@ -1024,9 +1037,10 @@ func _draw() -> void:
 	elif _drag.get("mode", "") == "band":
 		var br := Rect2(_drag["from"], Vector2.ZERO).expand(_drag["to"])
 		draw_rect(br, Color(Kit.GAMBOGE, 0.10)); Gfx.dashed(self, PackedVector2Array([br.position, Vector2(br.end.x, br.position.y), br.end, Vector2(br.position.x, br.end.y), br.position]), Color(Gfx.INK, 0.8), 1.4, 6.0, 4.0)
-	elif tool == "connect" and not _connect_from.is_empty():
+	elif not _connect_from.is_empty():
 		var r0 := _anchor_rect(_connect_from)
 		if r0.size != Vector2.ZERO: draw_rect(r0.grow(8.0), Color(Kit.GAMBOGE, 0.95), false, 2.4)
+	if _fingers and _drag.is_empty(): _draw_handle()
 	if has_focus() and Kit.pad_mode and (_cursor.is_empty() or not _kbd): Kit.ring_sb().draw(get_canvas_item(), Rect2(Vector2.ZERO, size).grow(-12.0))
 	_draw_scale_bar()
 	_draw_zoom()
@@ -1413,30 +1427,41 @@ func _hit(p: Vector2) -> Dictionary:
 	if circuit.is_empty(): return {}
 	var g := _geo()
 	var q := _s2g(p)
+	var reach := _reach() / _k()   # a finger's reach in geometry pixels (0 for the mouse)
 	for it in g["items"]:
-		if (it["rect"] as Rect2).grow(4.0).has_point(q):
+		if (it["rect"] as Rect2).grow(maxf(4.0, reach * 0.4)).has_point(q):
 			var names: Array = it["names"]
 			var h := {"t": str(it["side"]), "name": str(names[0]), "key": str(it["key"])}
 			if str(it["type"]) != "card": h["bus"] = str(it["type"])
 			return h
 	var cell := Vector2i(floori(q.x / GRID), floori(q.y / GRID))
 	var cand: Array = g["grid"].get(cell, [])
+	var cell_r := _rg + 5.0        # how far from a cell's centre a press is still the cell
+	var rim_from := _rg * 0.62     # and from where it is its rim (a wire starts there)
+	var ax_d := 11.0; var link_d := 9.0
+	if reach > 0.0:                # a finger: a cell is at least 48 dp across, its inner half moves it and its outer half wires it; the cells of the eight squares round the finger count too
+		cell_r = maxf(cell_r, reach); rim_from = maxf(rim_from, cell_r * 0.5); ax_d = maxf(ax_d, reach * 0.6); link_d = maxf(link_d, reach * 0.5)
+		cand = []
+		var gr := ceili(cell_r / GRID)
+		for dx in range(-gr, gr + 1):
+			for dy in range(-gr, gr + 1): cand.append_array(g["grid"].get(cell + Vector2i(dx, dy), []))
 	var P: Array = g["pops"]
 	var best := {}; var bd := INF
 	for item in cand:
 		if int(item[0]) == 0:
 			var pd: Dictionary = P[int(item[1])]; var pt: Vector2 = (pd["pts"] as PackedVector2Array)[int(item[2])]
 			var d := pt.distance_to(q)
-			if d <= _rg + 5.0 and d < bd: bd = d; best = {"t": "pop", "id": pd["id"], "rim": d > _rg * 0.62, "at": _g2s(pt)}
+			if d <= cell_r and d < bd: bd = d; best = {"t": "pop", "id": pd["id"], "rim": d > rim_from, "at": _g2s(pt)}
 	if not best.is_empty(): return best
 	for item in cand:
 		if int(item[0]) == 1:
 			var pd: Dictionary = P[int(item[1])]; var c: Vector2 = pd["c"]
 			var v := q - c; var nn := sqrt(pow(v.x / float(pd["rx"]), 2.0) + pow(v.y / float(pd["ry"]), 2.0))
 			if nn <= 1.06: return {"t": "pop", "id": pd["id"], "rim": nn > 0.78, "at": _g2s(_edge_pt(pd, v.normalized() if v.length() > 0.01 else Vector2.RIGHT))}
-	var ax: Array = g["axons"]; var bpj := -1; var bdist := 11.0; var tried := {}
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
+	var ax: Array = g["axons"]; var bpj := -1; var bdist := ax_d; var tried := {}
+	var ar := maxi(1, ceili(ax_d / GRID))
+	for dx in range(-ar, ar + 1):
+		for dy in range(-ar, ar + 1):
 			var ids: PackedInt32Array = g["agrid"].get(cell + Vector2i(dx, dy), PackedInt32Array())
 			for pj in ids:
 				if tried.has(pj): continue
@@ -1447,7 +1472,7 @@ func _hit(p: Vector2) -> Dictionary:
 					if d2 < bdist: bdist = d2; bpj = pj
 	if bpj >= 0: return {"t": "proj", "i": bpj}
 	if not editable: return {}
-	var best_e := -1; var ed_d := 9.0   # the dashed links between a sensor card and a cell, a cell and a motor card
+	var best_e := -1; var ed_d := link_d   # the dashed links between a sensor card and a cell, a cell and a motor card
 	var edges: Array = g["edges"]
 	for ei in edges.size():
 		var epts: PackedVector2Array = edges[ei]["pts"]
@@ -1503,6 +1528,7 @@ func link_mid(side: String, name: String, pop: String) -> Vector2:
 # ---------- input ----------
 func _gui_input(e: InputEvent) -> void:
 	if circuit.is_empty(): return
+	if SpGesture.emulated(e): return   # the engine's mouse copy of the first finger: the finger itself is read below (one tap is one tap)
 	if e is InputEventMouseMotion: _on_motion(e)
 	elif e is InputEventMouseButton: _on_button(e)
 	elif e is InputEventMagnifyGesture: zoom_at(e.position, e.factor); accept_event()
@@ -1519,8 +1545,14 @@ func _on_motion(e: InputEventMouseMotion) -> void:
 		return
 	var h := _hit(e.position)
 	if h != _hover: _hover = h; queue_redraw()
+	_drag_to(e.position)
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not h.is_empty() else Control.CURSOR_ARROW
+
+## The pointer (mouse or finger) holding a drag is now at `pos`.
+func _drag_to(pos: Vector2) -> void:
+	var mode := str(_drag.get("mode", ""))
 	if mode == "move":
-		var d: Vector2 = (e.position - _drag["last"]) / view_scale; _drag["last"] = e.position
+		var d: Vector2 = (pos - _drag["last"]) / view_scale; _drag["last"] = pos
 		if editable:
 			if not bool(_drag["moved"]): _begin_move()
 			for id in _drag["ids"]: _move_pop(str(id), d)
@@ -1528,21 +1560,20 @@ func _on_motion(e: InputEventMouseMotion) -> void:
 		queue_redraw()
 	elif mode == "cardmove":
 		if editable:
-			if not bool(_drag["moved"]) and (e.position - (_drag["start"] as Vector2)).length() > 4.0: _drag["moved"] = true   # a click is not a move
+			if not bool(_drag["moved"]) and (pos - (_drag["start"] as Vector2)).length() > 4.0: _drag["moved"] = true   # a click is not a move
 			if bool(_drag["moved"]):
-				var dm: Vector2 = (e.position - (_drag["last"] as Vector2)) / view_scale; _drag["last"] = e.position
+				var dm: Vector2 = (pos - (_drag["last"] as Vector2)) / view_scale; _drag["last"] = pos
 				_set_card_off(str(_drag["key"]), _card_off(str(_drag["key"])) + dm); _rev += 1
 		queue_redraw()
-	elif mode == "connect": _drag["to"] = e.position; queue_redraw()
-	elif mode == "band": _drag["to"] = e.position; queue_redraw()
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not h.is_empty() else Control.CURSOR_ARROW
+	elif mode == "connect": _drag["to"] = pos; queue_redraw()
+	elif mode == "band": _drag["to"] = pos; queue_redraw()
 
 func _on_button(e: InputEventMouseButton) -> void:
 	match e.button_index:
 		MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				if _zoom_rect().has_point(e.position): fit(); accept_event(); return
-				if _space > 0 or (Layout.touch and _hit(e.position).is_empty() and not lesion_mode and tool != "connect"): _drag = {"mode": "pan", "last": e.position}; return
+				if _space > 0 or (Layout.touch and _hit(e.position).is_empty() and not lesion_mode and tool != "connect"): _drag = {"mode": "pan", "last": e.position}; return   # (a mouse on a touch layout: a phone layout forced on a desktop)
 				_press(e.position, e.shift_pressed)
 			else: _release(e.position, e.shift_pressed)
 		MOUSE_BUTTON_MIDDLE:
@@ -1562,23 +1593,162 @@ func _on_button(e: InputEventMouseButton) -> void:
 			if e.pressed: pan_by(Vector2(40.0 if e.button_index == MOUSE_BUTTON_WHEEL_LEFT else -40.0, 0.0))
 			accept_event()
 
-## Two fingers: pinch to zoom, move to pan. (One finger arrives as the mouse.)
+# ---------- fingers ----------
+## A finger went down on the bench (the GUI chose the bench for it): the gesture has it from here.
 func _on_touch(e: InputEvent) -> void:
-	if e is InputEventScreenTouch:
-		if e.pressed: _touch[e.index] = e.position
-		else: _touch.erase(e.index)
-		_pinch = {}
-		if _touch.size() >= 2: _drag = {}
-		return
-	_touch[e.index] = e.position
-	if _touch.size() < 2: return
-	var ks := _touch.keys(); var a: Vector2 = _touch[ks[0]]; var b: Vector2 = _touch[ks[1]]
-	var mid := (a + b) * 0.5; var dist := maxf(a.distance_to(b), 1.0)
-	if not _pinch.is_empty():
-		pan_by(mid - (_pinch["mid"] as Vector2))
-		zoom_at(mid, dist / float(_pinch["dist"]))
-	_pinch = {"mid": mid, "dist": dist}
-	accept_event()
+	var t := e as InputEventScreenTouch
+	if t == null: _gest.feed(e); accept_event(); return   # (a drag the _input below did not take: the gesture decides whether it is its own)
+	if t.pressed and _blocked_touch(): return
+	_gest.feed(e); accept_event()
+
+func _blocked_touch() -> bool: return circuit.is_empty() or (blocked.is_valid() and bool(blocked.call()))
+
+## A finger that went down on the bench stays the bench's wherever it goes: its drags and its lift are taken here, before the GUI hands them to whatever panel
+## it is over (a slide would stop dead at the inspector's edge). While the bench holds a finger, a second one joins the pinch unless it lands on a control
+## that works by touch. Positions arrive in viewport pixels and are fed in the bench's own.
+func _input(e: InputEvent) -> void:
+	if _gest == null or _gest.count() == 0: return
+	if not is_visible_in_tree() or _blocked_touch(): drop_fingers(); return
+	if e is InputEventScreenDrag:
+		if not _gest.owns((e as InputEventScreenDrag).index): return
+	elif e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if not _gest.owns(t.index) and (not t.pressed or SpGesture.wants_finger(get_viewport(), t.position)): return
+	elif e is InputEventMouseMotion and SpGesture.emulated(e) and _gest.owns(0): get_viewport().set_input_as_handled(); return   # no hover on the panels a slide crosses
+	else: return
+	_gest.feed(make_input_local(e)); get_viewport().set_input_as_handled()
+
+## Let every finger go without a tap (a card opened over the bench, the bench was hidden, the app went to the background). A move in hand is kept as one step.
+func drop_fingers() -> void:
+	if _gest != null and _gest.count() > 0: _gest.cancel()
+	elif not _tf.is_empty(): _f_finished()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: drop_fingers()
+
+func _f_pressed(_index: int, pos: Vector2) -> void:
+	_fingers = true
+	if _gest.count() == 1:
+		grab_focus(); _kbd = false; _hover = {}
+		_tf = {"start": pos, "last": pos, "mode": ""}
+	else: _f_end_one()   # a second finger ends what the first was doing, without a tap
+	queue_redraw()
+
+## The one finger's work ends here: a move made so far is kept (one undo step), a wire in hand or a box is dropped.
+func _f_end_one() -> void:
+	var mode := str(_drag.get("mode", ""))
+	if (mode == "move" or mode == "cardmove") and bool(_drag.get("moved", false)): _drag.erase("toggle"); _release(_tf.get("last", Vector2.ZERO))
+	_drag = {}; _tf = {}; queue_redraw()
+
+func _f_dragged(rel: Vector2, pos: Vector2) -> void:
+	_in_finger = true
+	if _tf.is_empty(): _tf = {"start": pos, "last": pos, "mode": "pan"}   # the finger that stayed down after a pinch slides the view
+	if str(_tf["mode"]) == "":
+		var s: Vector2 = _tf["start"]
+		var hd := _handle_src() if _handle_hit(s) else {}
+		if not hd.is_empty():   # the wire handle: a wire from the selected cell or sensor
+			_connect_from = {}; _drag = {"mode": "connect", "src": hd, "from_pt": _handle_at(), "to": pos}; _tf["mode"] = "edit"
+		else:
+			var h := {} if _zoom_rect().has_point(s) else _hit(s)
+			if h.is_empty() or lesion_mode or tool == "connect" or str(h.get("bus", "")) == "head": _tf["mode"] = "pan"
+			else:
+				_press(s)
+				if _drag.is_empty() or str(_drag.get("mode", "")) == "band": _drag = {}; _tf["mode"] = "pan"   # nothing here is dragged (a locked bench, an axon): the view slides
+				else: _tf["mode"] = "edit"
+	if str(_tf["mode"]) == "pan": pan_by(rel)
+	else: _drag_to(pos)
+	_tf["last"] = pos
+	_in_finger = false
+
+func _f_pinched(factor: float, centre: Vector2, pan: Vector2) -> void:
+	pan_by(pan)                   # the bench goes with the fingers,
+	zoom_at(centre, factor)       # and grows or shrinks about the point between them
+
+func _f_tapped(pos: Vector2) -> void:
+	if _tf.is_empty(): return
+	_in_finger = true
+	var now := Time.get_ticks_msec()
+	if _zoom_rect().has_point(pos): fit()
+	elif _handle_hit(pos):       # a tap on the wire handle: the next tap names the target
+		_connect_from = _handle_src(); note("Tap the cell to connect to", 4.0)
+	else:
+		var h := _hit(pos)
+		if not _connect_from.is_empty() and tool != "connect":
+			var src := _connect_from; _connect_from = {}
+			if not h.is_empty(): _make_link(src, h)
+			else: note("No wire made", 2.0)
+		elif h.is_empty() and now - _tap_ms <= DOUBLE_MS and pos.distance_to(_tap_at) <= SpGesture.dp(40.0):
+			fit(); note("Whole circuit", 2.0); now = -100000
+		else:
+			_press(pos)
+			if str(_drag.get("mode", "")) == "connect": _drag = {}   # a tap on a rim selects; it does not wire the cell to itself
+			_release(pos)
+		if h.is_empty(): _tap_ms = now; _tap_at = pos
+		else: _tap_ms = -100000
+	_in_finger = false; queue_redraw()
+
+func _f_finished() -> void:
+	_in_finger = true
+	if str(_tf.get("mode", "")) == "edit": _release(_tf["last"])
+	elif not _tf.is_empty() and not _drag.is_empty(): _drag = {}
+	_tf = {}; _in_finger = false; queue_redraw()
+
+## The strip at a card's inner edge a wire is dragged from: 26 px for the mouse, 40 dp (at most 40% of the card) for a finger.
+func _card_edge(r: Rect2) -> float: return maxf(26.0, minf(SpGesture.dp(40.0), r.size.x * 0.4)) if _reach() > 0.0 else 26.0
+
+## How far (bench pixels) a finger reaches round a thing it means: half a 48 dp target. 0 for the mouse.
+func _reach() -> float: return SpGesture.dp(24.0) if _in_finger or not _tf.is_empty() else 0.0
+
+# ---- the wire handle: a finger-sized knob on the selected cell or sensor (a rim a few pixels wide is no target for a thumb) ----
+## What a wire from the handle starts at: the selected single group or free-standing sensor, as a hit dictionary; {} when the handle is not shown.
+func _handle_src() -> Dictionary:
+	if not _fingers or not editable or lesion_mode or circuit.is_empty(): return {}
+	var t := str(sel.get("t", ""))
+	if t == "pop" and msel.size() <= 1 and not Circuits.has_locked_wiring(circuit): return {"t": "pop", "id": sel["id"]}
+	if t == "in" and str(sel.get("name", "")) != "" and not Circuits.has_locks(circuit):
+		var h := {"t": "in", "name": sel["name"]}
+		var key := _sel_card_key()
+		if key != "": h["key"] = key
+		if key.begins_with("bus:"): h["bus"] = "bus"
+		return h
+	return {}
+
+## The handle's centre (bench pixels): right of the selected thing, kept on the bench. INF when there is none.
+func _handle_at() -> Vector2:
+	var src := _handle_src()
+	if src.is_empty(): return Vector2.INF
+	var r := _anchor_rect(src)
+	if r.size == Vector2.ZERO: return Vector2.INF
+	var hr := handle_radius()
+	var c := Vector2(r.end.x + hr, r.get_center().y)
+	if c.x + hr > size.x - 4.0 and str(src["t"]) == "pop": c.x = r.position.x - hr   # no room on the right: the other side
+	return Vector2(clampf(c.x, hr + 2.0, maxf(hr + 2.0, size.x - hr - 2.0)), clampf(c.y, hr + 2.0, maxf(hr + 2.0, size.y - inset_bottom - hr - 2.0)))
+
+## Half the handle's width: 48 dp across.
+func handle_radius() -> float: return SpGesture.dp(24.0)
+
+func _handle_hit(p: Vector2) -> bool:
+	var c := _handle_at()
+	return c != Vector2.INF and p.distance_to(c) <= handle_radius() + 2.0
+
+## The wire handle's rectangle (bench pixels) for overlays and tests; Rect2() when it is not shown.
+func handle_rect() -> Rect2:
+	var c := _handle_at()
+	return Rect2() if c == Vector2.INF else Rect2(c - Vector2.ONE * handle_radius(), Vector2.ONE * handle_radius() * 2.0)
+
+func _draw_handle() -> void:
+	var c := _handle_at()
+	if c == Vector2.INF: return
+	var hr := handle_radius(); var armed := not _connect_from.is_empty() and tool != "connect"
+	var src := _handle_src()
+	var a := _anchor(src) if str(src["t"]) == "in" else _anchor_rect(src).get_center()
+	draw_line(a, c, Color(Gfx.INK, 0.55), 1.6, true)
+	draw_circle(c, hr * 0.62, Color(Kit.GAMBOGE, 0.95) if armed else Color("#FBF7EE"))
+	draw_arc(c, hr * 0.62, 0.0, TAU, 40, Gfx.INK, 2.0, true)
+	var w := hr * 0.30; var d := Vector2(1.0, 0.0) if c.x >= a.x else Vector2(-1.0, 0.0)   # an arrow: "a wire starts here"
+	draw_line(c - d * w, c + d * w, Gfx.INK, 2.4, true)
+	draw_line(c + d * w, c + d * w * 0.1 + Vector2(0.0, -w * 0.8), Gfx.INK, 2.4, true)
+	draw_line(c + d * w, c + d * w * 0.1 + Vector2(0.0, w * 0.8), Gfx.INK, 2.4, true)
 
 ## Zoom by `f` about editor-local point `p` (the point under the pointer stays put).
 func zoom_at(p: Vector2, f: float) -> void:
@@ -1631,7 +1801,7 @@ func _press(p: Vector2, shift := false) -> void:
 		return
 	if str(h.get("bus", "")) == "bus":
 		var r: Rect2 = _g2s_rect(_cards_g[str(h["key"])])
-		if editable and ((h["t"] == "in" and p.x > r.end.x - 26.0) or (h["t"] == "out" and p.x < r.position.x + 26.0)):
+		if editable and ((h["t"] == "in" and p.x > r.end.x - _card_edge(r)) or (h["t"] == "out" and p.x < r.position.x + _card_edge(r))):
 			select(h); _drag = {"mode": "connect", "src": h, "from_pt": Vector2(r.end.x, r.get_center().y) if h["t"] == "in" else Vector2(r.position.x, r.get_center().y), "to": p}
 			return
 		select(h)
@@ -1641,7 +1811,7 @@ func _press(p: Vector2, shift := false) -> void:
 	select(h)
 	if h["t"] == "in" and editable and h["name"] != "":
 		var r2: Rect2 = _g2s_rect(_cards_g["in:" + str(h["name"])])
-		if p.x > r2.end.x - 26.0: _drag = {"mode": "connect", "src": h, "from_pt": Vector2(r2.end.x, r2.get_center().y), "to": p}; return
+		if p.x > r2.end.x - _card_edge(r2): _drag = {"mode": "connect", "src": h, "from_pt": Vector2(r2.end.x, r2.get_center().y), "to": p}; return
 	if editable and (h["t"] == "in" or h["t"] == "out") and h.has("key"): _drag = {"mode": "cardmove", "key": str(h["key"]), "last": p, "start": p, "moved": false}   # a sensor or motor card is dragged anywhere
 
 func _release(p: Vector2, shift := false) -> void:

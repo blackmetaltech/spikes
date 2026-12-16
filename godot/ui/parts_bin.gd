@@ -70,7 +70,7 @@ func _card_or_row(m: String, f: float, phone: bool) -> Control:
 func _row(m: String) -> Control:
 	var usable := _usable(m)
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL if usable else Kit.WELL, Kit.exc() if m == selected else Kit.LINE, 2 if m == selected else 1, 10, 8, false))
-	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _select(m))
+	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): _card_input(e, m, p))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); p.add_child(h)
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 0); h.add_child(v)
 	var tl := Kit.shout(Catalog.title(m), 17, Kit.TEXT if usable else Kit.TEXT_SOFT); tl.clip_text = true; v.add_child(tl)
@@ -108,7 +108,7 @@ func _card(m: String, f: float, phone: bool) -> Control:
 	var p := PanelContainer.new(); p.custom_minimum_size = Vector2(w, 0); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var edge := Kit.exc() if is_sel else (Kit.LINE if usable else Color(Kit.LINE, 0.6))
 	p.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL if usable else Kit.WELL, edge, 2 if is_sel else 1, 12, 14, false))
-	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _select(m))
+	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): _card_input(e, m, p))
 	if mode == "pick" and usable: p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(7 * f) if not phone else 5); p.add_child(v)
 	var tcol := Kit.TEXT if usable else Kit.TEXT_SOFT
@@ -172,3 +172,11 @@ class Thumb extends Control:
 		if size.x < 200.0: return   # a narrow thumbnail has no room for the range text
 		var rng := ("%d Hz" % int(roundf(hi))) if kind == "fi" else ("%d to %d mV" % [int(roundf(lo + 3.0)), int(roundf(hi - 3.0))])
 		draw_string(f, Vector2(size.x - 8.0 - 120.0, float(fz) + 2.0), rng, HORIZONTAL_ALIGNMENT_RIGHT, 120, fz, Color(Kit.TEXT, 0.9))
+
+## A card is picked by a click, or by a tap: on a touch screen the pick waits for the lift, and a finger that scrolled the list (TouchScroll) picks nothing.
+func _card_input(e: InputEvent, m: String, card: Control) -> void:
+	var mb := e as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT: return
+	if not Layout.touch:
+		if mb.pressed: _select(m)
+	elif not mb.pressed and not TouchScroll.is_busy() and Rect2(Vector2.ZERO, card.size).has_point(mb.position): _select(m)

@@ -68,13 +68,12 @@ static func tap() -> float:
 	return maxf(base, 48.0 * Platform.dp()) if is_mobile() else base
 
 ## What the notch, rounded corners and system bars cover: {left, top, right, bottom} in logical px (all 0 on a desktop and when the kit cannot tell).
-static func safe() -> Dictionary: return Platform.safe_margins() if is_mobile() else {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+## Worked out by SpSafe (game/safe.gd), which does not trust an empty or a stale rectangle from the system; main.gd's SpSafe.Watch reads it again while the game runs.
+static func safe() -> Dictionary: return SpSafe.now() if is_mobile() or not SpSafe.test.is_empty() else SpSafe.NONE.duplicate()
 
 ## Keep a full-rect container inside the safe area: its offsets are the insets. Backgrounds painted by the window itself (the clear colour) run under the cutouts.
 static func inset(c: Control) -> void:
-	var m := safe()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.offset_left = float(m["left"]); c.offset_top = float(m["top"]); c.offset_right = -float(m["right"]); c.offset_bottom = -float(m["bottom"])
+	SpSafe.apply(c, safe())
 
 ## Clamp a design width (px at 1080p) to the visible logical width.
 static func fit(w: float, root: Node) -> float:

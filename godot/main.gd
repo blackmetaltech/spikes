@@ -29,6 +29,7 @@ var root: Control
 var holder: Control
 var tutorial: Tutorial             # Plate 0, the mode picker and the one-step pointers (ui/tutorial.gd), above the screens
 var pad: Pad
+var safe_watch: SpSafe.Watch       # keeps the screens inside the notch and the system bars (game/safe.gd)
 var cur := ""
 var screen: Screen
 var _last_input := 0.0
@@ -55,6 +56,8 @@ func _ready() -> void:
 	ui = CanvasLayer.new(); ui.layer = 10; add_child(ui)
 	root = Control.new(); root.name = "Root"; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = Kit.make_theme(); ui.add_child(root)
 	holder = Control.new(); holder.name = "Screens"; Layout.inset(holder); holder.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(holder)   # the screens sit inside the notch and system bars; the clear colour (the bench) runs under them
+	safe_watch = SpSafe.Watch.new(); safe_watch.target = holder; add_child(safe_watch)   # the insets arrive after the first frames, and move when a landscape phone is turned over
+	safe_watch.changed.connect(func(_m): if _notice_box != null and is_instance_valid(_notice_box): _notice_box.queue_free(); _notice_box = null)
 	if Platform.bm() != null: Platform.bm().connect("back_requested", _on_back_requested)   # Android's Back, when no kit panel took it
 	if Platform.bm() != null: Platform.bm().connect("focus_lost", _on_focus_lost)
 	tutorial = Tutorial.new(); tutorial.app = self; root.add_child(tutorial)
@@ -135,7 +138,7 @@ func _run_playing() -> bool:
 # ---------- layout ----------
 func _on_resized() -> void:
 	var was := Layout.kind
-	Layout.inset(holder)   # a phone turned: the notch moved
+	if safe_watch != null: safe_watch.check()   # a phone turned: the notch moved
 	get_window().content_scale_factor = Settings.effective_ui_scale(get_window())
 	_update_metrics()
 	if was != Layout.kind: call_deferred("relayout")
@@ -147,7 +150,7 @@ func _update_metrics() -> void:
 ## Re-apply the content scale and rebuild the open screen (the layout class, UI scale or text size changed).
 func relayout() -> void:
 	get_window().content_scale_factor = Settings.effective_ui_scale(get_window())
-	Layout.inset(holder)
+	if safe_watch != null: safe_watch.last = {}; safe_watch.check()
 	Layout.update(get_window()); _kind = Layout.kind
 	_update_metrics()
 	if screen != null and is_instance_valid(screen): screen.refresh(); if Kit.pad_mode: pad.ensure_focus(true)
@@ -219,7 +222,9 @@ func open_analysis(c: Dictionary, t: Telemetry, task: String) -> void:
 	show_screen("analysis")
 
 ## Plate 0 (replayable any time from the campaign map).
-func start_tutorial() -> void: tutorial.begin()
+func start_tutorial() -> void:
+	if Intro.enabled(): Intro.open(root, tutorial.begin)   # the introduction can be read again: it comes before the replay (Skip goes straight on)
+	else: tutorial.begin()
 
 func quit_game() -> void: flush_all(); get_tree().quit()
 

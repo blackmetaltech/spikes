@@ -101,7 +101,10 @@ func reset_for_test() -> void:
 # ---------------------------------------------------------------------------------------------------- entry points (main.gd, title.gd, tasks.gd, lab.gd)
 ## Title > Play: a fresh save starts the tutorial; a save that skipped it and never chose a mode gets the picker over the map; otherwise the map.
 func on_play() -> void:
-	if pending(): begin()
+	if pending():
+		var over := app.get("root") as Control   # (a test's stand-in app has no root: Plate 0 starts at once)
+		if over != null and Intro.owed(): Intro.open(over, begin)   # first what the game is and how the bench is worked (ui/intro.gd), then Plate 0
+		else: begin()
 	else:
 		app.show_screen("tasks")
 		if picker_pending(): show_picker()
@@ -143,6 +146,8 @@ func lab_closed(l: LabScreen) -> void:
 
 ## Esc / B (main.gd back()). The tutorial and the picker never trap the player: Esc skips the tutorial, or keeps the current mode.
 func on_back() -> bool:
+	var intro := Intro.current(app.get("root") as Node) if app != null else null
+	if intro != null: intro.finish(false); return true
 	if picker_open: _pick(Progress.mode()); return true
 	if active: _finish("skipped", true); return true
 	return false
@@ -171,10 +176,12 @@ func _build_steps() -> Array:
 			"kind": "act", "focus": "ctl:BtnExcitatory", "spot": func(): return _ctl_rects(["BtnExcitatory"]), "done": func(): return Circuits.neuron_count(lab.circuit) >= 1, "do": func(): lab._add_neuron("E")},
 		{"text": "Connect the sensor to the cell. Drag from the right edge of the sensor onto the cell.",
 			"pad": "Connect the sensor to the cell. Move the cursor to the sensor and press X. Then move to the cell and press A.",
+			"touch": "Connect the sensor to the cell. Tap the sensor. A round handle appears beside it. Drag the handle onto the cell.",
 			"kind": "act", "focus": "editor", "spot": func(): return [_card("in:pulse"), _pop_rect(_first_pop())], "allow": func(): return [_editor_rect()], "ghost": "in",
 			"done": func(): return not _targets("inputs", "pulse").is_empty(), "do": func(): lab.editor._make_link({"t": "in", "name": "pulse"}, {"t": "pop", "id": _first_pop()})},
 		{"text": "Connect the cell to the motor. Drag from the edge of the cell onto the motor.",
 			"pad": "Connect the cell to the motor. Move the cursor to the cell and press X. Then move to the motor and press A.",
+			"touch": "Connect the cell to the motor. Tap the cell. Drag the round handle beside it onto the motor.",
 			"kind": "act", "focus": "editor", "spot": func(): return [_pop_rect(_first_pop()), _card("out:spike")], "allow": func(): return [_editor_rect()], "ghost": "out",
 			"done": func(): return not _targets("outputs", "spike").is_empty(), "do": func(): lab.editor._make_link({"t": "pop", "id": _first_pop()}, {"t": "out", "name": "spike"})},
 		{"text": "Press Run. Nothing runs until you press it.", "pad": "Press Run. Nothing runs until you press it. Move to Run and press A, or press Start.",
@@ -183,6 +190,7 @@ func _build_steps() -> Array:
 			"info": true, "kind": "next", "scopes": true, "spot": func(): return [_rect_of(lab.raster), _rect_of(lab.traces)] + _tab_rects()},
 		{"text": "Make the signal stronger. Click the sensor. Drag the weight slider up. Press Run. Repeat until the cell fires.",
 			"pad": "Make the signal stronger. Move the cursor to the sensor and press A. Press Y. Move the weight slider up. Press Start to run. Repeat until the cell fires.",
+			"touch": "Make the signal stronger. Tap the sensor. Drag the weight slider up. Press Run. Repeat until the cell fires.",
 			"kind": "act", "focus": "editor", "spot": func(): return _weight_spot() + _ctl_rects(["BtnRun"]), "allow": func(): return [_editor_rect(), _rect_of(lab.inspector)] + _ctl_rects(["BtnRun"]) + _tab_rects(),
 			"done": func(): return _spikes_seen, "do": func(): _set_weight(470.0); _run_now()},
 		{"text": "The goal: fire on the big step, not on the small blip. Too strong and it fires on both. Change the weight, press Run, and read the score on the right. Repeat until it says passed.",
@@ -205,7 +213,8 @@ func _build_steps() -> Array:
 
 ## The text of a step: the pad's version while a gamepad is in use and the step has one.
 func _text_of(st: Dictionary) -> String:
-	return str(st["pad"]) if Kit.pad_mode and st.has("pad") else str(st["text"])
+	if Kit.pad_mode and st.has("pad"): return str(st["pad"])
+	return str(st["touch"]) if Platform.mobile() and st.has("touch") else str(st["text"])   # a phone or tablet: the words for fingers (docs/TOUCH.md)
 
 ## The player started a run (the Run button, Space or Start): it plays or has played.
 func _run_started() -> bool: return lab != null and lab.tele != null and lab.tele.sim != null and (lab.tele.running or lab.tele.t_ms > 0.0)
