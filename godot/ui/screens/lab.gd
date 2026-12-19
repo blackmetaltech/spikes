@@ -102,6 +102,7 @@ func on_back() -> bool:
 	if layout.histo_ov != null and is_instance_valid(layout.histo_ov): layout.histo_hide(); return true
 	if layout.parts_ov != null and is_instance_valid(layout.parts_ov): layout.close_parts(); return true
 	if layout.menu != null and is_instance_valid(layout.menu): layout.close_menu(); return true
+	if play.inproc_busy(): play.check_cancel(); return true   # Back stops a check that runs in this process
 	if _overlay != null and is_instance_valid(_overlay):
 		if not _test.is_empty(): _test_cancel()
 		else: _overlay_dismissed = true; layout.overlay_hide()
@@ -118,7 +119,9 @@ func build() -> void:
 	_attach()
 	if OS.get_environment("SP_LABTAB") != "": tab = OS.get_environment("SP_LABTAB")
 	if layout.compact: layout.apply_tab()
-	_file_dlg = FileDialog.new(); Kit.ident(_file_dlg, "FileDlg"); _file_dlg.access = FileDialog.ACCESS_FILESYSTEM; _file_dlg.filters = PackedStringArray(["*.json ; Circuit JSON"]); _file_dlg.current_dir = ProjectSettings.globalize_path(Circuits.user_dir())
+	_file_dlg = FileDialog.new(); Kit.ident(_file_dlg, "FileDlg"); _file_dlg.filters = PackedStringArray(["*.json ; Circuit JSON"])
+	if Platform.mobile(): _file_dlg.access = FileDialog.ACCESS_USERDATA; _file_dlg.current_dir = Circuits.user_dir()   # scoped storage: the app's own circuits folder, not the file system
+	else: _file_dlg.access = FileDialog.ACCESS_FILESYSTEM; _file_dlg.current_dir = ProjectSettings.globalize_path(Circuits.user_dir())
 	add_child(_file_dlg)
 	if _is_dx(): _brief_forced = true
 	_build_inspector()
@@ -140,7 +143,7 @@ func _live_circuit() -> Dictionary: return Lesion.apply(circuit, lesions) if les
 
 func _exit_tree() -> void:
 	if app != null and app.tutorial != null: app.tutorial.lab_closed(self)
-	play.check_cancel()
+	play.check_cancel(false)
 	flush_on_close()
 	if task_id != "": Playlog.level_end(task_id, _rec_pass or bool(_dx.get("solved", false)))
 	GameAudio.silence_body()
@@ -365,6 +368,8 @@ func _ensure_task_weights() -> void:
 	if task_id != "" and not _is_dx() and not (circuit.get("meta", {}).get("editor", {}) as Dictionary).has("task_weights"): _store_task_weights(circuit, task_id)
 
 func _reload(first := false) -> void:
+	if play != null and play.inproc_busy():   # a check in this process holds the engine: loading the live circuit would take it away
+		play.check_cancel(false); celebration.toast("Check stopped", "The bench changed while the check ran, so it was cancelled. Press Check again.", Kit.AMBER, 4.0)
 	var keep: Array = tele.watched.duplicate() if tele != null else []
 	var sp := tele.speed if tele != null else 1.0
 	if tele.sim != null: tele.sim.stop()
@@ -415,7 +420,7 @@ func _process(dt: float) -> void:
 	if live != _marker_on: _run_marker(live)   # before the step: a stall inside it leaves the marker behind
 	if not _test.is_empty(): _test_step()
 	elif _lrun != null: les.step()
-	elif tele != null: tele.advance(dt)
+	elif tele != null and not play.inproc_busy(): tele.advance(dt)
 	_watch_episode()
 	play.check_poll(); _surprise_tick(dt)
 	_sync_run_btn()
@@ -571,7 +576,9 @@ func _load_dialog() -> void:
 			editor.select({}); les.reset(); _reload(true); _build_inspector(); _autosave()))
 	_popup_file()
 
-func _popup_file() -> void: _file_dlg.popup_centered_clamped(Vector2i(900, 560), 0.9)
+func _popup_file() -> void:
+	if Platform.mobile(): _file_dlg.popup_centered_clamped(Vector2i(maxi(int(get_viewport_rect().size.x) - 48, 300), maxi(int(get_viewport_rect().size.y) - 48, 240)), 1.0)   # a sheet that fills the safe area, not a 900 px window
+	else: _file_dlg.popup_centered_clamped(Vector2i(900, 560), 0.9)
 
 ## Persist the player's circuit per task (user://circuits/last_<task>.json). Called after each edit, when a neuron is dropped, on leaving the lab and on window close.
 ## Never writes the untouched reference (it would replace the player's own saved bench); the reference lock is stored in the file (meta.editor.ref_lock).

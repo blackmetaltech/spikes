@@ -203,10 +203,10 @@ static func _circuit_entry(name: String) -> bool:
 	var r := RegEx.new(); r.compile("^circuits/(last_[A-Za-z0-9_]{1,64}|[A-Za-z0-9_]{1,64}/slot_[ABC])\\.json$")   # autosaves and the lab's solution slots
 	return r.search(name) != null
 
-## Pack the player's save (progress, settings, goals, play log, every circuit autosave) into one zip. Returns "" or an error.
+## Pack the player's save (progress, settings, goals, play log, every circuit autosave) into one BLACKMETAL .bmsave (a zip: manifest.json
+## {format, game, title, version, created, files{path: {sha256, size}}} and files/<path>; see the kit's BmSave). Written to <path>.part, read back and
+## checked, then renamed, so a failed export never leaves a half file. Returns "" or an error.
 static func export_zip(path: String) -> String:
-	var z := ZIPPacker.new()
-	if z.open(path) != OK: return "could not write " + path
 	var files := {}
 	for p in SAVE_FILES:
 		if FileAccess.file_exists(p): files[(p as String).get_file()] = p
@@ -218,36 +218,74 @@ static func export_zip(path: String) -> String:
 			for x in ["A", "B", "C"]:
 				var sp := "user://circuits/%s/slot_%s.json" % [sub, x]
 				if _circuit_entry("circuits/%s/slot_%s.json" % [sub, x]) and FileAccess.file_exists(sp): files["circuits/%s/slot_%s.json" % [sub, x]] = sp
-	z.start_file(MANIFEST); z.write_file(JSON.stringify({"format": "spike-save-1", "save_version": VERSION, "files": files.keys(), "exported": Time.get_datetime_string_from_system()}).to_utf8_buffer()); z.close_file()
+	var payload := {}; var sums := {}
 	for name in files:
-		z.start_file(name); z.write_file(FileAccess.get_file_as_bytes(files[name])); z.close_file()
+		var data := FileAccess.get_file_as_bytes(files[name])
+		if FileAccess.get_open_error() != OK: return "could not read " + str(files[name])
+		payload[name] = data
+		var h := HashingContext.new(); h.start(HashingContext.HASH_SHA256); h.update(data)
+		sums[name] = {"sha256": h.finish().hex_encode(), "size": data.size()}
+	var m: Dictionary = BmSave.game_info()
+	m.merge({"format": BmSave.FORMAT, "save_version": VERSION, "created": Time.get_datetime_string_from_system(true), "files": sums}, true)
+	var part := path + ".part"
+	var z := ZIPPacker.new()
+	if z.open(part) != OK: return "could not write " + path
+	z.start_file("manifest.json"); z.write_file(JSON.stringify(m, "\t").to_utf8_buffer()); z.close_file()
+	for name in payload:
+		z.start_file("files/" + name); z.write_file(payload[name]); z.close_file()
 	z.close()
+	var check: Dictionary = BmSave.inspect(part)
+	if not check.ok:
+		DirAccess.remove_absolute(part); return "the file did not check out after writing (%s)" % check.message
+	if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	if DirAccess.rename_absolute(part, path) != OK: return "could not put %s in place" % path
 	return ""
 
-## Check a save zip and, if every file in it is sound, replace the current save with it (each replaced file keeps its backups). Returns "" or why nothing was imported.
-static func import_zip(path: String) -> String:
-	var z := ZIPReader.new()
-	if z.open(path) != OK: return "not a zip file: " + path
+## The save files of a zip as {name: text}, from a .bmsave (checksums verified by BmSave.inspect; entries this game does not keep, such as the
+## kit's whole-folder snapshots hold, are left out) or from the older spike-save.json zip. Returns {"error": why} when it is neither or is bad.
+static func _read_save_zip(z: ZIPReader, path: String) -> Dictionary:
 	var names := z.get_files()
-	if not MANIFEST in names: z.close(); return "not a Spike save (no %s)" % MANIFEST
+	var items := {}
+	if "manifest.json" in names:
+		var info: Dictionary = BmSave.inspect(path)
+		if not info.ok: return {"error": str(info.message)}
+		var man: Dictionary = info.manifest
+		if str(man.get("game", "")) != str(BmSave.game_info().game): return {"error": "that save file is from %s, not Spike" % str(man.get("title", "another game"))}
+		if int(man.get("save_version", 0)) > VERSION: return {"error": "this save was made by a newer version of the game"}
+		for rel in info.files:
+			var n := str(rel)
+			if n in ["progress.cfg", "settings.cfg", "goals.cfg", "playlog.json"] or _circuit_entry(n): items[n] = (info.files[rel] as PackedByteArray).get_string_from_utf8()
+		return items
+	if not MANIFEST in names: return {"error": "not a Spike save (no %s)" % MANIFEST}
 	var man: Variant = JSON.parse_string(z.read_file(MANIFEST).get_string_from_utf8())
-	if not man is Dictionary or str(man.get("format", "")) != "spike-save-1": z.close(); return "not a Spike save (unknown format)"
-	if int(man.get("save_version", 0)) > VERSION: z.close(); return "this save was made by a newer version of the game"
-	var plan := {}
+	if not man is Dictionary or str(man.get("format", "")) != "spike-save-1": return {"error": "not a Spike save (unknown format)"}
+	if int(man.get("save_version", 0)) > VERSION: return {"error": "this save was made by a newer version of the game"}
 	for n in names:
 		var name := str(n)
 		if name == MANIFEST or name.ends_with("/"): continue
-		var text := z.read_file(name).get_string_from_utf8()
+		if not (name in ["progress.cfg", "settings.cfg", "goals.cfg", "playlog.json"] or _circuit_entry(name)): return {"error": "unexpected file in the save: " + name}
+		items[name] = z.read_file(name).get_string_from_utf8()
+	return items
+
+## Check a save zip (.bmsave, or the older .zip) and, if every file in it is sound, replace the current save with it (each replaced file keeps its backups).
+## Returns "" or why nothing was imported. A file the game holds read-only (newer version, or damaged with no backup) is replaced only by an import the player asked for.
+static func import_zip(path: String) -> String:
+	var z := ZIPReader.new()
+	if z.open(path) != OK: return "not a zip file: " + path
+	var items := _read_save_zip(z, path)
+	z.close()
+	if items.has("error"): return str(items["error"])
+	var plan := {}
+	for name in items:
+		var text := str(items[name])
 		var why := ""
 		if name in ["progress.cfg", "settings.cfg", "goals.cfg"]: why = check_cfg(text)
 		elif name == "playlog.json": why = check_json(text)
-		elif _circuit_entry(name):
+		else:
 			var r := Circuits.parse_checked(text)
 			why = str(r["error"])
-		else: z.close(); return "unexpected file in the save: " + name
-		if why != "": z.close(); return "%s is not usable (%s)" % [name, why.trim_prefix("future:")]
+		if why != "": return "%s is not usable (%s)" % [name, why.trim_prefix("future:")]
 		plan["user://" + name] = text
-	z.close()
 	for p in plan:
 		readonly.erase(p); status.erase(p)
 		if not write_text(p, plan[p], 0.0): return "could not write " + g(p)

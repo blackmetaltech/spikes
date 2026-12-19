@@ -3,7 +3,7 @@
 #   site/assets/plates/<chapter>.webp, -640.webp   the Bestiary and Theory plates (godot/assets/plates, tools/art/plates.py)
 #   site/assets/fonts/                              the game's fonts (godot/assets/fonts, all SIL OFL 1.1; see tools/site/fonts.py)
 #   site/assets/paper.webp                          a seamless tile of rag-paper fibre and grain (after godot/assets/shaders/paper.gdshader)
-#   site/assets/favicon.svg, icon-180.png   the game icon (godot/assets/brand/icon.svg)
+#   site/assets/favicon.svg, icon-180.png   the game icon (written by godot/icons/build.py)
 #   site/assets/og.jpg                              the 1200x630 social card, cut from the title screen still (run scripts/site-media.sh first)
 # Needs ImageMagick 7 and python3 with fontTools + brotli, numpy and Pillow. Deterministic: rerun after changing a plate, the icon or the fonts.
 set -euo pipefail
@@ -22,8 +22,7 @@ python3 tools/site/fonts.py
 
 python3 tools/site/paper.py
 
-cp godot/assets/brand/icon.svg "$A/favicon.svg"
-magick -background none -density 384 godot/assets/brand/icon.svg -resize 180x180 "$A/icon-180.png"
+python3 godot/icons/build.py
 
 if [ -f "$A/media/title.webp" ]; then
   magick "$A/media/title.webp" -filter Lanczos -resize 1200x -crop 1200x630+0+30 +repage -quality 84 -sampling-factor 4:2:0 -strip "$A/og.jpg"

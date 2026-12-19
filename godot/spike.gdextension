@@ -12,8 +12,16 @@ macos.debug = "res://bin/libspike_gd_release.dylib"
 windows.x86_64.debug = "res://bin/spike_gd_debug.dll"
 windows.x86_64.release = "res://bin/spike_gd_release.dll"
 
+; Android (arm64-v8a) and iOS (arm64): NOT BUILT HERE. scripts/build-android.sh cross-compiles the Android library with the NDK (docs/MOBILE.md); the iOS one needs a Mac
+; (static xcframework, not scripted yet). The entries are what Godot's exporter reads; with no file at that path an Android export fails, by design.
+android.arm64.debug = "res://bin/android/arm64-v8a/libspike_gd_debug.so"
+android.arm64.release = "res://bin/android/arm64-v8a/libspike_gd_release.so"
+ios.arm64.debug = "res://bin/ios/spike_gd_debug.xcframework"
+ios.arm64.release = "res://bin/ios/spike_gd_release.xcframework"
+
 [dependencies]
 ; exported next to the library: the headless runner behind CHECK (the game looks beside the extension first)
 linux.x86_64 = { "res://bin/spike-run": "" }
 windows.x86_64 = { "res://bin/spike-run.exe": "" }
 macos = { "res://bin/spike-run": "" }
+; Android and iOS list no dependencies: spike-run is not shipped there, CHECK runs in the game process (godot/game/inproc_check.gd)

@@ -142,7 +142,7 @@ static func flush() -> void:
 ## Write a dated copy the player can find: returns the absolute path ("" when it could not be written).
 static func export_file() -> String:
 	var name := "spike-playlog-%s.json" % Time.get_datetime_string_from_system().replace(":", "").replace("-", "")
-	var dir := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	var dir := Platform.shared_dir() if Platform.mobile() else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)   # on Android: the app's own Documents folder (a computer sees it over USB), not the shared one scoped storage refuses
 	if dir == "" or not DirAccess.dir_exists_absolute(dir): dir = ProjectSettings.globalize_path("user://")
 	var path := dir.path_join(name)
 	var f := FileAccess.open(path, FileAccess.WRITE)

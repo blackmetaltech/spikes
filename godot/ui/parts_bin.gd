@@ -70,7 +70,7 @@ func _card_or_row(m: String, f: float, phone: bool) -> Control:
 func _row(m: String) -> Control:
 	var usable := _usable(m)
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL if usable else Kit.WELL, Kit.exc() if m == selected else Kit.LINE, 2 if m == selected else 1, 10, 8, false))
-	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _select(m))
+	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): _card_input(e, m, p))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); p.add_child(h)
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 0); h.add_child(v)
 	var tl := Kit.shout(Catalog.title(m), 17, Kit.TEXT if usable else Kit.TEXT_SOFT); tl.clip_text = true; v.add_child(tl)
@@ -110,7 +110,7 @@ func _card(m: String, f: float, phone: bool) -> Control:
 	# a specimen card: an inked plate with its letterpress shadow (sienna when it is the chosen part); a part not open yet is a pale slip
 	if usable and not phone: p.add_theme_stylebox_override("panel", Kit.plate_sb(Kit.PANEL_HI if is_sel else Kit.PANEL, 16, Kit.exc() if is_sel else Kit.LINE, Kit.TEXT, 4.0))
 	else: p.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL if usable else Kit.WELL, edge, 2 if is_sel else 1, 12, 14, false))
-	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _select(m))
+	p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): _card_input(e, m, p))
 	if mode == "pick" and usable: p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(7 * f) if not phone else 5); p.add_child(v)
 	var tcol := Kit.TEXT if usable else Kit.TEXT_SOFT
@@ -198,3 +198,11 @@ class Specimen extends Control:
 		var c := size * 0.5; var r := minf(size.x, size.y) * 0.24
 		Gfx.wash(self, c, r * 2.0, col, 0.16 if dim else 0.34, seed_n)
 		Gfx.soma(self, c, r, col, seed_n, 0.0, 0.55 if dim else 0.0)
+
+## A card is picked by a click, or by a tap: on a touch screen the pick waits for the lift, and a finger that scrolled the list (TouchScroll) picks nothing.
+func _card_input(e: InputEvent, m: String, card: Control) -> void:
+	var mb := e as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT: return
+	if not Layout.touch:
+		if mb.pressed: _select(m)
+	elif not mb.pressed and not TouchScroll.is_busy() and Rect2(Vector2.ZERO, card.size).has_point(mb.position): _select(m)

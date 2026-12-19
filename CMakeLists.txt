@@ -41,6 +41,9 @@ if(SPIKE_BUILD_TESTS)
   # Plate 0's first-run logic (godot/tests/test_tutorial.gd): fresh save starts at step 1, skipped / finished never restarts. Needs only godot.
   add_test(NAME tutorial COMMAND ${CMAKE_SOURCE_DIR}/scripts/tutorial_test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(tutorial PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+  # Touch on a phone (godot/tests/test_touch.gd): real screen-touch events into the bench, the list scroller, the safe-area guard, the introduction. Needs only godot (Xvfb for the drawn run).
+  add_test(NAME touch COMMAND ${CMAKE_SOURCE_DIR}/scripts/touch-test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  set_tests_properties(touch PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77)
   # The Analysis screen's wiring matrix, path finder and null-model bench (godot/tests/test_wiring.gd). Needs godot and the extension.
   add_test(NAME godot_wiring COMMAND ${CMAKE_SOURCE_DIR}/scripts/wiring_test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(godot_wiring PROPERTIES TIMEOUT 700 SKIP_RETURN_CODE 77)

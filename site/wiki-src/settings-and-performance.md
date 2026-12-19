@@ -56,7 +56,7 @@ A read-only list of keys, grouped as Keyboard, Gamepad, and Touch and mouse. It 
 | Record my play | Off by default. Keeps, on this device only, the time per level, runs, hint tiers, quits and edits before your first pass. Nothing is sent. |
 | EXPORT JSON | Writes the play log to a dated file (`spike-playlog-<time>.json`) in your Documents folder (the game's data folder if there is none) and says where. |
 | CLEAR | Asks first, then deletes the play log. Your progress is not touched. |
-| Export save | Packs your whole save into `spike-save-<time>.zip` in your Documents folder (or the data folder) and says where. |
+| Export save | Packs your whole save into `spike-save-<time>.bmsave` in your Documents folder (or the data folder) and says where. |
 | Import save | Opens a file dialog for such a zip. |
 | Open log folder | Opens the folder with `spike.log` in your file manager. |
 | Reset progress | Asks first, then restarts your progress from nothing. |
@@ -83,7 +83,7 @@ The game writes to Godot's per-user data folder for "Spike". On Linux that is no
 
 **A newer save.** The game reads a file written by a newer version but never writes it, and a notice says so. The newer game can still use it. **A disk that will not take a write** (read-only, full) raises one notice per file, naming the path.
 
-**Export and import.** Export save packs `progress.cfg`, `settings.cfg`, `goals.cfg`, the play log, every circuit autosave and every solution slot into one zip with a small manifest. Import save checks every file in the zip before replacing anything. It must be a Spike save of this version or older, and every file must be sound. Otherwise nothing is imported and the message says why ("not a zip file", "not a Spike save (no spike-save.json)", "this save was made by a newer version of the game", "<file> is not usable (...)", "unexpected file in the save: ..."). The files it replaces keep their backups. A confirm card appears first.
+**Export and import.** Export save packs `progress.cfg`, `settings.cfg`, `goals.cfg`, the play log, every circuit autosave and every solution slot into one `.bmsave` file (a zip with a manifest and a checksum for every file; the older `.zip` saves still import). Import save checks every file in the zip before replacing anything. It must be a Spike save of this version or older, and every file must be sound. Otherwise nothing is imported and the message says why ("not a zip file", "not a Spike save (no spike-save.json)", "this save was made by a newer version of the game", "<file> is not usable (...)", "unexpected file in the save: ..."). The files it replaces keep their backups. A confirm card appears first.
 
 **Reset progress.** Every star, score and unlock goes, and the mode returns to Standard. Your circuits stay. The old progress file is renamed `progress.cfg.reset-<time>` beside the new one, not deleted, so you can put it back by hand while the game is closed. The tutorial counts as unseen afterwards.
 
