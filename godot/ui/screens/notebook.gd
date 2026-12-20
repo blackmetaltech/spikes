@@ -45,7 +45,7 @@ func build() -> void:
 		get_tree().create_timer(0.3).timeout.connect(func(): if is_instance_valid(scroll): scroll.scroll_vertical = px)
 
 func set_tab(t: String) -> void:
-	tab = t
+	tab = t; _open = "?"
 	var old := tab_row; var idx := old.get_index(); var par := old.get_parent()
 	par.remove_child(old); old.queue_free()
 	tab_row = Kit.tabs(TABS, tab, func(x): set_tab(x)); par.add_child(tab_row); par.move_child(tab_row, idx)
@@ -80,6 +80,7 @@ func _levels_with_notes(ch: String) -> Array:
 		if n["installed"] and str(n["kind"]) != "variant" and str(Campaign.notebook(str(n["id"]))["title"]) != "": out.append(n)
 	return out
 
+var _open := "?"   # the one page that is open ("?" until the first written page is known)
 func _notes() -> void:
 	var total := 0; var got := 0
 	for c in Campaign.CHAPTERS:
@@ -87,7 +88,7 @@ func _notes() -> void:
 			total += 1; got += 1 if Campaign.passed(str(n["id"])) else 0
 	_count_line(got, total, "entries unlocked")
 	if total == 0:
-		body.add_child(Kit.label("No notebook entries are installed yet. Each level adds one: a short, sourced fact about the real nervous system, unlocked the first time you pass it.", 20, Kit.TEXT_SOFT, true)); return
+		body.add_child(Kit.label("No notebook entries are installed yet. Each level adds one: a short, sourced fact about the nervous system, unlocked the first time you pass it.", 20, Kit.TEXT_SOFT, true)); return
 	if got == 0: body.add_child(Kit.label("Pass a level to write its page.", 19, Kit.TEXT_SOFT, true))
 	for c in Campaign.CHAPTERS:
 		var ns := _levels_with_notes(c["id"])
@@ -95,8 +96,47 @@ func _notes() -> void:
 		var k := 0
 		for n in ns: k += 1 if Campaign.passed(str(n["id"])) else 0
 		_chapter_head(str(c["title"]), "%d of %d" % [k, ns.size()])
-		var g := GridContainer.new(); g.columns = _cols(); g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); body.add_child(g)
-		for n in ns: g.add_child(_entry(n))
+		var blank := []
+		for n in ns:
+			var id := str(n["id"])
+			if not Campaign.passed(id): blank.append(str(n["title"])); continue
+			var e := Campaign.notebook(id)
+			if _open == "?": _open = "n:" + id
+			_line("Note_" + id, "n:" + id, str(n["title"]), str(e["title"]), [[str(e["text"]), false], [str(e["citation"]), true]])
+		if not blank.is_empty(): _blank_line("%d not yet written: %s." % [blank.size(), ", ".join(blank)])
+
+## One page of the notebook as ONE line (the level in small capitals, the page's title, a mark that it opens); the page itself is under it once clicked.
+## Only one page is open at a time.
+func _line(ident: String, key: String, kicker: String, title: String, parts: Array) -> void:
+	var is_open := _open == key; var phone := Layout.phone
+	var b := Button.new(); Kit.ident(b, ident); b.focus_mode = Kit.focus_mode(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = maxf(float(Kit.fs(22)) * 2.1, Layout.tap())
+	var n := StyleBoxFlat.new(); n.bg_color = Color(Kit.PANEL_HI, 0.0); n.border_color = Kit.TEXT if is_open else Kit.LINE; n.border_width_bottom = 2 if is_open else 1
+	var hv := n.duplicate() as StyleBoxFlat; hv.bg_color = Color(Kit.PANEL_HI, 0.7); hv.border_color = Kit.TEXT
+	for st in ["normal", "disabled"]: b.add_theme_stylebox_override(st, n)
+	for st in ["hover", "pressed"]: b.add_theme_stylebox_override(st, hv)
+	b.add_theme_stylebox_override("focus", Kit.ring_sb())
+	var row := HBoxContainer.new(); row.set_anchors_preset(Control.PRESET_FULL_RECT); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.offset_left = 4; row.offset_right = -8
+	row.add_theme_constant_override("separation", 16); b.add_child(row)
+	if kicker != "" and not phone:
+		var kl := Kit.small_caps(kicker, 15, Kit.TEXT_SOFT); kl.custom_minimum_size.x = 250; kl.clip_text = true; kl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; kl.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(kl)
+	var tl := Kit.shout(title, 23 if not phone else 18, Kit.TEXT); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tl.clip_text = true; tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(tl)
+	var mk := Kit.italic("close" if is_open else "read", 18, Kit.TEXT_SOFT); mk.size_flags_vertical = Control.SIZE_SHRINK_CENTER; mk.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(mk)
+	b.pressed.connect(func():
+		GameAudio.event("click"); _open = "" if _open == key else key
+		var keep := scroll.scroll_vertical; _fill(); scroll.set_deferred("scroll_vertical", keep))
+	body.add_child(b)
+	if not is_open: return
+	var m := MarginContainer.new(); m.add_theme_constant_override("margin_left", 270 if (kicker != "" and not phone) else 6); m.add_theme_constant_override("margin_right", 60 if not phone else 6); m.add_theme_constant_override("margin_bottom", 14)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); m.add_child(v); body.add_child(m)
+	for part in parts:
+		if str(part[0]) == "": continue
+		v.add_child(Kit.italic(str(part[0]), 17, Kit.TEXT_SOFT, true) if bool(part[1]) else Kit.label(str(part[0]), 19, Kit.TEXT, true))
+
+## What is not written yet, as one dim line (not a wall of empty cards).
+func _blank_line(t: String) -> void:
+	var l := Kit.italic(t, 18, Kit.TEXT_SOFT, true); body.add_child(l)
 
 ## A chapter's running head: its name in Fraunces, a rule to the right edge, the count in italic.
 var _chap := 0
@@ -114,40 +154,6 @@ static func _roman(n: int) -> String:
 		while n >= int(v[0]): out += str(v[1]); n -= int(v[0])
 	return out
 
-## An index card: ink plate once written, a pale ruled card while it is still blank.
-func _card_box(done: bool) -> StyleBox:
-	return Kit.plate_sb(Kit.PANEL_HI, 18) if done else _blank
-
-## A card not yet written: the bare page inside a dashed ink outline, like a slip marked out on the sheet and not yet cut.
-class BlankBox extends StyleBox:
-	func _init() -> void:
-		for s in [SIDE_LEFT, SIDE_RIGHT]: set_content_margin(s, 18.0)
-		for s in [SIDE_TOP, SIDE_BOTTOM]: set_content_margin(s, 18.0 * 0.7)
-	func _draw(to_canvas_item: RID, rect: Rect2) -> void:
-		var col := Color(Kit.INK, 0.42); var r := rect.grow(-1.0)
-		RenderingServer.canvas_item_add_rect(to_canvas_item, r, Color(Kit.PANEL_HI, 0.35))
-		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-		for k in 4:
-			var a: Vector2 = corners[k]; var b: Vector2 = corners[(k + 1) % 4]; var len := a.distance_to(b); var d := (b - a) / maxf(len, 1.0); var t := 0.0
-			while t < len:
-				RenderingServer.canvas_item_add_line(to_canvas_item, a + d * t, a + d * minf(t + 7.0, len), col, 1.2); t += 12.0
-static var _blank := BlankBox.new()
-
-func _entry(n: Dictionary) -> Control:
-	var id := str(n["id"]); var done := Campaign.passed(id); var e := Campaign.notebook(id)
-	var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.size_flags_vertical = Control.SIZE_FILL
-	p.add_theme_stylebox_override("panel", _card_box(done))
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); p.add_child(v)
-	v.add_child(Kit.small_caps(str(n["title"]), 15, Kit.MOTOR if done else Kit.TEXT_SOFT))
-	if done:
-		v.add_child(Kit.shout(str(e["title"]), 23, Kit.TEXT)); (v.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; (v.get_child(-1) as Label).custom_minimum_size.x = 120
-		v.add_child(Kit.label(str(e["text"]), 18, Kit.TEXT, true))
-		if str(e["citation"]) != "": v.add_child(Kit.italic(str(e["citation"]), 17, Kit.TEXT_SOFT, true))
-	else:
-		v.add_child(Kit.italic("not yet written", 22, Kit.TEXT_SOFT))
-		v.add_child(Kit.label(Campaign.lock_reason(id) + " to unlock." if Campaign.lock_reason(id) != "" else "Pass this level to unlock.", 17, Kit.TEXT_SOFT, true))
-	return p
-
 func _concepts() -> void:
 	var idx := Campaign.concept_index(); var total := idx.size(); var got := 0
 	for c in idx: got += 1 if Campaign.passed(str(idx[c]["level"])) else 0
@@ -162,25 +168,14 @@ func _concepts() -> void:
 	for ch in Campaign.CHAPTERS:
 		if not by_ch.has(ch["id"]): continue
 		_chapter_head(str(ch["title"]), "")
-		var g := GridContainer.new(); g.columns = _cols(); g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); body.add_child(g)
-		for c in by_ch[ch["id"]]: g.add_child(_concept_card(str(c), idx[c]))
-
-func _concept_card(c: String, ix: Dictionary) -> Control:
-	var lvl := str(ix["level"]); var done := Campaign.passed(lvl); var title := str(Campaign.info(lvl)["title"])
-	var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.size_flags_vertical = Control.SIZE_FILL
-	p.add_theme_stylebox_override("panel", _card_box(done))
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); p.add_child(v)
-	var t := Kit.shout(Campaign.concept_title(c), 22, Kit.TEXT) if done else Kit.italic("not yet observed", 22, Kit.TEXT_SOFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size.x = 120; v.add_child(t)
-	if done:
-		var bl := Campaign.concept_blurb(c)
-		if bl != "": v.add_child(Kit.label(bl, 18, Kit.TEXT, true))
-		var cc := Campaign.concept_citation(c)
-		if cc != "": v.add_child(Kit.italic(cc, 17, Kit.TEXT_SOFT, true))
-		v.add_child(Kit.label("Introduced in %s." % title, 16, Kit.TEXT_SOFT, true))
-		var used := []
-		for u in ix["used_by"]:
-			if Campaign.passed(str(u)): used.append(str(Campaign.info(str(u))["title"]))
-		if not used.is_empty(): v.add_child(Kit.label("Used again in %s." % ", ".join(used), 16, Kit.TEXT_SOFT, true))
-	else:
-		v.add_child(Kit.label("Learned by passing %s." % title, 17, Kit.TEXT_SOFT, true))
-	return p
+		var blank := 0
+		for c in by_ch[ch["id"]]:
+			var ix: Dictionary = idx[c]; var lvl := str(ix["level"]); var title := str(Campaign.info(lvl)["title"])
+			if not Campaign.passed(lvl): blank += 1; continue
+			if _open == "?": _open = "c:" + str(c)
+			var used := []
+			for u in ix["used_by"]:
+				if Campaign.passed(str(u)): used.append(str(Campaign.info(str(u))["title"]))
+			var tail := "Introduced in %s." % title + ((" Used again in %s." % ", ".join(used)) if not used.is_empty() else "")
+			_line("Concept_" + Kit.slug(str(c)), "c:" + str(c), "", Campaign.concept_title(str(c)), [[Campaign.concept_blurb(str(c)), false], [Campaign.concept_citation(str(c)), true], [tail, true]])
+		if blank > 0: _blank_line("%d not yet observed. Each is learned by passing its level." % blank)

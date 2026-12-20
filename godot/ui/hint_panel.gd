@@ -32,7 +32,7 @@ func show_state(mode: String, hints: Array, shown: int, fails: int) -> HintPanel
 	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 10); v.add_child(hd)
 	var t := Kit.shout("Hints", 26 if not Layout.phone else 20, Kit.TEXT); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(t)
 	hd.add_child(Kit.chip(mode.to_upper(), Kit.AMBER if mode != "guided" else Kit.GREEN, 14))
-	hd.add_child(Kit.ident(Kit.btn("X", func(): close_pressed.emit(), "panel", 16), "BtnHintClose"))
+	hd.add_child(Kit.ident(Kit.btn("X", func(): close_pressed.emit(), "line", 16), "BtnHintClose"))
 	var fs := 17 if not Layout.phone else 15
 	if mode == "researcher":
 		v.add_child(Kit.label("Researcher mode has no hints. Switch to Standard or Guided (the More menu, or the campaign header) to get them.", fs, Kit.TEXT_SOFT, true)); return self

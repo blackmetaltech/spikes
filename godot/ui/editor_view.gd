@@ -1047,7 +1047,26 @@ func _draw() -> void:
 			lo = size.x * 0.15; hi = size.x * 0.85; hy = low + 34.0
 			if hy + float(Kit.fs(18)) * 2.6 > size.y - 44.0: return
 		var hw := maxf(hi - lo, 160.0)
-		draw_multiline_string(font, Vector2(lo, hy), "An empty bench. Press “+ Excitatory” above to add a neuron, then drag from a sensor card to it and from it to a motor card.", HORIZONTAL_ALIGNMENT_CENTER, hw, Kit.fs(18), 6, Kit.TEXT_SOFT)
+		# the empty sheet says one thing, large: add a neuron. Where it will sit is pencilled in between the cards.
+		var big := Kit.fs(34 if size.y > 420.0 and hw > 420.0 else 24)
+		draw_string(Fonts.italic, Vector2(lo, hy + float(big) * 0.4), "Add a neuron.", HORIZONTAL_ALIGNMENT_CENTER, hw, big, Kit.TEXT)
+		draw_multiline_string(font, Vector2(lo, hy + float(big) * 0.4 + float(Kit.fs(18)) * 1.9), "Press “+ Excitatory”, then drag from a sensor card to the cell, and from the cell to a motor card.", HORIZONTAL_ALIGNMENT_CENTER, hw, Kit.fs(18), 3, Kit.TEXT_SOFT)
+		var lx := 0.0; var rx := size.x; var my := 0.0; var nl := 0; var nr := 0; var ls := []; var rs := []
+		for it in g["items"]:
+			if str(it["type"]) == "head": continue
+			var rc2: Rect2 = _g2s_rect(it["rect"])
+			if rc2.get_center().x < size.x * 0.5: lx = maxf(lx, rc2.end.x); ls.append(rc2); nl += 1
+			else: rx = minf(rx, rc2.position.x); rs.append(rc2); nr += 1
+			my += rc2.get_center().y
+		if nl > 0 and nr > 0 and rx - lx > 84.0:
+			var gc := Vector2((lx + rx) * 0.5, my / float(nl + nr)); var gr := minf(30.0, (rx - lx) * 0.5 - 14.0)
+			if gc.y - gr * 2.6 > hy + float(big) * 0.4 + float(Kit.fs(18)) * 4.2:   # only where it does not run into the words
+				var pen := Color(Kit.TEXT_SOFT, 0.55)
+				for rc3 in ls: draw_dashed_line(Vector2(rc3.end.x + 6.0, rc3.get_center().y), gc - Vector2(gr + 6.0, 0), pen, 1.5, 7.0, true)
+				for rc4 in rs: draw_dashed_line(gc + Vector2(gr + 6.0, 0), Vector2(rc4.position.x - 6.0, rc4.get_center().y), pen, 1.5, 7.0, true)
+				var rng := RandomNumberGenerator.new(); rng.seed = 11
+				Kit.Cajal.draw(self, Kit.Cajal.pyramidal(rng, Vector2.ZERO, 0.13, false), Kit.TEXT_SOFT, 0.5, gc + Vector2(0, 5.0), 1.0)
+				draw_arc(gc, gr, 0.0, TAU, 40, pen, 1.5, true)
 
 ## Is the selection / hover `h` the link drawn by geometry edge `e`?
 func _link_is(h: Dictionary, e: Dictionary) -> bool:

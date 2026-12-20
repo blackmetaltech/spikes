@@ -35,7 +35,7 @@ func hint_btn_sync() -> void:
 	var fails := int(LabScreen._fails.get(tid, 0)); var shown := int(LabScreen._hint_tier.get(tid, 0))
 	b.visible = lab.mode != "researcher" and HintPanel.available(lab.mode, fails)
 	b.text = Kit.label_case(HintPanel.button_text(lab.mode, fails, shown))
-	Kit.skin(b, "amber" if HintPanel.available(lab.mode, fails) else "ghost", 12)
+	Kit.skin(b, "line" if HintPanel.available(lab.mode, fails) else "ghost", 12)
 	if lab.mode == "researcher" and hint_open: hint_close()
 
 func task_hints() -> Array:

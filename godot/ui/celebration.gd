@@ -79,7 +79,7 @@ func _show_note(title: String, text: String) -> void:
 	var hl := Kit.italic("Notebook: " + title, 20 if not Layout.phone else 17, Kit.TEXT); hl.custom_minimum_size.x = w; hl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; hl.clip_text = true; v.add_child(hl)
 	var l := Kit.label(lead(text), 16 if not Layout.phone else 15, Kit.TEXT_SOFT, true); l.custom_minimum_size.x = w; l.max_lines_visible = 1 if Layout.phone else 2; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS; v.add_child(l)
 	if open_notebook.is_valid():
-		var b := Kit.btn("Open notebook →", func(): open_notebook.call(), "panel", 17); Kit.ident(b, "BtnOpenNotebook"); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.mouse_filter = Control.MOUSE_FILTER_STOP; v.add_child(b)
+		var b := Kit.btn("Open notebook →", func(): open_notebook.call(), "line", 17); Kit.ident(b, "BtnOpenNotebook"); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.mouse_filter = Control.MOUSE_FILTER_STOP; v.add_child(b)
 	add_child(pn); _note_card = pn; _note_age = 0.0
 	_place_note()
 

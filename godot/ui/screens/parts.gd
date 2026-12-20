@@ -16,5 +16,5 @@ func build() -> void:
 	var hb := Kit.page_head("Parts bin", func(): app.back(), phone); var head: HBoxContainer = hb[0]; back_btn = hb[1]; v.add_child(head)
 	if not phone: head.add_child(Kit.running_head("Plate V  ·  catalogue of cells"))
 	else: head.add_child(Kit.spacer(0, true))
-	head.add_child(Kit.btn("Sandbox", func(): app.open_lab(""), "panel", int(22 * f) if not phone else 18))
+	head.add_child(Kit.btn("Sandbox", func(): app.open_lab(""), "quiet", int(22 * f) if not phone else 18))
 	v.add_child(PartsBin.new().setup("browse", OS.get_environment("SP_UNLOCK_ALL") != ""))

@@ -126,19 +126,19 @@ static func make_theme() -> Theme:
 	t.set_color("font_color", "Label", TEXT)
 	t.set_font("font", "Button", Fonts.display)
 	for bar in ["VScrollBar", "HScrollBar"]:
-		var track := sb(Color(LINE, 0.35), Color(LINE, 0.0), 0, 0, 0, false); track.content_margin_left = 4; track.content_margin_right = 4; track.content_margin_top = 4; track.content_margin_bottom = 4
-		var grab := sb(TEXT_SOFT, TEXT_SOFT, 0, 0, 0, false)
+		var track := sb(Color(LINE, 0.25), Color(LINE, 0.0), 0, 0, 0, false); track.content_margin_left = 3; track.content_margin_right = 3; track.content_margin_top = 3; track.content_margin_bottom = 3
+		var grab := sb(Color(TEXT_SOFT, 0.7), TEXT_SOFT, 0, 0, 0, false)
 		var grab_hi := sb(TEXT, TEXT, 0, 0, 0, false)
 		t.set_stylebox("scroll", bar, track); t.set_stylebox("scroll_focus", bar, track)
 		t.set_stylebox("grabber", bar, grab); t.set_stylebox("grabber_highlight", bar, grab_hi); t.set_stylebox("grabber_pressed", bar, grab_hi)
 	var tip := sb(PANEL_HI, TEXT, OUTLINE, 2, 10, true); t.set_stylebox("panel", "TooltipPanel", tip)
 	t.set_color("font_color", "TooltipLabel", TEXT); t.set_font_size("font_size", "TooltipLabel", fs(16)); t.set_font("font", "TooltipLabel", Fonts.regular)
-	var grabber := _dot(26, exc(), TEXT, 3); var grabber_hi := _dot(26, TEXT, exc(), 3)
+	var grabber := _dot(22, PANEL_HI, TEXT, 3); var grabber_hi := _dot(22, exc(), TEXT, 3)
 	for n in ["grabber", "grabber_disabled"]: t.set_icon(n, "HSlider", grabber)
 	t.set_icon("grabber_highlight", "HSlider", grabber_hi)
-	var rail := sb(PANEL_HI, TEXT, OUTLINE, 0, 0, false); rail.content_margin_top = 4; rail.content_margin_bottom = 4
-	var fill := StyleBoxFlat.new(); fill.bg_color = exc(); fill.content_margin_top = 4; fill.content_margin_bottom = 4
-	fill.border_color = TEXT; fill.border_width_top = OUTLINE; fill.border_width_bottom = OUTLINE; fill.border_width_left = OUTLINE
+	# a slider is a ruled line with a sienna run and an inked bead, not a boxed bar
+	var rail := StyleBoxFlat.new(); rail.bg_color = Color(TEXT_SOFT, 0.55); rail.content_margin_top = 1.5; rail.content_margin_bottom = 1.5
+	var fill := StyleBoxFlat.new(); fill.bg_color = exc(); fill.content_margin_top = 2.5; fill.content_margin_bottom = 2.5
 	t.set_stylebox("slider", "HSlider", rail); t.set_stylebox("grabber_area", "HSlider", fill); t.set_stylebox("grabber_area_highlight", "HSlider", fill)
 	t.set_constant("center_grabber", "HSlider", 0)
 	t.set_stylebox("focus", "HSlider", ring_sb())
@@ -201,7 +201,15 @@ static func kind_colors(kind: String) -> Array:
 	match kind:
 		"cyan", "panel": return [PANEL, TEXT, TEXT, LINE]
 		"on": return [PANEL_HI, TEXT, TEXT, GAMBOGE]
-		"ghost": return [Color(PANEL, 0.0), TEXT, LINE, Color(0, 0, 0, 0)]
+		"ghost", "quiet": return [Color(PANEL, 0.0), TEXT_SOFT, Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
+		"line": return [Color(PANEL, 0.0), TEXT, TEXT_SOFT, Color(0, 0, 0, 0)]
+		"tab_on": return [Color(PANEL, 0.0), TEXT, exc(), Color(0, 0, 0, 0)]
+		"exc_tool": return [PANEL, EXC_INK, exc(), Color(0, 0, 0, 0)]
+		"inh_tool": return [PANEL, inh(), inh(), Color(0, 0, 0, 0)]
+		"seg_on": return [Color(PANEL, 0.0), TEXT, exc(), Color(0, 0, 0, 0)]
+		"seg_off": return [Color(PANEL, 0.0), TEXT_SOFT, LINE, Color(0, 0, 0, 0)]
+		"tab_off": return [Color(PANEL, 0.0), TEXT_SOFT, Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
+		"green_line": return [Color(PANEL, 0.0), legible(success()), success(), Color(0, 0, 0, 0)]
 		"danger": return [RED, PANEL, TEXT, TEXT]
 		"green": return [GREEN, PANEL, TEXT, TEXT]
 	return [TEXT, PANEL, TEXT, exc()]   # "amber": the primary, ink-filled with a sienna offset
@@ -289,18 +297,43 @@ static func _btn_style_set(kind: String, pad: int) -> Dictionary:
 	if _btn_styles.has(key): return _btn_styles[key]
 	var cols := kind_colors(kind); var fill: Color = cols[0]; var ink: Color = cols[1]; var edge: Color = cols[2]; var sh: Color = cols[3]
 	var off := 4.0
-	var normal := plate_sb(fill, pad, sh, edge, off)
-	var hover: StyleBoxFlat
-	if kind == "ghost": hover = plate_sb(PANEL, pad, Color(0, 0, 0, 0), TEXT, off)
-	elif kind == "panel" or kind == "cyan": hover = plate_sb(PANEL_HI, pad, TEXT_SOFT, edge, off)
+	var normal: StyleBoxFlat; var hover: StyleBoxFlat; var pressed: StyleBoxFlat; var disabled: StyleBoxFlat
+	if kind in ["seg_on", "seg_off"]:
+		# one cell of a ruled row (the chapters of a wing): a hairline under each name, a thick sienna rule under the current one
+		normal = _link_sb(pad, edge, 4 if kind == "seg_on" else 1); hover = _link_sb(pad, edge if kind == "seg_on" else TEXT, 4 if kind == "seg_on" else 2)
+		pressed = _link_sb(pad, TEXT, 4); disabled = _link_sb(pad, LINE, 1)
+		var sts := {"normal": normal, "hover": hover, "pressed": pressed, "disabled": disabled, "focus": ring_sb(), "ink": ink, "ink_hover": TEXT}
+		_btn_styles[key] = sts; return sts
+	if kind in ["ghost", "quiet", "tab_on", "tab_off"]:
+		# a text link: no card. Hovering rules it in ink; the current tab keeps a thick sienna rule under its name.
+		normal = _link_sb(pad, edge if kind == "tab_on" else Color(0, 0, 0, 0), 3 if kind == "tab_on" else 0)
+		hover = _link_sb(pad, edge if kind == "tab_on" else TEXT, 3 if kind == "tab_on" else 2)
+		pressed = _link_sb(pad, TEXT, 3); disabled = _link_sb(pad, Color(0, 0, 0, 0), 0)
+		var stl := {"normal": normal, "hover": hover, "pressed": pressed, "disabled": disabled, "focus": ring_sb(), "ink": ink, "ink_hover": TEXT}
+		_btn_styles[key] = stl; return stl
+	if kind in ["line", "green_line", "exc_tool", "inh_tool"]:
+		# the quiet secondary: a hairline outline, no offset shadow
+		normal = sb(fill, edge, 1, 3, pad, false); hover = sb(PANEL_HI, TEXT if kind == "line" else edge, 1 if kind == "line" else 2, 3, pad, false); pressed = sb(Color(LINE, 0.5), TEXT, 1, 3, pad, false)
+		if kind != "line": normal.set_border_width_all(2); hover.bg_color = Color(edge, 0.12)
+		disabled = sb(Color(PANEL, 0.0), LINE, 1, 3, pad, false)
+		var stn := {"normal": normal, "hover": hover, "pressed": pressed, "disabled": disabled, "focus": ring_sb(), "ink": ink}
+		_btn_styles[key] = stn; return stn
+	normal = plate_sb(fill, pad, sh, edge, off)
+	if kind == "panel" or kind == "cyan": hover = plate_sb(PANEL_HI, pad, TEXT_SOFT, edge, off)
 	else: hover = plate_sb(fill.lightened(0.1) if fill.get_luminance() < 0.2 else fill.darkened(0.08), pad, sh, edge, off)
-	var pressed := plate_sb(fill if kind != "ghost" else PANEL, pad, Color(0, 0, 0, 0), edge, off)
+	pressed = plate_sb(fill, pad, Color(0, 0, 0, 0), edge, off)
 	pressed.expand_margin_left = -2.0; pressed.expand_margin_right = 2.0; pressed.expand_margin_top = -2.0; pressed.expand_margin_bottom = 2.0   # pressed into its shadow
-	var disabled := plate_sb(Color(PANEL, 0.6), pad, Color(0, 0, 0, 0), LINE, off)
+	disabled = plate_sb(Color(PANEL, 0.6), pad, Color(0, 0, 0, 0), LINE, off)
 	var st := {"normal": normal, "hover": hover, "pressed": pressed, "disabled": disabled, "focus": ring_sb(), "ink": ink}
 	_btn_styles[key] = st; return st
 
-## A button: Fraunces lettering on a cut card. kind: amber (primary: ink-filled, sienna offset), panel (outlined secondary), on (a secondary that is
+## The stylebox of a text link: no fill, an optional rule under the lettering.
+static func _link_sb(pad: int, rule: Color, w: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new(); s.bg_color = Color(PANEL, 0.0); s.border_color = rule; s.border_width_bottom = w; s.anti_aliasing = false
+	s.content_margin_left = pad * 0.6; s.content_margin_right = pad * 0.6; s.content_margin_top = pad * 0.7; s.content_margin_bottom = pad * 0.7
+	return s
+
+## A button: Fraunces lettering on a cut card. More kinds: quiet / ghost (a text link), line (hairline outline), green_line, tab_on / tab_off. kind: amber (primary: ink-filled, sienna offset), panel (outlined secondary), on (a secondary that is
 ## switched on: gamboge offset), ghost, danger (vermilion), green (viridian). "cyan" is a retired alias of panel (blue = inhibition only). Labels in capitals get a little tracking, like engraved plate lettering.
 ## The id of a control for the interaction graph (godot/tests/interaction_graph.json): "Btn" + the button's text in CamelCase ("Test x5" -> "BtnTestX5",
 ## "More…" -> "BtnMoreEllipsis"). It is the node's name and its meta "sp"; the meta is what the graph looks up, because Godot renames a node whose name a
@@ -361,6 +394,8 @@ static func skin(b: Button, kind: String, pad := 16) -> void:
 	var st := _btn_style_set(kind, pad)
 	for n in ["normal", "hover", "pressed", "disabled", "focus"]: b.add_theme_stylebox_override(n, st[n])
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, st.ink)
+	if st.has("ink_hover"):
+		for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, st.ink_hover)
 	b.add_theme_color_override("font_disabled_color", TEXT_SOFT)
 	b.set_meta("kind", kind)
 
@@ -520,13 +555,23 @@ static func row(text: String, ctl: Control, hint := "") -> Control:
 static func hsep() -> HSeparator:
 	var h := HSeparator.new(); var l := StyleBoxLine.new(); l.color = LINE; l.thickness = 1; h.add_theme_stylebox_override("separator", l); return h
 
-## On / off switch: ink-filled "On" when on, an outlined "Off" when off.
+## On / off switch: a drawn slide switch (ink-filled track when on) with the word beside it. One control, no card.
 static func toggle(on_: bool, cb: Callable) -> Button:
-	var b := Button.new(); ident(b, "Toggle"); b.toggle_mode = true; b.button_pressed = on_; b.focus_mode = focus_mode(); b.custom_minimum_size = Vector2(120, maxf(46.0, Layout.tap()))
-	_btn_font(b, "ON", 22)
+	var b := Button.new(); ident(b, "Toggle"); b.toggle_mode = true; b.button_pressed = on_; b.focus_mode = focus_mode(); b.custom_minimum_size = Vector2(124, maxf(46.0, Layout.tap()))
+	_btn_font(b, "ON", 20)
+	var flat := StyleBoxEmpty.new(); flat.content_margin_right = 70.0; flat.content_margin_left = 4.0
+	for n in ["normal", "hover", "pressed", "hover_pressed", "disabled"]: b.add_theme_stylebox_override(n, flat)
+	b.add_theme_stylebox_override("focus", ring_sb()); b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var paint := func(v: bool):
-		b.text = "On" if v else "Off"; skin(b, "amber" if v else "panel", 10)
-		b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("normal")); b.add_theme_stylebox_override("hover_pressed", b.get_theme_stylebox("hover"))
+		b.text = "On" if v else "Off"
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, TEXT if v else TEXT_SOFT)
+		b.queue_redraw()
+	b.draw.connect(func():
+		var w := 54.0; var h := 28.0; var r := Rect2(b.size.x - w - 4.0, (b.size.y - h) * 0.5, w, h)
+		var tr := StyleBoxFlat.new(); tr.bg_color = TEXT if b.button_pressed else Color(PANEL_HI, 0.9); tr.border_color = TEXT if b.button_pressed else TEXT_SOFT; tr.set_border_width_all(2); tr.set_corner_radius_all(14); tr.anti_aliasing = true
+		b.draw_style_box(tr, r)
+		var kx := r.end.x - h * 0.5 if b.button_pressed else r.position.x + h * 0.5
+		b.draw_circle(Vector2(kx, r.get_center().y), h * 0.5 - 6.0, PANEL if b.button_pressed else TEXT_SOFT, true, -1.0, true))
 	paint.call(on_)
 	b.toggled.connect(func(v): paint.call(v); cb.call(v)); return b
 
@@ -553,27 +598,23 @@ class Stepper extends HBoxContainer:
 		for i in opts.size():
 			if str(opts[i][0]) == selected: idx = i
 		add_theme_constant_override("separation", 0)
-		left = Kit.btn("‹", func(): step(-1), "panel", fsize + 4, Vector2(aw, 0)); right = Kit.btn("›", func(): step(1), "panel", fsize + 4, Vector2(aw, 0))
+		left = Kit.btn("‹", func(): step(-1), "quiet", fsize + 6, Vector2(aw * 0.8, 0)); right = Kit.btn("›", func(): step(1), "quiet", fsize + 6, Vector2(aw * 0.8, 0))
 		left.focus_mode = Control.FOCUS_NONE; right.focus_mode = Control.FOCUS_NONE
 		Kit.ident(self, "Stepper"); Kit.ident(left, "StepLeft"); Kit.ident(right, "StepRight")
-		_side(left, true); _side(right, false)
+		for b in [left, right]:
+			for n in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(n, StyleBoxEmpty.new())
+			b.add_theme_color_override("font_color", Kit.TEXT_SOFT); b.add_theme_color_override("font_hover_color", Kit.exc()); b.add_theme_color_override("font_pressed_color", Kit.TEXT)
+			b.add_theme_font_override("font", Fonts.display)
 		var chipp := PanelContainer.new()
-		var cs := StyleBoxFlat.new(); cs.bg_color = Kit.PANEL_HI; cs.border_color = Kit.TEXT; cs.border_width_top = Kit.OUTLINE; cs.border_width_bottom = Kit.OUTLINE
-		cs.content_margin_left = 10; cs.content_margin_right = 10; Kit._hard_shadow(cs, Kit.LINE, 4.0)
-		chipp.add_theme_stylebox_override("panel", cs); chipp.custom_minimum_size.x = width
+		var cs := StyleBoxFlat.new(); cs.bg_color = Color(Kit.PANEL_HI, 0.0); cs.border_color = Kit.TEXT_SOFT; cs.border_width_bottom = 1
+		cs.content_margin_left = 6; cs.content_margin_right = 6; cs.content_margin_bottom = 3
+		chipp.add_theme_stylebox_override("panel", cs); chipp.custom_minimum_size.x = width * 0.86; chipp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		val = Kit.shout(Kit.label_case(str(opts[idx][1])), fsize, Kit.TEXT); val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; val.size_flags_horizontal = Control.SIZE_EXPAND_FILL; chipp.add_child(val)
 		chipp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(left); add_child(chipp); add_child(right)
 		focus_mode = Kit.focus_mode(); add_theme_stylebox_override("focus", Kit.ring_sb())
 		focus_entered.connect(queue_redraw); focus_exited.connect(queue_redraw)
 		return self
-	## The arrow ends of the stepper: outlined on the outside, a fine rule where they meet the value.
-	func _side(b: Button, is_left: bool) -> void:
-		for n in ["normal", "hover", "pressed"]:
-			var s := (b.get_theme_stylebox(n) as StyleBoxFlat).duplicate() as StyleBoxFlat
-			if is_left: s.border_width_right = 1; s.corner_radius_top_right = 0; s.corner_radius_bottom_right = 0
-			else: s.border_width_left = 1; s.corner_radius_top_left = 0; s.corner_radius_bottom_left = 0
-			b.add_theme_stylebox_override(n, s)
 	func step(d: int) -> void:
 		if opts.is_empty(): return
 		idx = posmod(idx + d, opts.size()); val.text = str(opts[idx][1]) if raw else Kit.label_case(str(opts[idx][1])); cb.call(opts[idx][0])
@@ -589,10 +630,10 @@ static func stepper(options: Array, selected: String, cb: Callable, width := 240
 
 ## Tab row; the current tab is ink-filled (the primary), the others outlined cards.
 static func tabs(names: Array, current: String, cb: Callable) -> HBoxContainer:
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); h.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); h.alignment = BoxContainer.ALIGNMENT_BEGIN
 	for n in names:
 		var on_: bool = n == current
-		var b := btn(n, func(): cb.call(n), "amber" if on_ else "panel", 22 if Layout.phone else 24)
+		var b := btn(n, func(): cb.call(n), "tab_on" if on_ else "tab_off", 22 if Layout.phone else 24)
 		b.set_meta("tab", n); ident(b, "Tab" + slug(str(n))); h.add_child(b)
 	return h
 

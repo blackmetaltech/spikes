@@ -31,7 +31,7 @@ func setup(dx: Dictionary, state: Dictionary, note: Dictionary, lesion_lab_on: b
 	sv.add_child(Kit.label(("Patient symptoms: " if short else "") + str(dx.get("symptoms", "No symptoms recorded.")), fs - 1 if short else fs, Kit.TEXT, true))
 	# probes
 	var pr := HFlowContainer.new(); pr.add_theme_constant_override("h_separation", 8); pr.add_theme_constant_override("v_separation", 6); add_child(pr)
-	var lb: Button = Kit.ident(Kit.btn("LEAVE LESION LAB" if lesion_lab_on else "LESION LAB", func(): lesion_lab_pressed.emit(), "amber" if lesion_lab_on else "cyan", 18), "BtnLesionLab"); pr.add_child(lb)
+	var lb: Button = Kit.ident(Kit.btn("LEAVE LESION LAB" if lesion_lab_on else "LESION LAB", func(): lesion_lab_pressed.emit(), "amber" if lesion_lab_on else "line", 18), "BtnLesionLab"); pr.add_child(lb)
 	if short: lb.tooltip_text = "Trace a group on the scopes, or cut a suspected connection in the lesion lab: a working one changes something, the dead one does not."
 	if not short or done: pr.add_child(Kit.label("Scopes on the right; click a group to trace it." if Layout.phone else ("Trace a group on the scopes, or cut a connection in the lesion lab: the dead one changes nothing." if short else "Probes: every candidate connection is drawn, but one of them is dead. Watch which groups fire and which do not answer; or open the lesion lab and cut a suspected connection: a working one changes the symptoms or the activity downstream, the dead one changes nothing. Then name the lesion."), fs - 1, Kit.TEXT_SOFT, true))
 	if not done:
@@ -62,7 +62,7 @@ func setup(dx: Dictionary, state: Dictionary, note: Dictionary, lesion_lab_on: b
 	if not done:
 		var br := HFlowContainer.new(); br.add_theme_constant_override("h_separation", 8); add_child(br); submit_row = br
 		var sb := Kit.btn("SUBMIT DIAGNOSIS", func(): state["last_submitted"] = str(state.get("picked", "")); submit_pressed.emit(), "green", 20); sb.disabled = str(state.get("picked", "")) == ""; br.add_child(sb)
-		if int(state.get("tries", 0)) >= REVEAL_AFTER: br.add_child(Kit.btn("REVEAL ANSWER", func(): reveal_pressed.emit(), "panel", 18))   # not after the first wrong pick: probing comes first
+		if int(state.get("tries", 0)) >= REVEAL_AFTER: br.add_child(Kit.btn("REVEAL ANSWER", func(): reveal_pressed.emit(), "line", 18))   # not after the first wrong pick: probing comes first
 		if int(state.get("tries", 0)) >= 1:
 			add_child(Kit.label("Not that one (%d wrong so far)." % int(state.get("tries", 0)), fs, Kit.RED, true))
 			add_child(Kit.label("Probe again: watch the groups at both ends of each candidate, or cut it in the lesion lab; a working connection changes something, the dead one does not.", fs - 1, Kit.TEXT_SOFT, true))
@@ -145,7 +145,7 @@ func _setup_bet(dx: Dictionary, state: Dictionary, note: Dictionary) -> Diagnosi
 		var br := HFlowContainer.new(); br.add_theme_constant_override("h_separation", 8); add_child(br); submit_row = br
 		var cb := Kit.btn("Commit the bet", func(): state["last_submitted"] = str(state.get("picked", "")); submit_pressed.emit(), "green", 20)
 		cb.disabled = running or str(state.get("picked", "")) == ""; br.add_child(cb)
-		if tries >= REVEAL_AFTER and not running: br.add_child(Kit.btn("REVEAL ANSWER", func(): reveal_pressed.emit(), "panel", 18))
+		if tries >= REVEAL_AFTER and not running: br.add_child(Kit.btn("REVEAL ANSWER", func(): reveal_pressed.emit(), "line", 18))
 		if running: add_child(Kit.ident(Kit.label("The experiment is running. Watch the bench; the verdict comes when it ends.", fs, Kit.TEXT_SOFT, true), "DxRunning"))
 		elif tries >= 1 and str(state.get("verdict", "")) != "": add_child(Kit.ident(Kit.label(str(state["verdict"]), fs, Kit.RED, true), "DxResult"))
 		return self

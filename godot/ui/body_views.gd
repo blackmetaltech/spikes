@@ -151,17 +151,14 @@ static func _tile(c: Control, r: Rect2, cap: String, val: String, col: Color, bi
 	_slip(c, r)
 	var cf := Kit.fit_size(Gfx.serif_italic(), cap, wd, 14, 10)
 	if Gfx.serif_italic().get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cf).x > wd: cap = Kit.fit_words(Gfx.serif_italic(), cap, wd, cf)
-	c.draw_string(Gfx.serif_italic(), Vector2(r.position.x + 9, r.position.y + float(fz) + 3.0), cap, HORIZONTAL_ALIGNMENT_LEFT, wd, cf, Kit.TEXT)
+	c.draw_string(Gfx.serif_italic(), Vector2(r.position.x + 9, r.position.y + float(fz) + 3.0), cap, HORIZONTAL_ALIGNMENT_LEFT, wd, cf, Kit.TEXT_SOFT)
 	var vf := Kit.fit_size(Gfx.mono(), val, wd, big, 12)
 	if Gfx.mono().get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, vf).x > wd + 0.5: overflow += 1
-	c.draw_string(Gfx.mono(), Vector2(r.position.x + 9, r.end.y - 8.0), val, HORIZONTAL_ALIGNMENT_LEFT, -1, vf, col.darkened(0.1) if col != Kit.TEXT else col)
+	c.draw_string(Gfx.mono(), Vector2(r.position.x + 9, r.end.y - 6.0), val, HORIZONTAL_ALIGNMENT_LEFT, -1, vf, col.darkened(0.1) if col != Kit.TEXT else col)
 
-## A readout slip: a small label pasted on the plate (bright paper, an ink outline, a hard 2 px shadow, a hairline under its caption).
+## A readout column: no box, only a hairline at its left edge (a ruled table on the plate, not a row of pasted labels).
 static func _slip(c: Control, r: Rect2) -> void:
-	c.draw_rect(Rect2(r.position + Vector2(2.5, 2.5), r.size), Color(Kit.LINE, 0.9))
-	c.draw_rect(r, Color("#FBF7EE")); c.draw_rect(r, Color(Kit.INK, 0.72), false, 1.2)
-	var y := r.position.y + float(Kit.fs(14)) + 8.0
-	if r.size.y > float(Kit.fs(14)) * 2.6: c.draw_line(Vector2(r.position.x + 8.0, y), Vector2(r.end.x - 8.0, y), Color(Kit.INK, 0.22), 1.0)
+	c.draw_line(Vector2(r.position.x + 0.5, r.position.y + 4.0), Vector2(r.position.x + 0.5, r.end.y - 2.0), Color(Kit.INK, 0.28), 1.0)
 
 static func _tile_h(big := 30) -> float: return float(Kit.fs(big)) + float(Kit.fs(14)) + 18.0
 
@@ -178,10 +175,9 @@ static func _banner(c: Control, t: Telemetry, r: Rect2) -> float:
 	for e in info["timeline"]:
 		if t.t_ms >= float(e["t_ms"]) and t.t_ms <= float(e["t_ms"]) + float(e["dur_ms"]): banner = str(e["label"])
 	if banner == "" or _banner_h(t) == 0.0: return _banner_h(t)
-	var bw := Fonts.bold.get_string_size(banner.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 24.0
-	var br := Rect2(r.position.x, r.position.y, bw, float(fz) + 10.0)   # an event slip: ink-filled label with a sienna offset, like the primary button
-	c.draw_rect(Rect2(br.position + Vector2(3, 3), br.size), Kit.exc()); c.draw_rect(br, Kit.INK)
-	c.draw_string(Fonts.bold, Vector2(r.position.x + 12.0, r.position.y + float(fz) + 3.0), banner.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, bw, fz, Kit.PAPER)
+	var bw := Fonts.bold.get_string_size(banner.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 40.0
+	c.draw_circle(Vector2(r.position.x + 6.0, r.position.y + float(fz) * 0.62 + 2.0), 4.0, Kit.exc(), true, -1.0, true)   # the event that is on now: a sienna bead and its name, no slip
+	c.draw_string(Fonts.bold, Vector2(r.position.x + 18.0, r.position.y + float(fz) + 3.0), banner.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, bw, fz, Kit.EXC_INK)
 	return float(fz) + 16.0
 
 # ---------------------------------------------------------------- limb
@@ -386,14 +382,14 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	var tiles := []
 	tiles.append(["heart rate (bpm)", _n(hr), Kit.TEXT])
 	var mapv := first(d, ["map_mmHg", "map_mmhg"], -1.0)
-	if d.has("sys_mmHg") and d.has("dia_mmHg"): tiles.append(["pressure (mmHg)", "%s/%s" % [_n(rv(d, "sys_mmHg")), _n(rv(d, "dia_mmHg"))], Kit.RED])
-	elif mapv >= 0.0: tiles.append(["mean pressure (mmHg)", _n(mapv), Kit.RED])
-	if d.has("stroke_ml"): tiles.append(["stroke volume (mL)", _n(rv(d, "stroke_ml")), Specimens.SLATE])
+	if d.has("sys_mmHg") and d.has("dia_mmHg"): tiles.append(["pressure (mmHg)", "%s/%s" % [_n(rv(d, "sys_mmHg")), _n(rv(d, "dia_mmHg"))], Kit.TEXT_SOFT])
+	elif mapv >= 0.0: tiles.append(["mean pressure (mmHg)", _n(mapv), Kit.TEXT_SOFT])
+	if d.has("stroke_ml"): tiles.append(["stroke volume (mL)", _n(rv(d, "stroke_ml")), Kit.TEXT_SOFT])
 	if small and tiles.size() > 2: tiles.resize(2)
 	y += _banner(c, t, Rect2(x, y, w, 20.0)) if not small else 0.0
 	var th := _tile_h(26 if small else 30); var gap := 6.0
 	var tw := (w - gap * float(tiles.size() - 1)) / float(tiles.size())
-	for k in tiles.size(): _tile(c, Rect2(x + (tw + gap) * float(k), y, tw, th), tiles[k][0], tiles[k][1], tiles[k][2], 26 if small else 30)
+	for k in tiles.size(): _tile(c, Rect2(x + (tw + gap) * float(k), y, tw, th), tiles[k][0], tiles[k][1], tiles[k][2], 26 if small else (40 if k == 0 else 26))
 	var ey := y + th + 8.0; var er := Rect2(x, ey, w, r.end.y - strip_h - ey - 2.0)
 	if er.size.y > 30.0: _ecg_panel(c, er, beats, tn)
 	if strip_h > 0.0:
@@ -444,13 +440,13 @@ static func _lungs(c: Control, t: Telemetry, r: Rect2) -> void:
 	var th := _tile_h(26 if small else 30)
 	var tiles := []
 	if d.has("rr_per_min"): tiles.append(["breath rate (/min)", _n(rv(d, "rr_per_min"), 1), Kit.TEXT])
-	if d.has("co2_mmhg"): tiles.append(["arterial CO2 (mmHg)", _n(rv(d, "co2_mmhg"), 1), Kit.exc()])
-	if d.has("ventilation"): tiles.append(["ventilation (L/min)", _n(rv(d, "ventilation"), 1), Specimens.SLATE])
+	if d.has("co2_mmhg"): tiles.append(["arterial CO2 (mmHg)", _n(rv(d, "co2_mmhg"), 1), Kit.TEXT_SOFT])
+	if d.has("ventilation"): tiles.append(["ventilation (L/min)", _n(rv(d, "ventilation"), 1), Kit.TEXT_SOFT])
 	if tiles.size() > 2 and small: tiles.resize(2)
 	var gap := 6.0
 	for q in tiles.size():
 		var tw := (wd - gap * float(tiles.size() - 1)) / float(tiles.size())
-		_tile(c, Rect2(x + (tw + gap) * float(q), y, tw, th), tiles[q][0], tiles[q][1], tiles[q][2], 26 if small else 30)
+		_tile(c, Rect2(x + (tw + gap) * float(q), y, tw, th), tiles[q][0], tiles[q][1], tiles[q][2], 26 if small else (40 if q == 0 else 26))
 	var ey := y + (th + 8.0 if not tiles.is_empty() else 0.0); var er := Rect2(x, ey, wd, r.end.y - strip_h - ey - 2.0)
 	if er.size.y > 36.0: _spark(c, er, hist(t, "volume"), t, 30.0, 0.0, 1.0, Kit.INK, "lung volume, last 30 s")
 	if strip_h > 0.0:

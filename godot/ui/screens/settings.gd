@@ -33,10 +33,10 @@ func build() -> void:
 	var pad := MarginContainer.new(); pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["right", "bottom"]: pad.add_theme_constant_override("margin_" + side, int(Kit.SHADOW) + 14)   # room for the plates' offset shadows and the scroll bar
 	scroll.add_child(pad)
-	body = VBoxContainer.new(); body.add_theme_constant_override("separation", int(22 * f) if not phone else 12); pad.add_child(body)
+	body = VBoxContainer.new(); body.add_theme_constant_override("separation", int(34 * f) if not phone else 14); pad.add_child(body)
 	# one card width on every tab (it was 800 px on one tab and 1800 on another): a readable column under the tabs
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL if phone else Control.SIZE_SHRINK_BEGIN
-	if not phone: body.custom_minimum_size.x = minf(1180.0 * f, get_viewport_rect().size.x - 2.0 * float(mx) - 40.0)
+	if not phone: body.custom_minimum_size.x = minf(980.0 * f, get_viewport_rect().size.x - 2.0 * float(mx) - 40.0)
 	_fill()
 
 func set_tab(t: String) -> void:
@@ -63,7 +63,7 @@ func _commit(relayout := false) -> void:
 	if relayout: app.relayout()
 
 func _add_row(parent: Control, text: String, ctl: Control, hint := "") -> void:
-	if parent.get_child_count() > 1: parent.add_child(Kit.hsep())
+	if parent.get_child_count() > 2: parent.add_child(Kit.hsep())
 	if str(ctl.get_meta("sp", "")) in ["", "Stepper", "Toggle"]: Kit.ident(ctl, "Opt" + Kit.slug(text))   # the graph's id of a settings row
 	var r := Kit.row(text, ctl, hint); parent.add_child(r)
 	if _first == null and (ctl is Kit.Stepper or ctl is Button or ctl is HSlider or ctl.get_child_count() > 0): _first = _focus_of(ctl)
@@ -78,7 +78,11 @@ var _fig := 0
 ## A numbered plate (Fig. N) for one group of settings; `accent` is kept for callers, the plates are ink.
 func _section(title: String, _accent := Kit.AMBER, note := "") -> VBoxContainer:
 	_fig += 1
-	var c := Kit.fig_card(_fig, title, note, Kit.PANEL, 22 if not Layout.phone else 14); body.add_child(c[0]); return c[1]
+	# an open section on the page: its figure caption over one ink rule, the rows under it parted by hairlines. No card.
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10 if not Layout.phone else 6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(Kit.fig_header(_fig, title, note, 22 if not Layout.phone else 18))
+	var rule := ColorRect.new(); rule.color = Kit.TEXT; rule.custom_minimum_size = Vector2(0, 2); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(rule)
+	body.add_child(v); return v
 
 func _display() -> void:
 	var s := _section("Window")
@@ -97,7 +101,7 @@ func _display() -> void:
 	_add_row(a, "Reduced motion", Kit.toggle(Settings.reduced_motion, func(v): Settings.reduced_motion = v; _commit()), "No sliding or drifting. Menus fade instead.")
 	_add_row(a, "Colour-blind safe colours", Kit.toggle(Settings.colorblind, func(v): Settings.colorblind = v; _commit(true)), "Sienna and Prussian blue already stay apart for every common colour vision type; this also pulls them apart in lightness.")
 	var cc := _section("About", Kit.TEXT_SOFT)
-	_add_row(cc, "Credits and licences", Kit.btn("Credits", func(): app.show_screen("credits"), "panel", 24, Vector2(170, 0)), "Engine, fonts and sources.")
+	_add_row(cc, "Credits and licences", Kit.btn("Credits", func(): app.show_screen("credits"), "line", 22, Vector2(150, 0)), "Engine, fonts and sources.")
 
 func _game() -> void:
 	var d := _section("Difficulty", Kit.exc())
@@ -108,17 +112,17 @@ func _game() -> void:
 	_add_row(l, "Record my play", Kit.toggle(Settings.telemetry, func(v): Settings.telemetry = v; _commit(); _log_refresh()), "Off by default. Keeps time per level, runs, hint tiers, quits and edits before your first pass, on this device only. Nothing is ever sent.")
 	_log_note = Kit.label("", 17, Kit.TEXT_SOFT, true); l.add_child(_log_note)
 	var br := HBoxContainer.new(); br.add_theme_constant_override("separation", 12); l.add_child(br)
-	br.add_child(Kit.btn("EXPORT JSON", func(): _export_log(), "panel", 22, Vector2(200, 0)))
-	br.add_child(Kit.btn("CLEAR", func(): ConfirmCard.ask(self, "Clear the play log?", "All %d recorded events are deleted. Your progress is not touched." % Playlog.count(), "Clear", func(): Playlog.clear(); _log_refresh()), "panel", 22, Vector2(130, 0)))
+	br.add_child(Kit.btn("EXPORT JSON", func(): _export_log(), "line", 20, Vector2(180, 0)))
+	br.add_child(Kit.btn("CLEAR", func(): ConfirmCard.ask(self, "Clear the play log?", "All %d recorded events are deleted. Your progress is not touched." % Playlog.count(), "Clear", func(): Playlog.clear(); _log_refresh()), "quiet", 20, Vector2(110, 0)))
 	_log_refresh()
 	var sv := _section("Save and logs", Kit.TEXT_SOFT)
 	sv.add_child(Kit.label("Progress, settings, goals, the play log and every circuit you have on a bench live in %s. Each file is written safely and keeps three backups." % ProjectSettings.globalize_path("user://"), 17, Kit.TEXT, true))
 	_save_note = Kit.label("", 17, Kit.TEXT_SOFT, true); sv.add_child(_save_note)
 	var sb := HFlowContainer.new(); sb.add_theme_constant_override("h_separation", 12); sb.add_theme_constant_override("v_separation", 8); sv.add_child(sb)
-	sb.add_child(Kit.btn("Export save", _export_save, "panel", 22))
-	sb.add_child(Kit.btn("Import save", _import_dialog, "panel", 22))
-	sb.add_child(Kit.btn("Open log folder", func(): OS.shell_open(SaveIO.log_dir()), "panel", 22))
-	sb.add_child(Kit.btn("Reset progress", func(): ConfirmCard.ask(self, "Reset all progress?", "Every star, score and unlock goes. Your circuits stay. The old progress file is kept next to the new one (progress.cfg.reset-...), so it can be put back by hand.", "Reset progress", _reset_progress, true), "danger", 22))
+	sb.add_child(Kit.btn("Export save", _export_save, "line", 20))
+	sb.add_child(Kit.btn("Import save", _import_dialog, "line", 20))
+	sb.add_child(Kit.btn("Open log folder", func(): OS.shell_open(SaveIO.log_dir()), "quiet", 20))
+	sb.add_child(Kit.btn("Reset progress", func(): ConfirmCard.ask(self, "Reset all progress?", "Every star, score and unlock goes. Your circuits stay. The old progress file is kept next to the new one (progress.cfg.reset-...), so it can be put back by hand.", "Reset progress", _reset_progress, true), "danger", 20))
 
 var _mode_note: Label
 var _save_note: Label
@@ -187,8 +191,7 @@ func _controls() -> void:
 			["Lab: run / pause", "Start"], ["Bench: zoom", "LB, RB"]]], ["Touch and mouse", Kit.GREEN, [["Press", "Tap or click"], ["Scroll lists", "Drag"],
 			["Bench: zoom", "Wheel or pinch"], ["Bench: pan", "Middle-drag, or drag the empty bench (touch)"], ["Bench: add to selection", "Shift+click"],
 			["Bench: select several", "Drag a box over the empty bench"], ["Bench: delete a group", "Right-click"], ["Bench: fit", "Click the zoom readout"]]]]:
-		_fig += 1
-		var c := Kit.fig_card(_fig, def[0], "", Kit.PANEL, 22 if not Layout.phone else 14); body.add_child(c[0])
+		var c := [null, _section(def[0])]
 		for r in def[2]:
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
 			var l := Kit.label(r[0], 18, Kit.TEXT); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)

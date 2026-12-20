@@ -145,14 +145,14 @@ func inspect(small: int) -> void:
 		I.add(Kit.label(("Lesioned now: " + ", ".join(names)) if not names.is_empty() else "Nothing lesioned yet.", small, Kit.RED if not names.is_empty() else Kit.TEXT_SOFT, true))
 	var br := HFlowContainer.new(); br.add_theme_constant_override("h_separation", 8); br.add_theme_constant_override("v_separation", 6); I.add(br)
 	var rb := Kit.btn("Run" if Layout.phone else "Run lesion", func(): run([lab.lesions.duplicate()]), "amber", 18); rb.disabled = lesions.is_empty() or running; br.add_child(rb)
-	var sw := Kit.btn("Sweep" if Layout.phone else "Sweep all singles", sweep, "panel", 18); sw.disabled = running; br.add_child(sw)
-	var cl := Kit.btn("Clear" if Layout.phone else "Clear set", func(): lab.lesions.clear(); lab.editor.queue_redraw(); lab._dirty = 0.0; lab._build_inspector(), "panel", 18); cl.disabled = lesions.is_empty() or running; br.add_child(cl)
+	var sw := Kit.btn("Sweep" if Layout.phone else "Sweep all singles", sweep, "line", 18); sw.disabled = running; br.add_child(sw)
+	var cl := Kit.btn("Clear" if Layout.phone else "Clear set", func(): lab.lesions.clear(); lab.editor.queue_redraw(); lab._dirty = 0.0; lab._build_inspector(), "line", 18); cl.disabled = lesions.is_empty() or running; br.add_child(cl)
 	if Layout.phone and not running and not rows.is_empty():
-		br.add_child(Kit.ident(Kit.btn(("Hide table" if lab._lesion_open else "Table (%d)" % rows.size()), func(): lab._lesion_open = not lab._lesion_open; lab._build_inspector(), "green" if not lab._lesion_open else "panel", 18), "BtnTable"))
+		br.add_child(Kit.ident(Kit.btn(("Hide table" if lab._lesion_open else "Table (%d)" % rows.size()), func(): lab._lesion_open = not lab._lesion_open; lab._build_inspector(), "green" if not lab._lesion_open else "line", 18), "BtnTable"))
 	br.add_child(Kit.btn("Exit", toggle, "ghost", 18))
 	if running:
 		var pl := Kit.label("Starting...", small, Kit.exc(), true); pl.name = "LesionProg"; I.add(pl)
-		I.add(Kit.btn("Cancel", cancel, "panel", 18))
+		I.add(Kit.btn("Cancel", cancel, "line", 18))
 	if compact: return
 	I.add(Kit.hsep())
 	I.add(Kit.label("LESION TABLE  (%d rows, %d seeds each)" % [rows.size(), int(rows[0].get("n", nseeds))] if not rows.is_empty() else "LESION TABLE: empty. Set a lesion and press “Run lesion”.", small, Kit.TEXT if not rows.is_empty() else Kit.TEXT_SOFT, true))
@@ -180,5 +180,5 @@ func inspect(small: int) -> void:
 			var rl := Kit.label("%d-%d" % [int(roundf(float(r["lo"]))), int(roundf(float(r["hi"])))], 14, Kit.TEXT_SOFT); rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(rl)
 	if not rows.is_empty():
 		var ex := HFlowContainer.new(); ex.add_theme_constant_override("h_separation", 8); ex.add_theme_constant_override("v_separation", 6); I.add(ex)
-		ex.add_child(Kit.btn("Copy Markdown", func(): export_table("md"), "panel", 18)); ex.add_child(Kit.btn("Copy CSV", func(): export_table("csv"), "panel", 18)); ex.add_child(Kit.btn("Save files", func(): export_table("save"), "green", 18))
+		ex.add_child(Kit.btn("Copy Markdown", func(): export_table("md"), "line", 18)); ex.add_child(Kit.btn("Copy CSV", func(): export_table("csv"), "line", 18)); ex.add_child(Kit.btn("Save files", func(): export_table("save"), "green", 18))
 	if lab._lesion_note != "": I.add(Kit.label(lab._lesion_note, small, Kit.GREEN, true))

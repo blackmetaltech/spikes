@@ -42,7 +42,7 @@ func head(title: String, kind_col: Color, tag := "") -> HBoxContainer:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
 	h.add_child(Kit.chip(title, kind_col, 18))
 	var l := Kit.label(tag, 17, Kit.TEXT_SOFT); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.clip_text = true; h.add_child(l)
-	if Layout.phone: h.add_child(Kit.btn("Done", func(): lab._brief_forced = false; lab.editor.select({}); (lab._lesion_toggle() if lab.lesion_on else build()), "panel", 18))
+	if Layout.phone: h.add_child(Kit.btn("Done", func(): lab._brief_forced = false; lab.editor.select({}); (lab._lesion_toggle() if lab.lesion_on else build()), "line", 18))
 	return h
 
 ## The first sentences of `t` that fit in `n` characters (at least one sentence), and whether anything was left out.
@@ -98,35 +98,30 @@ static func build_lines(t: String, shown: String, n := 360) -> String:
 func inspect_brief(small: int) -> void:
 	var tid := lab.task_id; var t: String = ""
 	if tid != "" and lab.ext_ok: t = str(Campaign.info(tid)["brief"])
-	var hd := head("BRIEF" if tid != "" else "FREE RUN", Kit.exc(), lab._title() if tid != "" else "build any circuit and watch it run"); add(hd)
+	var hd := head("BRIEF" if tid != "" else "FREE RUN", Kit.exc(), "" if tid != "" else "build any circuit and watch it run"); add(hd)
 	var txt := t if t != "" else "Add neurons, connect them by dragging from one disc's rim to another, and watch the raster and the voltage traces."
 	var ld := lead(txt, (BRIEF_LEAD if Kit.vh >= 900.0 else 240) if not Layout.phone else 200)   # a short window (1280x800): a shorter lead, so what to build and the pass rule fit in the fixed-height panel
 	var short := not lab._brief_full and bool(ld[1])
 	if bool(ld[1]):   # More / Less sits in the header row, not under the text: a long brief (the bosses) never pushes it off the bottom of the screen
 		var mb: Button = Kit.ident(Kit.btn("More…" if short else "Less", func(): lab._brief_full = short; build(), "ghost", 16), "BtnBriefMore"); mb.size_flags_horizontal = Control.SIZE_SHRINK_END
 		hd.add_child(mb); hd.move_child(mb, 2 if not Layout.phone else hd.get_child_count() - 1)
-	add(Kit.label(str(ld[0]) if short else txt, small, Kit.TEXT if short else Kit.TEXT_SOFT, true))
-	if short and tid != "":   # what to build and the pass rule stay in view, not behind More (which keeps the background)
-		var bl := build_lines(txt, str(ld[0]), 700 if not Layout.phone else 300)
-		if bl != "":
-			var br := HBoxContainer.new(); br.add_theme_constant_override("separation", 8); add(br)
-			var bc := Kit.chip("TO BUILD", Kit.exc(), 14); bc.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; br.add_child(bc)
-			var bt := Kit.label(bl, small, Kit.TEXT, true); bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; br.add_child(bt)
-		var pl := pass_lines(txt, str(ld[0]) + " " + bl, 260 if not Layout.phone else 170)
-		if pl != "":
-			var pr := HBoxContainer.new(); pr.add_theme_constant_override("separation", 8); add(pr)
-			var pc := Kit.chip("TO PASS", Kit.AMBER, 14); pc.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; pr.add_child(pc)
-			var pt := Kit.label(pl, small, Kit.TEXT, true); pt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pr.add_child(pt)
+	if not short or tid == "": add(Kit.label(txt, small, Kit.TEXT_SOFT if tid != "" else Kit.TEXT, true))
+	else:   # one thing, large: what to build. One dim line: what passes. The background (the lead) is behind More.
+		var bl := build_lines(txt, "", 420 if not Layout.phone else 260)
+		var main := bl if bl != "" else str(ld[0])
+		add(Kit.label(main, small + (3 if not Layout.phone else 1), Kit.TEXT, true))
+		var pl := pass_lines(txt, main, 240 if not Layout.phone else 170)
+		if pl != "": add(Kit.label("To pass: " + pl.trim_prefix("Score: ").trim_prefix("Pass: "), small, Kit.TEXT_SOFT, true))
 	var rec := lab._recipe_text()
 	if rec != "" and lab.mode != "researcher":
 		if lab.mode == "guided" or lab._recipe_open:
-			var rh := HBoxContainer.new(); rh.add_theme_constant_override("separation", 8); rh.add_child(Kit.chip("RECIPE", Kit.AMBER, 14)); add(rh)
+			add(Kit.small_caps("Recipe", 15, Kit.TEXT_SOFT))
 			add(Kit.label(rec, small, Kit.TEXT, true))
-			if lab.mode == "standard": add(Kit.label("You used the recipe: this level can earn two stars, not three.", small, Kit.AMBER, true))
+			if lab.mode == "standard": add(Kit.label("You used the recipe: this level can earn two stars, not three.", small, Kit.EXC_INK, true))
 		else:
-			var rr := HBoxContainer.new(); rr.add_theme_constant_override("separation", 12); add(rr)
-			var rb := Kit.btn("Show recipe", func(): lab._recipe_open = true; Progress.record_recipe(tid); build(), "amber", 18); rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; rr.add_child(rb)
-			var rl := Kit.label("The recipe gives the numbers. Using it costs the third star.", small, Kit.TEXT_SOFT, true); rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; rr.add_child(rl)
+			var rb := Kit.btn("Show recipe", func(): lab._recipe_open = true; Progress.record_recipe(tid); build(), "quiet", 16); rb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			rb.tooltip_text = "The recipe gives the numbers. Using it costs the third star."; add(rb)
+			rb.text = "Show recipe (costs the third star)"
 	if not Circuits.groups(lab.circuit).is_empty(): inspect_groups(small)   # a locked-wiring level: one card per cell type, always in view
 	if not lab._brief_full and tid != "": return   # the star rule and the legend sit behind the expander with the rest of the brief
 	if tid != "" and str(Progress.challenge(tid)["text"]) != "": add(Kit.label(Progress.star_rules_text(tid), small, Kit.TEXT_SOFT, true))
@@ -143,7 +138,7 @@ func inspect_locked_pop(id: String, p: Dictionary, kd: Dictionary, small: int) -
 	add(head(id, Kit.inh() if kd[id] == "I" else Kit.exc(), "%s  %s   given (locked)" % ["inhibitory" if kd[id] == "I" else "excitatory", str(p.get("model", ""))]))
 	add(Kit.label("%d cell%s of %s. %s" % [Circuits.pop_n(p), "" if Circuits.pop_n(p) == 1 else "s", str(p.get("model", "")), Circuits.LOCK_POP], small, Kit.TEXT_SOFT, true))
 	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 10); add(row)
-	row.add_child(Kit.btn("Trace", func(): toggle_trace(id), "on" if tele.watched.has(Circuits.pop_first(circuit, pi)) else "panel", 18))
+	row.add_child(Kit.btn("Trace", func(): toggle_trace(id), "on" if tele.watched.has(Circuits.pop_first(circuit, pi)) else "line", 18))
 	var grp := Circuits.group_of_pop(circuit, id)
 	if not grp.is_empty(): group_card(grp, small)
 
@@ -190,9 +185,9 @@ func group_card(g: Dictionary, small: int) -> void:
 		if Circuits.group_silenced(g): body.add_child(Kit.label("Silenced: every connection out of %s carries nothing." % gid, small, Kit.TEXT_SOFT, true))
 	elif Circuits.group_free(g, "scale"):
 		var r := Circuits.group_scale_range(g)
-		crow.add_child(Kit.ident(Kit.btn("-", func(): _group_edit(Circuits.group_step_scale(circuit, gid, -1)), "panel", 18, Vector2(44, 40)), "BtnScaleDown_" + gid))
+		crow.add_child(Kit.ident(Kit.btn("-", func(): _group_edit(Circuits.group_step_scale(circuit, gid, -1)), "line", 18, Vector2(44, 40)), "BtnScaleDown_" + gid))
 		var vl := Kit.label("%.2f" % sc, 20, Kit.TEXT); vl.custom_minimum_size.x = 60; vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; Kit.ident(vl, "ScaleValue_" + gid); crow.add_child(vl)
-		crow.add_child(Kit.ident(Kit.btn("+", func(): _group_edit(Circuits.group_step_scale(circuit, gid, 1)), "panel", 18, Vector2(44, 40)), "BtnScaleUp_" + gid))
+		crow.add_child(Kit.ident(Kit.btn("+", func(): _group_edit(Circuits.group_step_scale(circuit, gid, 1)), "line", 18, Vector2(44, 40)), "BtnScaleUp_" + gid))
 		crow.add_child(Kit.label("allowed %.2f to %.2f" % [r.x, r.y], small, Kit.TEXT_SOFT))
 		if not Circuits.group_in_range(g): body.add_child(Kit.label("This scale is outside the allowed range: CHECK will refuse the circuit. Use - or + to bring it back.", small, Kit.RED, true))
 	else:
@@ -256,8 +251,8 @@ func inspect_pop(id: String, small: int) -> void:
 	for i in presets.size(): po.append([str(i), presets[i][0]])
 	var cur := Circuits.preset_of(p)
 	if not po.is_empty(): row.add_child(Kit.stepper(po, str(maxi(cur, 0)), func(i): Circuits.set_model(circuit, id, model, int(i)); lab._on_structure(); build(), 190.0 if not Layout.phone else 140.0, 18, 40.0))
-	row.add_child(Kit.btn("Trace", func(): toggle_trace(id), "on" if tele.watched.has(Circuits.pop_first(circuit, pi)) else "panel", 18))
-	row.add_child(Kit.btn("E / I", func(): flip_kind(id), "panel", 18))
+	row.add_child(Kit.btn("Trace", func(): toggle_trace(id), "on" if tele.watched.has(Circuits.pop_first(circuit, pi)) else "line", 18))
+	row.add_child(Kit.btn("E / I", func(): flip_kind(id), "line", 18))
 	row.add_child(Kit.btn("Delete", func(): lab.editor.delete_selected(), "danger", 18))
 	var nrow := HBoxContainer.new(); nrow.add_theme_constant_override("separation", 10)
 	nrow.add_child(Kit.label("neurons in group", small, Kit.TEXT_SOFT)); nrow.add_child(Kit.stepper(Circuits.group_size_steps(Circuits.pop_n(p)), str(Circuits.pop_n(p)), func(v): Circuits.set_n(circuit, id, int(v)); lab._on_structure(), 70.0, 18, 40.0))
@@ -271,7 +266,7 @@ func inspect_pop(id: String, small: int) -> void:
 		for a in adv:
 			var key: String = a[0]
 			add(val_row(str(a[1]), float(a[2]), float(a[3]), float(a[4]), float(prm.get(key, a[5])), str(a[6]), func(x): var pp: Dictionary = p.get("params", {}); pp[key] = x; p["params"] = pp; lab._on_structure()))
-		add(Kit.btn("Reset parameters", func(): Circuits.set_model(circuit, id, model, 0); lab._on_structure(); build(), "panel", 18))
+		add(Kit.btn("Reset parameters", func(): Circuits.set_model(circuit, id, model, 0); lab._on_structure(); build(), "line", 18))
 	if lab._adv_open: inspect_modulation(id, model, small)
 
 ## Advanced: how this group responds to the circuit-wide NE / ACh / DA levels. Cells with ach / ne inputs (the NESTML cells) follow those levels by themselves
@@ -297,7 +292,7 @@ func inspect_modulation(id: String, model: String, small: int) -> void:
 		h.add_child(Kit.btn("X", func(): Circuits.remove_mod_row(circuit, ri); lab._on_structure(); build(), "danger", 18))
 		var small_p := str(row.get("param", "")) in ["ach", "ne"]
 		add(val_row("per unit", -2.0 if small_p else -500.0, 2.0 if small_p else 500.0, 0.05 if small_p else 5.0, val, "", func(x): row["scale_per_unit" if row.has("scale_per_unit") else "gain"] = x; lab._on_structure(), 2 if small_p else -1))
-	add(Kit.btn("Add row", func(): Circuits.add_mod_row(circuit, id, "NE", str(params[0]), 1.0 if str(params[0]) in ["ach", "ne"] else 50.0); lab._on_structure(); build(), "panel", 18))
+	add(Kit.btn("Add row", func(): Circuits.add_mod_row(circuit, id, "NE", str(params[0]), 1.0 if str(params[0]) in ["ach", "ne"] else 50.0); lab._on_structure(); build(), "line", 18))
 
 func toggle_trace(id: String) -> void:
 	var circuit := lab.circuit; var tele := lab.tele
@@ -333,7 +328,7 @@ func inspect_proj(i: int, small: int) -> void:
 	var cur_syn := Circuits.proj_model(pr)
 	var rate_syn := ["rate_connection_instantaneous", "rate_connection_delayed", "diffusion_connection"].has(cur_syn)
 	if cur_syn != "static_synapse" and not rate_syn and lab.task_id != "h_learn": r1.add_child(Kit.stepper([["static_synapse", "static"], [cur_syn, cur_syn.replace("_synapse", "")]], cur_syn, func(m): var s: Dictionary = pr.get("synapse", {}); s["synapse_model"] = str(m); pr["synapse"] = s; lab._on_structure(), 190.0 if not Layout.phone else 150.0, 18, 40.0))
-	r1.add_child(Kit.btn("E / I", func(): Circuits.set_proj_weight(pr, -Circuits.proj_weight(pr)); lab._on_structure(); build(), "panel", 18))
+	r1.add_child(Kit.btn("E / I", func(): Circuits.set_proj_weight(pr, -Circuits.proj_weight(pr)); lab._on_structure(); build(), "line", 18))
 	r1.add_child(Kit.btn("Delete", func(): lab.editor.delete_selected(), "danger", 18))
 	if Campaign.chapter_of(lab.task_id) == "aplysia": _aplysia_synapse(pr, i, small)
 	if Campaign.chapter_of(lab.task_id) == "fly_mb": _mb_synapse(pr, i, small)
@@ -424,7 +419,7 @@ func _aplysia_synapse(pr: Dictionary, i: int, small: int) -> void:
 		var row: Dictionary = rows2[row_i]; var key := "scale_per_unit" if row.has("scale_per_unit") else "gain"
 		add(Kit.label("The released modulator changes this synapse's %s." % str(row.get("param", param)), small, Kit.TEXT_SOFT, true))
 		add(val_row("per unit", 0.0, 8.0, 0.1, float(row.get(key, 1.0)), "", func(x): row[key] = x; lab._on_structure(), 1))
-		add(Kit.btn("Remove modulation", func(): Circuits.remove_mod_row(circuit, row_i); lab._on_structure(); build(), "panel", 18))
+		add(Kit.btn("Remove modulation", func(): Circuits.remove_mod_row(circuit, row_i); lab._on_structure(); build(), "line", 18))
 
 ## Fly mushroom body levels (v0.5): a connection can be a dopamine-gated depressing synapse (NEST stdp_dopamine_synapse used as depression: when its input was active and the dopamine source fires, it loses strength).
 ## The source is a population of the circuit; the learning amplitude sets how much each pairing takes away (A_plus = -A, A_minus = +A).
@@ -488,7 +483,7 @@ func inspect_channel(key: String, name: String, small: int) -> void:
 		for pp in circuit.get("populations", []):
 			if Circuits.pop_n(pp) == fnames.size():
 				var pid := str(pp.get("id", ""))
-				fr.add_child(Kit.ident(Kit.btn("Wire %s (%d) to all" % [pid, fnames.size()] if not is_in else "Wire all to %s" % pid, func(): Circuits.wire_family(circuit, key, name, pid); lab._on_structure(); build(), "panel", 18), "BtnWireAll"))
+				fr.add_child(Kit.ident(Kit.btn("Wire %s (%d) to all" % [pid, fnames.size()] if not is_in else "Wire all to %s" % pid, func(): Circuits.wire_family(circuit, key, name, pid); lab._on_structure(); build(), "line", 18), "BtnWireAll"))
 	if is_in:
 		var kind := str(ch.get("kind", "dc")); var unit := "pA" if kind == "dc" else "Hz"
 		if kind == "rate_drive": add(Kit.label("A rate drive: the level the task sets is written to the drive of the rate units it reaches (times the weight below).", small, Kit.TEXT_SOFT, true))
@@ -517,7 +512,7 @@ func inspect_channel(key: String, name: String, small: int) -> void:
 		if not driven: add(val_row("rate" if kind != "dc" else "value", 0.0, 1000.0 if kind == "dc" else 400.0, 1.0, float(ch.get("value", 0.0)), unit, func(x): ch["value"] = x; lab._on_structure()))
 		if not driven: add(Kit.btn("Remove input", func(): lab.editor.delete_selected(), "danger", 18))
 	if not is_in: inspect_output_kind(ch, small)
-	add(Kit.btn("Disconnect all", func(): ch["targets" if is_in else "neurons"] = []; lab._on_structure(); build(), "panel", 18))
+	add(Kit.btn("Disconnect all", func(): ch["targets" if is_in else "neurons"] = []; lab._on_structure(); build(), "line", 18))
 
 ## An output is a rate readout (the task reads the mean firing rate of its neurons) or a modulator release: each spike adds `gain` to the NE / ACh / DA pool,
 ## which decays with `tau` (docs/CIRCUIT-FORMAT.md). The heart tasks read ACh (vagal) and NE (sympathetic) that way.
@@ -558,7 +553,7 @@ func inspect_output_kind(ch: Dictionary, small: int) -> void:
 # ---------- diagnosis cases ----------
 func inspect_dx(small: int) -> void:
 	if Layout.phone:
-		var hb := Kit.btn("Hide case", func(): lab._brief_forced = false; build(), "panel", 16); hb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; add(hb)
+		var hb := Kit.btn("Hide case", func(): lab._brief_forced = false; build(), "line", 16); hb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; add(hb)
 	var note := Campaign.notebook(lab.task_id)
 	var panel := DiagnosisPanel.new()
 	panel.picked.connect(func(c): lab._dx["picked"] = c; build())
@@ -578,7 +573,7 @@ func inspect_dx_pick(sel: Dictionary, small: int) -> void:
 		if pi >= 0:
 			var p: Dictionary = circuit["populations"][pi]
 			add(Kit.label("%s, %d cell%s. Trace it to watch its membrane voltage, or select it and listen: only its spikes click." % [str(p.get("model", "")), Circuits.pop_n(p), "" if Circuits.pop_n(p) == 1 else "s"], small, Kit.TEXT_SOFT, true))
-			add(Kit.btn("Trace", func(): toggle_trace(id), "on" if lab.tele.watched.has(Circuits.pop_first(circuit, pi)) else "panel", 18))
+			add(Kit.btn("Trace", func(): toggle_trace(id), "on" if lab.tele.watched.has(Circuits.pop_first(circuit, pi)) else "line", 18))
 	elif str(sel["t"]) == "proj":
 		var i := int(sel["i"])
 		if i < circuit["projections"].size():

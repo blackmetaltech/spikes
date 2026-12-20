@@ -61,6 +61,9 @@ var _level_set := false
 const STA_MAX_S := 20     # the reverse-correlation recording is at most this long (the stimulus is kept per millisecond)
 
 func default_focus() -> Control: return back_btn
+var _head_adv: Array = []
+var _opts := false     # the method controls (edges, nulls, null model) and the small print of the census are shown
+var _opts_btn: Button
 
 func build() -> void:
 	var f := f(); var phone := Layout.phone
@@ -90,6 +93,9 @@ func build() -> void:
 	var mopts := []
 	for mi in Wiring.MOTIFS.size(): mopts.append([mi, Wiring.MOTIFS[mi]])
 	_head_null.append(_pair("motif", Kit.ident(Kit.stepper(mopts, str(motif_sel), func(i): motif_sel = int(i); _update_strip(), 280.0 if not phone else 200.0, 18), "StepMotif"))); mrow.add_child(_head_null[-1])
+	_head_adv = [_head_motif[1], _head_motif[2], _head_null[0]]   # edges, nulls, null model: the method, behind "Method"
+	_opts_btn = Kit.btn("Hide the method" if _opts else "Show the method", func(): _opts = not _opts; _opts_btn.text = "Hide the method" if _opts else "Show the method"; _tab_changed(), "quiet", 18); Kit.ident(_opts_btn, "BtnMethod")
+	_opts_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER; mrow.add_child(_opts_btn)
 	var pops: Array = circuit.get("populations", [])
 	if pops.size() > 0:
 		pop_idx = _default_pop()
@@ -98,7 +104,7 @@ func build() -> void:
 		_head_rec.append(_pair("population", Kit.ident(Kit.stepper(popts, str(pop_idx), func(i): pop_idx = int(i); compute(), 200.0 if not phone else 150.0), "StepPop"))); mrow.add_child(_head_rec[-1])
 	var rec_st: Kit.Stepper = Kit.ident(Kit.stepper(RECORDS, str(rec_s), func(i): rec_s = int(i), 150.0 if not phone else 120.0), "StepRec")
 	_head_rec.append(_pair("record", rec_st)); mrow.add_child(_head_rec[-1]); _rec_step = rec_st
-	_head_rec.append(Kit.btn("RECORD", func(): _start_record(), "green", 20, Vector2(120, 0))); mrow.add_child(_head_rec[-1])
+	_head_rec.append(Kit.btn("RECORD", func(): _start_record(), "amber", 20, Vector2(120, 0))); mrow.add_child(_head_rec[-1])
 	var cols := HBoxContainer.new(); cols.size_flags_vertical = Control.SIZE_EXPAND_FILL; cols.add_theme_constant_override("separation", int(16 * f)); v.add_child(cols)
 	left = VBoxContainer.new(); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; left.size_flags_vertical = Control.SIZE_EXPAND_FILL; left.add_theme_constant_override("separation", int(10 * f))
 	chart = MotifChart.new(); chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL; chart.size_flags_vertical = Control.SIZE_EXPAND_FILL; left.add_child(chart)
@@ -164,6 +170,9 @@ func _tab_changed() -> void:
 	for c in _head_motif: c.visible = tab <= 1
 	for c in _head_null: c.visible = tab == 0
 	for c in _head_wiring: c.visible = tab == 7
+	for c in _head_adv: c.visible = c.visible and _opts
+	if _opts_btn != null: _opts_btn.visible = tab <= 1
+	if chart != null: chart.verbose = _opts; chart.queue_redraw()
 	for c in _head_rec: c.visible = (tab >= 2 and tab <= 4) or tab == 6
 	if tab == 6 and (rec_s == 0 or rec_s > STA_MAX_S) and _rec_step != null:   # the default length is within the stated maximum: the first option, 10 s
 		rec_s = int(RECORDS[0][0]); _rec_step.idx = 0; _rec_step.val.text = Kit.label_case(str(RECORDS[0][1]))
@@ -434,6 +443,7 @@ class MotifChart extends Control:
 	var level := 0
 	var model := 1      # the null model of the z-scores: 0 same number of edges, 1 same degrees, 2 same degrees and cell-type blocks (Wiring.NULLS)
 	var note := ""
+	var verbose := false   # the small print of the method under the table
 	func _ready() -> void: clip_contents = true; custom_minimum_size = Vector2(380, 300)
 	func min_text_px() -> float: return float(Kit.fs(14)) * Kit.ppl
 	func _draw() -> void:
@@ -480,6 +490,9 @@ class MotifChart extends Control:
 
 	func _footer(degenerate: bool, acc: float) -> String:
 		var g := "populations" if level == 0 else "neurons"
+		if not verbose:   # one line: what was counted and what a star means. The method is behind "Show the method".
+			var c0 := "%s graph: %d nodes, %d edges.  * = |z| > 2." % [g.capitalize(), int(result.get("nodes", 0)), int(result.get("edges", 0))]
+			return c0 + ("\nWARNING: this graph is too small or dense to randomise: z-scores are not trustworthy, nothing is starred." if degenerate else "")
 		if model != 1:   # the other two nulls: named, and no swap statistics for the one that makes none
 			var nm := str(Wiring.NULLS[clampi(model, 0, 2)][1])
 			var t0 := "%s graph: %d nodes, %d edges. Null model: %s, %d null graphs" % [g, int(result.get("nodes", 0)), int(result.get("edges", 0)), nm, int(result.get("null_samples", 0))]

@@ -39,8 +39,8 @@ func build() -> void:
 	mode_step = Kit.stepper([["guided", "Guided"], ["standard", "Standard"], ["researcher", "Researcher"]], Progress.mode(), func(id): _on_mode(str(id)), 170.0 if not phone else 112.0, int(24 * f) if not phone else 15, 44.0 if not phone else 32.0)
 	mode_step.tooltip_text = "Difficulty. Switch any time. Guided: recipe in the brief. Standard: “Show recipe” costs the third star. Researcher: no recipe, a pass needs “Test x5”."
 	Kit.ident(mode_step, "StepMode"); head.add_child(mode_step)
-	head.add_child(Kit.ident(Kit.btn("Notebook" if not phone else "Notes", func(): app.show_screen("notebook"), "panel", bs), "BtnNotebook"))
-	head.add_child(Kit.ident(Kit.btn("Parts bin" if not phone else "Parts", func(): app.show_screen("parts"), "panel", bs), "BtnPartsBin"))
+	head.add_child(Kit.ident(Kit.btn("Notebook" if not phone else "Notes", func(): app.show_screen("notebook"), "quiet", bs), "BtnNotebook"))
+	head.add_child(Kit.ident(Kit.btn("Parts bin" if not phone else "Parts", func(): app.show_screen("parts"), "quiet", bs), "BtnPartsBin"))
 	head.add_child(Kit.ident(Kit.btn("Sandbox" if not phone else "Lab", func(): app.open_lab(""), "ghost", bs), "BtnSandbox"))
 	head.add_child(Kit.ident(Kit.btn("Tutorial", func(): app.start_tutorial(), "ghost", bs), "BtnTutorial"))   # replays Plate 0
 	if not Campaign.ext_ok():
@@ -87,7 +87,7 @@ func _tabs(f: float, phone: bool) -> Control:
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 8 if not phone else 4); v.add_child(top)
 	for w in WINGS:
 		var wid: String = w[0]
-		var b := Kit.btn(str(w[1]), func(): _show_wing(wid), "amber" if wid == wing else "panel", int(22 * f) if not phone else 16, Vector2(0, 0)); Kit.ident(b, "Wing_" + wid)
+		var b := Kit.btn(str(w[1]), func(): _show_wing(wid), "tab_on" if wid == wing else "tab_off", int(24 * f) if not phone else 16, Vector2(0, 0)); Kit.ident(b, "Wing_" + wid)
 		b.tooltip_text = ROW_SUB[wid]; _wing_btns[wid] = b; top.add_child(b)
 	if not phone:   # the phone layout has no room for it: do not create a label nobody adds (it would leak as an orphan node)
 		var sub := Kit.italic(ROW_SUB.get(wing, ""), int(16 * f), Kit.TEXT_SOFT); sub.name = "WingSub"; sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -95,7 +95,7 @@ func _tabs(f: float, phone: bool) -> Control:
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(sp)
 	var nx := _continue_target()
 	if nx != "":
-		var cb := Kit.btn(("Continue: %s →" % str(Campaign.info(nx).get("title", nx))) if not phone else "Continue →", func(): _continue(nx), "amber", int(22 * f) if not phone else 16, Vector2(0, 0)); Kit.ident(cb, "BtnContinue")
+		var cb := Kit.btn(("Continue: %s →" % str(Campaign.info(nx).get("title", nx))) if not phone else "Continue →", func(): _continue(nx), "line", int(20 * f) if not phone else 16, Vector2(0, 0)); Kit.ident(cb, "BtnContinue")
 		cb.tooltip_text = "Open the next level you have not passed: %s" % str(Campaign.info(nx).get("title", nx)); top.add_child(cb)
 	_chapter_row = HBoxContainer.new(); _chapter_row.add_theme_constant_override("separation", 10 if not phone else 6)
 	if phone:
@@ -136,7 +136,7 @@ func _fill_chapters(f: float, phone: bool) -> void:
 		var open := Campaign.chapter_open(id); var n := Campaign.installed_count(id); var st := Campaign.star_total(id)
 		var txt := str(SHORT[id]) if phone else (("%s. %s" % [roman[mini(ci - 1, roman.size() - 1)], str(c["title"])]) if wing == "body" else str(c["title"]).trim_prefix("Bestiary: ").trim_prefix("Theory: "))
 		if not open and not phone: txt += "  (locked)"
-		var b := Kit.btn(txt, func(): _show_chapter(id), "amber" if id == chapter else "panel", int(20 * f) if not phone else 16, Vector2(0, 0)); Kit.ident(b, "Chapter_" + id)
+		var b := Kit.btn(txt, func(): _show_chapter(id), "seg_on" if id == chapter else "seg_off", int(20 * f) if not phone else 16, Vector2(0, 0)); Kit.ident(b, "Chapter_" + id)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if not phone else Control.SIZE_SHRINK_BEGIN
 		b.tooltip_text = ("%s: %d of %d levels passed, %d of %d stars" % [c["title"], Campaign.passed_count(id), n, st.x, st.y]) if n > 0 else ("%s: no tasks installed yet" % c["title"])
 		tab_btns[id] = b; _chapter_row.add_child(b)
@@ -172,10 +172,10 @@ func _show_chapter(id: String) -> void:
 	if app != null: app.campaign_chapter = id
 	if _chapter_row != null and Campaign.wing_of(id) != wing:
 		wing = Campaign.wing_of(id); _fill_chapters(f(), Layout.phone)
-		for w in _wing_btns: Kit.skin(_wing_btns[w], "amber" if w == wing else "panel", 10 if Layout.phone else int(22 * f() * 0.6))
+		for w in _wing_btns: Kit.skin(_wing_btns[w], "tab_on" if w == wing else "tab_off", 10 if Layout.phone else int(24 * f() * 0.6))
 		var ws := find_child("WingSub", true, false) as Label
 		if ws != null: ws.text = ROW_SUB.get(wing, "")
-	for k in tab_btns: Kit.skin(tab_btns[k], "amber" if k == id else "panel", 10 if Layout.phone else int(20 * f() * 0.6))
+	for k in tab_btns: Kit.skin(tab_btns[k], "seg_on" if k == id else "seg_off", 10 if Layout.phone else int(20 * f() * 0.6))
 	var nodes := Campaign.nodes(id)
 	var ok := false
 	for n in nodes:
@@ -248,69 +248,44 @@ func _fill_detail() -> void:
 		detail_box.add_child(Kit.label(str(cd["blurb"]), small, Kit.TEXT_SOFT, true)); return
 	var tid := str(node["task"]); var kind := str(node["kind"]); var is_var := kind == "variant"
 	var info := Campaign.info(tid) if node["installed"] else {}
-	var kicker := Kit.small_caps("%s  ·  %s" % [str(cd["title"]), "BET" if kind == "diagnosis" and Campaign.is_bet(tid) else str(KIND_NAME.get(kind, "TASK"))], int(16 * f) if not phone else 15, Kit.MOTOR)
+	var kicker := Kit.small_caps("%s  ·  %s" % [str(cd["title"]), "BET" if kind == "diagnosis" and Campaign.is_bet(tid) else str(KIND_NAME.get(kind, "TASK"))], int(15 * f) if not phone else 15, Kit.TEXT_SOFT)
 	kicker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; kicker.custom_minimum_size.x = 80; detail_box.add_child(kicker)
-	detail_box.add_child(Kit.display(str(node["title"]), int(36 * f) if not phone else 24, Kit.TEXT))
+	var ttl := Kit.display(str(node["title"]), int(44 * f) if not phone else 24, Kit.TEXT); ttl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ttl.custom_minimum_size.x = 80; detail_box.add_child(ttl)
 	if not node["installed"]:
 		detail_box.add_child(Kit.label("Not installed in this build yet. It appears here as soon as the engine has the task; nothing to do on your side.", small, Kit.TEXT_SOFT, true))
 		detail_box.add_child(Kit.label(str(cd["blurb"]), small, Kit.TEXT_SOFT, true)); return
 	var open := Campaign.unlocked(sel); var best: Dictionary = Progress.best(tid); var par := Progress.budget(tid)
 	var done := Campaign.passed(sel)
 	if is_var: best = {"value": 0.0, "passed": done, "stars": 1 if done else 0, "modes": {}, "hints": {}, "variants": []}
-	var chips := HFlowContainer.new(); chips.add_theme_constant_override("h_separation", 8); chips.add_theme_constant_override("v_separation", 6); detail_box.add_child(chips)
-	chips.add_child(Kit.chip("%d s episode" % int(round(float(info["duration_ms"]) / 1000.0)), Kit.PANEL_HI, 15)); (chips.get_child(0).get_child(0) as Label).label_settings = Kit.ls(15, Kit.TEXT, true)
-	if not is_var: chips.add_child(Kit.chip("BEST %d" % int(round(float(best["value"]))) if float(best["value"]) > 0.0 else "NOT TRIED", Kit.success() if bool(best["passed"]) else Kit.exc(), 15))
-	if done: chips.add_child(Kit.chip("PASSED" if not is_var else "DONE", Kit.success(), 15))
-	if not open: chips.add_child(Kit.chip("LOCKED", Kit.RED, 15))
-	if not bool(node["spine"]): chips.add_child(Kit.chip("OPTIONAL", Kit.TEXT_SOFT, 15))
-	if str(info["view"]) != "polyline": chips.add_child(Kit.chip(str(info["view"]).to_upper() + ("" if Layout.phone else " VIEW"), Kit.MOTOR, 15))   # "DASHBOARD VIEW" does not fit the phone card's row beside the other two chips: it dropped to a line of its own
+	# ---- one calm card: what it is, where you stand, the one thing to do. Everything else is behind "Show the details". ----
+	var m := Progress.mode(); var bm := Progress.best_in(tid, m)
+	var status := "locked" if not open else (("done" if is_var else "passed") if done else ("best %d" % int(round(float(best["value"]))) if float(best["value"]) > 0.0 else "not tried"))
+	var scol := Kit.RED if not open else (Kit.success() if done else Kit.TEXT_SOFT)
+	var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 10); detail_box.add_child(line)
+	var facts := "%d s run" % int(round(float(info["duration_ms"]) / 1000.0))
+	if not bool(node["spine"]): facts += "  ·  optional"
+	line.add_child(Kit.label(facts + "  ·", small, Kit.TEXT_SOFT))
+	var stl := Kit.label(status, small, scol); stl.label_settings = Kit.ls(small, scol, true); stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; line.add_child(stl)
+	if not is_var:
+		for t in range(1, (2 if m == "guided" else 3) + 1):
+			var st := _Star.new(); st.lit = int(bm["stars"]) >= t; st.custom_minimum_size = Vector2(24, 24); st.size_flags_vertical = Control.SIZE_SHRINK_CENTER; line.add_child(st)
+	var brief := str(info["brief"]); var ld := LabInspector.lead(brief, 150 if not phone else 120)
+	var goal := Kit.label(str(ld[0]), int(21 * f) if not phone else 16, Kit.TEXT, true); detail_box.add_child(goal)
+	if str(info.get("symptoms", "")) != "": detail_box.add_child(Kit.label("Patient: " + str(info["symptoms"]), small, Kit.TEXT, true))
+	if not open: detail_box.add_child(Kit.label(Campaign.lock_reason(sel) + ".", small, Kit.RED, true))
+	elif Progress.mode() == "guided" and Campaign.is_wing(chapter) and not Campaign.wing_gate_met(chapter):
+		detail_box.add_child(Kit.label("Guided mode leaves this chapter open; its prerequisite is %s." % str(Campaign.WING_GATES[chapter]["title"]), 15, Kit.TEXT_SOFT, true))
+	detail_box.add_child(Kit.spacer(4))
 	var bt := HBoxContainer.new(); bt.add_theme_constant_override("separation", 10); detail_box.add_child(bt)
 	var sid := tid; var vid := str(node["variant"]); var synth := bool(info.get("synthetic", false))
 	var go := func(ref: bool):
 		Campaign.pending_variant = vid; app.open_lab(sid, ref)   # the lab logs the visit (Playlog.level_start), once
-	var b := Kit.btn("Build" if open else "Locked", func(): if open and not synth: go.call(false), "amber" if open else "panel", int(24 * f) if not phone else 19); Kit.ident(b, "BtnBuild"); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bt.add_child(b)
+	var b := Kit.btn("Build" if open else "Locked", func(): if open and not synth: go.call(false), "amber" if open else "line", int(26 * f) if not phone else 19); Kit.ident(b, "BtnBuild"); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bt.add_child(b)
 	if not open or synth: b.disabled = true
+	if phone: detail_box.move_child(bt, line.get_index() + 1)   # a phone's card is short: the one action stays above the fold, the sentence scrolls under it
 	if not is_var and (done or Progress.mode() == "guided"):   # the reference circuit is the solution: only after a pass, or in Guided mode
-		var rb := Kit.btn("Reference", func(): if not synth: go.call(true), "panel", int(24 * f) if not phone else 19); rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rb.disabled = synth; bt.add_child(rb)
+		var rb := Kit.btn("Reference", func(): if not synth: go.call(true), "line", int(22 * f) if not phone else 19); rb.disabled = synth; rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; bt.add_child(rb)
 		rb.tooltip_text = "Open the reference circuit, already wired. It earns no stars."
-	if not open: detail_box.add_child(Kit.label(Campaign.lock_reason(sel) + ".", small, Kit.RED, true))
-	elif Progress.mode() == "guided" and Campaign.is_wing(chapter) and not Campaign.wing_gate_met(chapter):
-		detail_box.add_child(Kit.label("Guided mode leaves this chapter open; its prerequisite is %s." % str(Campaign.WING_GATES[chapter]["title"]), 15, Kit.TEXT_SOFT, true))
-	if is_var:
-		detail_box.add_child(Kit.label("A challenge variant of %s. It never gates the spine." % str(info["title"]), small, Kit.TEXT_SOFT, true))
-	else:
-		# stars, worded for the difficulty mode, lit from this mode's best
-		var m := Progress.mode(); var bm := Progress.best_in(tid, m)
-		var sh := HBoxContainer.new(); sh.add_theme_constant_override("separation", 8); detail_box.add_child(sh)
-		sh.add_child(Kit.small_caps("Stars", int(16 * f) if not phone else 15, Kit.TEXT_SOFT))
-		sh.add_child(Kit.chip(Progress.mode_name(m).to_upper() + " MODE", Kit.exc(), 15))
-		for t in _star_tiers(par, kind == "diagnosis", tid):
-			var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); detail_box.add_child(r)
-			var st := _Star.new(); st.lit = int(bm["stars"]) >= int(t[1]); st.custom_minimum_size = Vector2(26, 26); r.add_child(st)
-			var l := Kit.label(str(t[0]), int(17 * f) if not phone else 15, Kit.TEXT if st.lit else Kit.TEXT_SOFT, true); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
-		var per := []
-		for mm in Progress.MODES:
-			var br := Progress.best_in(tid, mm)
-			per.append("%s: %s" % [Progress.mode_name(mm), (("%d of %d stars" % [int(br["stars"]), 2 if mm == "guided" else 3]) + (", sealed" if bool(br.get("seal", false)) else "")) if bool(br["passed"]) else "not yet"])
-		detail_box.add_child(Kit.label("   ".join(per), 15, Kit.TEXT_SOFT, true))
-	var brief := str(info["brief"]); var ld := LabInspector.lead(brief, 230 if not phone else 170)
-	detail_box.add_child(Kit.label(brief if _brief_full or not bool(ld[1]) else str(ld[0]), small, Kit.TEXT_SOFT, true))
-	if not _brief_full and bool(ld[1]):   # what to build and the pass rule stay in view, not behind More
-		var bl := LabInspector.build_lines(brief, str(ld[0]), 420 if not phone else 220)
-		if bl != "":
-			var brow := HBoxContainer.new(); brow.add_theme_constant_override("separation", 8); detail_box.add_child(brow)
-			var bchip := Kit.chip("TO BUILD", Kit.exc(), 14); bchip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; brow.add_child(bchip)
-			var btext := Kit.label(bl, small, Kit.TEXT, true); btext.size_flags_horizontal = Control.SIZE_EXPAND_FILL; brow.add_child(btext)
-		var pl := LabInspector.pass_lines(brief, str(ld[0]) + " " + bl, 230 if not phone else 150)
-		if pl != "":
-			var pr := HBoxContainer.new(); pr.add_theme_constant_override("separation", 8); detail_box.add_child(pr)
-			var pc := Kit.chip("TO PASS", Kit.AMBER, 14); pc.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; pr.add_child(pc)
-			var pt := Kit.label(pl, small, Kit.TEXT, true); pt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pr.add_child(pt)
-	if bool(ld[1]):
-		var mb := Kit.btn("Less" if _brief_full else "More…", func(): _brief_full = not _brief_full; _fill_detail(), "ghost", 16); mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; detail_box.add_child(mb)
-	if str(info.get("symptoms", "")) != "": detail_box.add_child(Kit.label("Patient: " + str(info["symptoms"]), small, Kit.TEXT, true))
-	_chips_row("NEW IDEA", (node["concepts_new"] as Array).map(func(c): return Campaign.concept_short(str(c))), Kit.exc(), f, phone)
-	_chips_row("USES", (node["concepts_used"] as Array).map(func(c): return Campaign.concept_short(str(c))), Kit.GAMBOGE, f, phone, true)
 	if not is_var and bool(node["installed"]):   # what the level builds on and has not been passed yet: "needs: <concept> (from <level>)"
 		var nd := []
 		for n2 in Campaign.needs(tid):
@@ -318,6 +293,28 @@ func _fill_detail() -> void:
 			var same := str(n2["title"]).to_lower() == str(n2["level_title"]).to_lower()   # the idea is named like its level: "A rhythm from a loop", not "(from A rhythm from a loop)"
 			nd.append(str(n2["title"]) if same else "%s (from %s)" % [str(n2["title"]), str(n2["level_title"])])
 		_chips_row("NEEDS", nd, Kit.RED, f, phone)
+	var mb := Kit.btn("Hide the details" if _brief_full else "Show the details", func(): _brief_full = not _brief_full; _fill_detail(), "quiet", 18); Kit.ident(mb, "BtnMoreEllipsis"); mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; detail_box.add_child(mb)
+	if not _brief_full: return
+	detail_box.add_child(Kit.hsep())
+	if is_var:
+		detail_box.add_child(Kit.label("A challenge variant of %s. It never gates the spine." % str(info["title"]), small, Kit.TEXT_SOFT, true))
+	else:
+		# stars, worded for the difficulty mode, lit from this mode's best
+		detail_box.add_child(Kit.small_caps("Stars, %s mode" % Progress.mode_name(m), int(15 * f) if not phone else 15, Kit.TEXT_SOFT))
+		for t in _star_tiers(par, kind == "diagnosis", tid):
+			var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); detail_box.add_child(r)
+			var st := _Star.new(); st.lit = int(bm["stars"]) >= int(t[1]); st.custom_minimum_size = Vector2(22, 22); r.add_child(st)
+			var l := Kit.label(str(t[0]), int(17 * f) if not phone else 15, Kit.TEXT if st.lit else Kit.TEXT_SOFT, true); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+		var per := []
+		for mm in Progress.MODES:
+			var br := Progress.best_in(tid, mm)
+			per.append("%s: %s" % [Progress.mode_name(mm), (("%d of %d stars" % [int(br["stars"]), 2 if mm == "guided" else 3]) + (", sealed" if bool(br.get("seal", false)) else "")) if bool(br["passed"]) else "not yet"])
+		detail_box.add_child(Kit.label("   ".join(per), 15, Kit.TEXT_SOFT, true))
+	if brief.strip_edges() != str(ld[0]).strip_edges():
+		detail_box.add_child(Kit.small_caps("The brief", int(15 * f) if not phone else 15, Kit.TEXT_SOFT))
+		detail_box.add_child(Kit.label(brief, small, Kit.TEXT_SOFT, true))
+	_chips_row("NEW IDEA", (node["concepts_new"] as Array).map(func(c): return Campaign.concept_short(str(c))), Kit.exc(), f, phone)
+	_chips_row("USES", (node["concepts_used"] as Array).map(func(c): return Campaign.concept_short(str(c))), Kit.GAMBOGE, f, phone, true)
 	if not is_var:
 		var hu := Progress.hints_used(tid)
 		if int(hu["count"]) > 0: detail_box.add_child(Kit.label("Hints used: %d (highest tier %d)." % [int(hu["count"]), int(hu["max_tier"])], 15, Kit.TEXT_SOFT, true))
@@ -326,6 +323,7 @@ func _fill_detail() -> void:
 			var dn := Progress.variants_done(tid); var k := 0
 			for vk in vs: k += 1 if dn.has(vk) else 0
 			detail_box.add_child(Kit.label("Challenge variants: %d of %d done" % [k, vs.size()], 15, Kit.TEXT_SOFT, true))
+	if str(info["view"]) != "polyline": _chips_row("VIEW", [str(info["view"])], Kit.TEXT_SOFT, f, phone, true)
 	for pair in [["SENSORS", info["sensors"], Kit.SENSOR], ["MOTORS", info["motors"], Kit.MOTOR], ["MODULATORS", info["modulators"], Kit.GAMBOGE]]:
 		_chips_row(pair[0], pair[1], pair[2], f, phone)
 
