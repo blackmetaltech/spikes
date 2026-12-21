@@ -371,7 +371,7 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	elif d.has("heart_phase") or d.has("beat"): tms = rv(d, "heart_phase", rv(d, "beat")) * 60000.0 / maxf(hr, 20.0)
 	if tms > 2500.0: tms = -1.0
 	var hw := r.size.x * (0.38 if not small else 0.20)
-	var lm := hw * 0.24 if not small else 0.0   # a margin at the left for the lettering
+	var lm := maxf(hw * 0.24, Gfx.serif_italic().get_string_size("symp. n.", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 12.0) if not small else 0.0   # a margin at the left for the lettering, as wide as its longest word
 	var hbox := Rect2(r.position.x + lm, r.position.y + 12.0, hw - lm, r.size.y - strip_h - 16.0)   # a margin above: the vena cava and carotid stub must not touch the plate's caption
 	var st := {"tms": tms, "t": t.t_ms * 0.001}
 	if d.has("NE") or d.has("ACh"): st["symp"] = clampf(rv(d, "NE"), 0.0, 1.0); st["vagus"] = clampf(rv(d, "ACh"), 0.0, 1.0)
@@ -395,6 +395,8 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	y += _banner(c, t, Rect2(x, y, w, 20.0)) if not small else 0.0
 	var th := _tile_h(26 if small else 30); var gap := 6.0
 	var tw := (w - gap * float(tiles.size() - 1)) / float(tiles.size())
+	if tw < 150.0:   # narrow columns: the short captions, whole, instead of the long ones cut
+		for tl in tiles: tl[0] = {"heart rate (bpm)": "bpm", "pressure (mmHg)": "mmHg", "mean pressure (mmHg)": "mean mmHg", "stroke vol. (mL)": "stroke, mL"}.get(str(tl[0]), tl[0])
 	for k in tiles.size(): _tile(c, Rect2(x + (tw + gap) * float(k), y, tw, th), tiles[k][0], tiles[k][1], tiles[k][2], 26 if small else (40 if k == 0 else 26))
 	var ey := y + th + 8.0; var er := Rect2(x, ey, w, r.end.y - strip_h - ey - 2.0)
 	if er.size.y > 30.0: _ecg_panel(c, er, beats, tn)
@@ -445,7 +447,9 @@ static func _lungs(c: Control, t: Telemetry, r: Rect2) -> void:
 		var ls: float = lres["scale"]
 		Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(0, ls * 0.12), (lres["trachea_top"] as Vector2) + Vector2(ls * 0.26, ls * 0.02), "trachea")
 		Anatomy.label(c, (lres["dome"] as Vector2) + Vector2(0, ls * 0.02), (lres["dome"] as Vector2) + Vector2(ls * 0.03, ls * 0.085), "diaphragm")
-		Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.052, ls * 0.2), (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.26, ls * 0.04), "phrenic n.", Gfx.VIOLET, true)
+		var ph_to := (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.26, ls * 0.04)
+		if ph_to.x - Gfx.serif_italic().get_string_size("phrenic n.", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x - 8.0 >= r.position.x:   # only where the word fits beside the lung
+			Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.052, ls * 0.2), ph_to, "phrenic n.", Gfx.VIOLET, true)
 	var x := r.position.x + lw + 14.0; var wd := r.end.x - x; var y := r.position.y + 4.0
 	y += _banner(c, t, Rect2(x, y, wd, 20.0)) if not small else 0.0
 	var th := _tile_h(26 if small else 30)
@@ -455,6 +459,8 @@ static func _lungs(c: Control, t: Telemetry, r: Rect2) -> void:
 	if d.has("ventilation"): tiles.append(["ventilation (L/min)", _n(rv(d, "ventilation"), 1), Kit.TEXT_SOFT])
 	if tiles.size() > 2 and small: tiles.resize(2)
 	var gap := 6.0
+	if not tiles.is_empty() and (wd - gap * float(tiles.size() - 1)) / float(tiles.size()) < 170.0:
+		for tl in tiles: tl[0] = {"breath rate (/min)": "per min", "arterial CO2 (mmHg)": "CO2, mmHg", "ventilation (L/min)": "vent., L/min"}.get(str(tl[0]), tl[0])
 	for q in tiles.size():
 		var tw := (wd - gap * float(tiles.size() - 1)) / float(tiles.size())
 		_tile(c, Rect2(x + (tw + gap) * float(q), y, tw, th), tiles[q][0], tiles[q][1], tiles[q][2], 26 if small else (40 if q == 0 else 26))
