@@ -100,6 +100,22 @@ static func tag(ci: CanvasItem, s: String, p: Vector2, col: Color, size := 14, a
 static func leader(ci: CanvasItem, from: Vector2, to: Vector2, col: Color) -> void:
 	ci.draw_line(from, to, Color(col, 0.55), 1.2, true); ci.draw_circle(from, 2.6, col)
 
+## A plate label: italic lettering at `to`, a hairline ink leader back to a dot on the structure at `at`. `right` sets the lettering to end at `to`.
+static func label(ci: CanvasItem, at: Vector2, to: Vector2, s: String, col: Color = Kit.TEXT, right := false) -> void:
+	var fz := Kit.fs(14); var f := Gfx.serif_italic(); var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+	ci.draw_line(at, to, Color(Kit.INK, 0.5), 1.0, true); ci.draw_circle(at, 2.2, Color(Kit.INK, 0.85))
+	var p := to + Vector2(-w - 5.0 if right else 5.0, float(fz) * 0.32)
+	ci.draw_rect(Rect2(p.x - 2.0, p.y - float(fz) * 0.86, w + 4.0, float(fz) * 1.14), Color(Gfx.SHEET, 0.72))
+	ci.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.legible(col))
+
+## The India-ink contour of a closed shape, `grow` px outside it (the outline every stained organ on a plate has).
+static func contour(ci: CanvasItem, poly: PackedVector2Array, grow: float, w := 1.4, alpha := 0.85) -> void:
+	var outs: Array = Geometry2D.offset_polygon(poly, grow) if grow != 0.0 else [poly]
+	for o in outs:
+		var cl: PackedVector2Array = (o as PackedVector2Array).duplicate()
+		if cl.size() < 3: continue
+		cl.append(cl[0]); ci.draw_polyline(cl, Color(Kit.INK, alpha), w, true)
+
 # ---------------------------------------------------------------- heart
 const H_RA := [Vector2(0.17, 0.30), Vector2(0.24, 0.215), Vector2(0.35, 0.19), Vector2(0.44, 0.235), Vector2(0.465, 0.34), Vector2(0.45, 0.44), Vector2(0.33, 0.465), Vector2(0.21, 0.43)]
 const H_LA := [Vector2(0.535, 0.34), Vector2(0.56, 0.235), Vector2(0.66, 0.19), Vector2(0.77, 0.21), Vector2(0.84, 0.31), Vector2(0.83, 0.42), Vector2(0.72, 0.465), Vector2(0.56, 0.44)]
@@ -138,7 +154,7 @@ static func heart(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 	var labels := bool(st.get("labels", false)); var fz := Kit.fs(14)
 	var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
 	# vessels (behind the chambers)
-	var vox := Color(OXY, 0.85 * al); var vde := Color(DEOXY, 0.85 * al)
+	var vox := Color(OXY.lerp(Kit.INK, 0.55), 0.9 * al); var vde := Color(DEOXY.lerp(Kit.INK, 0.6), 0.9 * al)   # vessels are outlined in ink, tinted by their blood
 	var ao := smooth(H_AORTA, o, s); var hw_ao := s * 0.035 * (1.0 + 0.10 * v)
 	pipe(ci, ao, hw_ao, Color("#EDC9C0", al), vox, 1.8)
 	pipe(ci, smooth(H_CAROTID, o, s), s * 0.019, Color("#EDC9C0", al), vox, 1.4)
@@ -154,6 +170,7 @@ static func heart(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 		var cl := p.duplicate(); cl.append(p[0])
 		var wcol := WALL.lerp(Color("#7E2E2A"), 0.45 * float(ch[2]))
 		ci.draw_polyline(cl, Color(wcol, al), s * (float(ch[4]) + 0.012 * float(ch[2])) * 2.0, true)
+		contour(ci, p, s * (float(ch[4]) + 0.012 * float(ch[2])), maxf(s * 0.006, 1.3), 0.8 * al)   # the ink outline of the myocardium
 	for i in chambers.size():
 		var ch: Array = chambers[i]; var ox: bool = ch[3]; var act := float(ch[2]); var p: PackedVector2Array = polys[i]
 		var base_col := Color("#F2D6CE") if ox else Color("#DCDFE0"); var hot := Color("#D9786A") if ox else Color("#9CA6AD")
@@ -163,9 +180,15 @@ static func heart(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 		ci.draw_polyline(cl2, Color(OXY if ox else DEOXY, (0.55 + 0.4 * act) * al), 1.6, true)
 		var cc := centroid(p)
 		Gfx.glow(ci, cc, s * 0.22, Color(OXY if ox else DEOXY, (0.05 + 0.20 * act) * al))
+		if i >= 2 and s > 150.0: Gfx.stipple_poly(ci, scaled_about(p, cc + Vector2(-0.04 if ox else 0.04, 0.05) * s, 0.72), int(s * 0.22), Color(Kit.INK, 0.20 * al), 31 + i, 1.1)   # stippled shade low in each ventricle
 	# papillary hint: the septum line and the valves in the AV groove
 	var spt := P.call(0.5, 0.52) as Vector2; var spb := P.call(0.5, 0.94) as Vector2
 	ci.draw_line(spt, spb, Color(WALL.lightened(0.18), 0.9 * al), s * 0.016, true)
+	if s > 150.0:   # trabeculae: short inked ridges on the inner wall of each ventricle
+		for k in 5:
+			var yy := 0.62 + 0.06 * float(k)
+			ci.draw_line(P.call(0.47, yy), P.call(0.43 - 0.012 * float(k), yy + 0.035), Color(Kit.INK, 0.30 * al), 1.0, true)
+			ci.draw_line(P.call(0.535, yy), P.call(0.58 + 0.012 * float(k), yy + 0.035), Color(Kit.INK, 0.30 * al), 1.0, true)
 	var closed_valve := v > 0.12
 	for vi in 2:
 		var cx := 0.325 if vi == 0 else 0.675; var hwid := 0.125
@@ -471,11 +494,16 @@ static func limb(ci: CanvasItem, sh: Vector2, el: Vector2, hd: Vector2, st: Dict
 	var uw := u * 0.115
 	var skin := Color(Gfx.BODY, 0.55 * al)
 	# soft tissue silhouette
-	Gfx.tube_rim(ci, PackedVector2Array([sh, el]), func(q): return uw * (1.55 - 0.25 * q), Color(TISSUE, 0.85 * al), Color(skin, 0.35), 1.6)
-	Gfx.tube_rim(ci, PackedVector2Array([el, el.lerp(hd, 0.5), hd]), func(q): return uw * (1.35 - 0.50 * q), Color(TISSUE, 0.85 * al), Color(skin, 0.35), 1.6)
+	Gfx.tube_rim(ci, PackedVector2Array([sh, el]), func(q): return uw * (1.55 - 0.25 * q), Color(TISSUE, 0.85 * al), Color(Kit.INK, 0.38 * al), 1.1)
+	Gfx.tube_rim(ci, PackedVector2Array([el, el.lerp(hd, 0.5), hd]), func(q): return uw * (1.35 - 0.50 * q), Color(TISSUE, 0.85 * al), Color(Kit.INK, 0.38 * al), 1.1)
 	# bones
-	Gfx.tube_rim(ci, PackedVector2Array([sh, el]), func(q): return uw * (0.34 + 0.06 * absf(q - 0.5)), Color("#EDE2C8", al), Color(BONE, 0.85 * al), 1.4)
-	Gfx.tube_rim(ci, PackedVector2Array([el, hd]), func(q): return uw * (0.30 - 0.12 * q), Color("#EDE2C8", al), Color(BONE, 0.85 * al), 1.4)
+	var ink := Color(Kit.INK, 0.85 * al)
+	# bones: a shaft that flares into its heads, outlined in ink; the forearm is two bones (radius and ulna)
+	var shaft := func(q: float) -> float: return uw * (0.26 + 0.34 * pow(absf(q - 0.5) * 2.0, 2.4))
+	Gfx.tube_rim(ci, PackedVector2Array([sh, sh.lerp(el, 0.5), el]), shaft, Color("#EDE2C8", al), ink, 1.3)
+	for bsd: float in [-1.0, 1.0]:
+		var b0 := el + nf * bsd * uw * 0.22; var b1 := hd + nf * bsd * uw * 0.20
+		Gfx.tube_rim(ci, PackedVector2Array([b0, b0.lerp(b1, 0.5) + nf * bsd * uw * 0.08, b1]), func(q): return uw * (0.15 + 0.10 * pow(absf(q - 0.5) * 2.0, 2.0)), Color("#EDE2C8", al), ink, 1.2)
 	var out := {}
 	for k in 2:
 		var ag := k == 0
@@ -498,9 +526,9 @@ static func limb(ci: CanvasItem, sh: Vector2, el: Vector2, hd: Vector2, st: Dict
 		var fill := Color("#F1DDD2").lerp(col.darkened(0.35), 0.35 + 0.65 * act)
 		Gfx.glow(ci, path[path.size() / 2], u * 0.5, Color(col, 0.28 * act * al))
 		ci.draw_colored_polygon(left, Color(fill, 0.96 * al))
-		if not ag: Gfx.hatch(ci, left, -0.6, maxf(uw * 0.28, 3.0), Color(Kit.INK, (0.22 + 0.25 * act) * al), 1.0)
+		Gfx.hatch(ci, left, -0.6 if not ag else 0.9, maxf(uw * (0.28 if not ag else 0.36), 3.0), Color(Kit.INK, ((0.22 if not ag else 0.10) + 0.25 * act) * al), 1.0)
 		var cl := left.duplicate(); cl.append(left[0])
-		ci.draw_polyline(cl, Color(col, (0.55 + 0.45 * act) * al), 1.8, true)
+		ci.draw_polyline(cl, Color(col.lerp(Kit.INK, 0.6), (0.75 + 0.25 * act) * al), 1.6, true)
 		for fi in 3:   # muscle fibres
 			var off := (float(fi) - 1.0) * 0.5; var fb := PackedVector2Array()
 			for i in range(2, path.size() - 2):
@@ -508,7 +536,9 @@ static func limb(ci: CanvasItem, sh: Vector2, el: Vector2, hd: Vector2, st: Dict
 				var hw := wmax * (0.10 + 0.90 * pow(sin(PI * clampf(q * 0.86 + 0.07, 0.0, 1.0)), 0.75))
 				fb.append(path[i] + nn * hw * off * 0.75)
 			ci.draw_polyline(fb, Color(col.lightened(0.3), (0.12 + 0.35 * act) * al), 1.0, true)
-		ci.draw_polyline(PackedVector2Array([o_pt, path[0]]), Color(col, 0.8 * al), 2.0, true); ci.draw_polyline(PackedVector2Array([path[path.size() - 1], i_pt]), Color(col, 0.8 * al), 2.0, true)
+		# tendons: pale straps with an ink edge, from the belly's ends to the bone
+		for tn in [[o_pt, path[1]], [path[path.size() - 2], i_pt]]:
+			ci.draw_line(tn[0], tn[1], Color(Kit.INK, 0.8 * al), maxf(uw * 0.26, 3.4), true); ci.draw_line(tn[0], tn[1], Color("#F4ECD9", al), maxf(uw * 0.26, 3.4) - 2.0, true)
 		# the spindle sits in the belly, with its Ia afferent running away from the limb
 		var mid := path[path.size() / 2]; var tgm := (path[path.size() / 2 + 1] - path[path.size() / 2 - 1]).normalized(); var nm := Vector2(tgm.y, -tgm.x)
 		var sl := uw * 1.7
@@ -521,10 +551,18 @@ static func limb(ci: CanvasItem, sh: Vector2, el: Vector2, hd: Vector2, st: Dict
 		nerve(ci, aff, Kit.GREEN, maxf(uw * 0.16, 1.4), ia, t, al, 2)
 		out["ag" if ag else "ant"] = mid; out["ag_aff" if ag else "ant_aff"] = aff[aff.size() - 1]; out["ag_path" if ag else "ant_path"] = path
 	# the joint and the hand
-	ci.draw_circle(sh, uw * 0.85, Color("#EDE2C8", al)); ci.draw_arc(sh, uw * 0.85, 0, TAU, 20, Color(BONE, 0.85 * al), 1.6, true)
-	ci.draw_circle(el, uw * 0.78, Color("#EDE2C8", al)); ci.draw_arc(el, uw * 0.78, 0, TAU, 20, Color(BONE, 0.9 * al), 1.8, true); ci.draw_circle(el, uw * 0.18, Color(Gfx.BODY, al))
-	var hand := PackedVector2Array([hd - nf * uw * 0.7, hd + nf * uw * 0.7, hd + nf * uw * 0.55 + d * uw * 1.5, hd - nf * uw * 0.55 + d * uw * 1.3])
-	shape(ci, closed_spline(hand, 4), Color("#EDE2C8", al), Color(BONE, 0.85 * al), 1.4)
+	ci.draw_circle(sh, uw * 0.85, Color("#EDE2C8", al)); ci.draw_arc(sh, uw * 0.85, 0, TAU, 24, ink, 1.4, true)
+	ci.draw_arc(sh, uw * 0.55, -0.4, 1.6, 10, Color(Kit.INK, 0.3 * al), 1.0, true)
+	ci.draw_circle(el, uw * 0.70, Color("#EDE2C8", al)); ci.draw_arc(el, uw * 0.70, 0, TAU, 24, ink, 1.4, true); ci.draw_circle(el, uw * 0.16, Color(Kit.INK, 0.75 * al))
+	ci.draw_arc(el, uw * 0.44, 0.3, 2.4, 10, Color(Kit.INK, 0.3 * al), 1.0, true)
+	# the hand: a palm, four fingers and a thumb, outlined in ink
+	var palm := closed_spline(PackedVector2Array([hd - nf * uw * 0.62, hd + nf * uw * 0.62, hd + nf * uw * 0.66 + d * uw * 1.05, hd - nf * uw * 0.66 + d * uw * 1.05]), 4)
+	for fi in 4:
+		var fo := (float(fi) - 1.5) * uw * 0.36; var fb := hd + nf * fo + d * uw * 0.95; var fl := uw * (0.95 + 0.18 * (1.5 - absf(float(fi) - 1.5)))
+		ci.draw_line(fb, fb + d * fl, ink, uw * 0.30 + 2.0, true); ci.draw_line(fb, fb + d * fl, Color("#EDE2C8", al), uw * 0.30, true)
+	var th0 := hd + nf * uw * 0.55 + d * uw * 0.35; var th1 := th0 + (nf * 0.75 + d * 0.65).normalized() * uw * 0.95
+	ci.draw_line(th0, th1, ink, uw * 0.32 + 2.0, true); ci.draw_line(th0, th1, Color("#EDE2C8", al), uw * 0.32, true)
+	shape(ci, palm, Color("#EDE2C8", al), ink, 1.3)
 	out["shoulder"] = sh; out["elbow"] = el; out["hand"] = hd; out["uw"] = uw; out["u"] = u; out["d"] = d; out["n"] = nf
 	return out
 
@@ -554,11 +592,29 @@ static func eye(ci: CanvasItem, c: Vector2, ew: float, st: Dictionary) -> Dictio
 	var sw := ir * (0.06 + 0.10 * sph)
 	ci.draw_arc(c, pr + sw * 0.5, 0, TAU, 48, Color(para().lerp(Color.WHITE, 0.15), (0.35 + 0.6 * sph) * al), sw, true)
 	ci.draw_circle(c, pr, Color("#231C17", al))
-	ci.draw_arc(c, ir, 0, TAU, 48, Color(Kit.INK, 0.85 * al), 1.6, true)
+	ci.draw_arc(c, ir, 0, TAU, 48, Color(Kit.INK, 0.9 * al), 2.0, true)
+	ci.draw_arc(c, ir * 0.955, 0, TAU, 48, Color(Kit.INK, 0.22 * al), ir * 0.05, true)   # the limbus shade
+	ci.draw_arc(c, pr, 0, TAU, 40, Color(Kit.INK, al), 1.2, true)
 	ci.draw_circle(c + Vector2(-pr * 0.35, -pr * 0.40), maxf(pr * 0.17, 1.6), Color(Gfx.SHEET, 0.9 * al))
-	var lc := lid.duplicate(); lc.append(lid[0])
-	ci.draw_polyline(lc, Color(Gfx.FISH, 0.9 * al), 3.0, true)
-	ci.draw_arc(c + Vector2(0, -eh * 0.55), ew * 1.0, PI * 1.12, PI * 1.88, 24, Color(Gfx.FISH, 0.35 * al), 2.0, true)   # brow line
+	# the lids in ink: a heavy upper lid with lashes, a fine lower lid, the fold above, the caruncle at the inner corner
+	var upper := lid.slice(0, 33); var lower := lid.slice(33, 66)
+	ci.draw_polyline(lower, Color(Kit.INK, 0.75 * al), 1.4, true)
+	ci.draw_polyline(upper, Color(Kit.INK, 0.95 * al), maxf(ew * 0.022, 2.6), true)
+	for i in range(3, 31, 2):
+		var lp: Vector2 = upper[i]; var uu2 := float(i) / 32.0
+		var ld := Vector2((uu2 - 0.5) * 0.9, -1.0).normalized()
+		ci.draw_line(lp, lp + ld * ew * (0.07 + 0.05 * sin(uu2 * PI)), Color(Kit.INK, 0.7 * al), 1.1, true)
+	var fold := PackedVector2Array()
+	for i in 25:
+		var uu3 := 0.08 + 0.84 * float(i) / 24.0; fold.append(c + Vector2((uu3 - 0.5) * 2.0 * ew, -sin(uu3 * PI) * eh * 1.22 - eh * 0.06))
+	ci.draw_polyline(fold, Color(Kit.INK, 0.4 * al), 1.1, true)
+	ci.draw_circle(c + Vector2(-ew * 0.93, eh * 0.02), ew * 0.045, Color("#E8B7A6", al)); ci.draw_arc(c + Vector2(-ew * 0.93, eh * 0.02), ew * 0.045, 0, TAU, 12, Color(Kit.INK, 0.5 * al), 1.0, true)
+	for k in 5:   # shade on the sclera under the upper lid, and two fine vessels
+		var sx := -0.8 + 0.4 * float(k)
+		if absf(sx) * ew < ir * 1.05: continue
+		ci.draw_line(c + Vector2(sx * ew, -eh * 0.42 * (1.0 - sx * sx)), c + Vector2(sx * ew + ew * 0.05, -eh * 0.16 * (1.0 - sx * sx)), Color(Kit.INK, 0.16 * al), 1.0, true)
+	ci.draw_polyline(Gfx.cr_spline(PackedVector2Array([c + Vector2(-ew * 0.86, eh * 0.04), c + Vector2(-ew * 0.72, eh * 0.10), c + Vector2(-ew * 0.62, eh * 0.05), c + Vector2(-ir * 1.08, eh * 0.10)]), 5), Color(OXY, 0.35 * al), 1.0, true)
+	ci.draw_polyline(Gfx.cr_spline(PackedVector2Array([c + Vector2(ew * 0.84, eh * 0.02), c + Vector2(ew * 0.70, -eh * 0.06), c + Vector2(ir * 1.1, -eh * 0.02)]), 5), Color(OXY, 0.30 * al), 1.0, true)
 	return {"iris": c, "ir": ir, "pr": pr, "sphincter": c + Vector2(pr + sw, 0).rotated(-0.7), "dilator": c + Vector2(ir * 0.7, 0).rotated(2.3), "pupil": c}
 
 # ---------------------------------------------------------------- the gut
@@ -568,8 +624,8 @@ static func gut(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 	var al := float(st.get("alpha", 1.0)); var n := 8
 	var seg: Array = st.get("seg", []); var ex: Array = st.get("ex", []); var inh: Array = st.get("inh", [])
 	var bolus := clampf(float(st.get("bolus", 0.0)), 0.0, 1.0)
-	var R := minf(r.size.y * 0.24, r.size.x / float(n) * 0.78)
-	var x0 := r.position.x + R * 0.9; var x1 := r.end.x - R * 0.9; var cy := r.get_center().y
+	var R := minf(r.size.y * 0.27, r.size.x / float(n) * 0.78)
+	var x0 := r.position.x + R * 0.9; var x1 := r.end.x - R * 0.9; var cy := r.get_center().y - R * 0.25
 	var sway := R * 0.35
 	var N := 96; var top := PackedVector2Array(); var bot := PackedVector2Array(); var mid := PackedVector2Array(); var radii := []
 	var bx := x0 + (x1 - x0) * bolus
@@ -589,11 +645,18 @@ static func gut(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 	for i in range(bot.size() - 1, -1, -1): outer.append(bot[i] + Vector2(0, R * 0.20))
 	ci.draw_colored_polygon(outer, Color("#EBCDB7", al))
 	Gfx.hatch(ci, outer, PI * 0.3, maxf(r.size.y * 0.025, 5.0), Color(Kit.INK, 0.10 * al), 1.0)   # engraver's shade on the muscle wall
-	var oc := outer.duplicate(); oc.append(outer[0]); ci.draw_polyline(oc, Color(Kit.exc(), 0.55 * al), 2.0, true)
+	var oc := outer.duplicate(); oc.append(outer[0]); ci.draw_polyline(oc, Color(Kit.INK, 0.85 * al), 1.5, true)
+	for k in 2:   # longitudinal muscle: fine fibres along the wall
+		var fa := PackedVector2Array(); var fb2 := PackedVector2Array()
+		for i in top.size(): fa.append(top[i] + Vector2(0, -R * (0.07 + 0.07 * float(k)))); fb2.append(bot[i] + Vector2(0, R * (0.07 + 0.07 * float(k))))
+		ci.draw_polyline(fa, Color(Kit.INK, 0.22 * al), 1.0, true); ci.draw_polyline(fb2, Color(Kit.INK, 0.22 * al), 1.0, true)
 	var lumen := top.duplicate()
 	for i in range(bot.size() - 1, -1, -1): lumen.append(bot[i])
 	ci.draw_colored_polygon(lumen, Color("#F6EEDF", al))
-	var lc := lumen.duplicate(); lc.append(lumen[0]); ci.draw_polyline(lc, Color(Kit.exc(), 0.30 * al), 1.2, true)
+	var lc := lumen.duplicate(); lc.append(lumen[0]); ci.draw_polyline(lc, Color(Kit.INK, 0.55 * al), 1.1, true)
+	for i in range(2, N - 1, 3):   # mucosal folds: short ticks into the lumen from both walls
+		var fl := float(radii[i]) * 0.22
+		ci.draw_line(top[i], top[i] + Vector2(R * 0.05, fl), Color(Kit.INK, 0.22 * al), 1.0, true); ci.draw_line(bot[i], bot[i] + Vector2(R * 0.05, -fl), Color(Kit.INK, 0.22 * al), 1.0, true)
 	# circular muscle bands, coloured by ACh (amber) and NO (the inhibitory transmitter: Prussian blue)
 	for i in n:
 		var q := (float(i) + 0.5) / float(n); var j := int(q * float(N)); var a := clampf(float(seg[i]), 0.0, 1.0) if i < seg.size() else 0.0
@@ -605,10 +668,16 @@ static func gut(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 			var xo := (float(b) - 1.0) * bw * 0.9
 			var jj := clampi(int((q + xo / (x1 - x0)) * float(N)), 0, N); var pp: Vector2 = mid[jj]; var rr: float = radii[jj] + R * 0.14
 			var col := Color(Kit.exc(), 0.25 + 0.7 * e).lerp(Color(Kit.CYAN, 0.45 + 0.4 * h), clampf(h - e, 0.0, 1.0))
-			ci.draw_line(pp + Vector2(0, -rr), pp + Vector2(0, rr), Color(col, col.a * al), 1.6 + 2.6 * e, true)
-		if bool(st.get("labels", true)): text(ci, "%d" % (i + 1), Vector2(p.x - 6.0, cy + R * 1.45 + float(Kit.fs(14)) + sway), Color(Kit.TEXT_SOFT, al), 14)
+			ci.draw_polyline(bez2(pp + Vector2(0, -rr), pp + Vector2(rr * 0.34, 0), pp + Vector2(0, rr), 10), Color(col, col.a * al), 1.4 + 2.4 * e, true)   # a band wraps the tube: drawn as its near half
+		# the myenteric plexus: one ganglion under each segment on a fine chain, a twig up to its band (sienna when it drives ACh, blue when NO)
+		var gp := Vector2(p.x, cy + R * 1.42 + sway)
+		var gcol := Color(Kit.INK, 0.55).lerp(Kit.exc(), e).lerp(Kit.inh(), clampf(h - e, 0.0, 1.0))
+		ci.draw_line(gp, Vector2(p.x, p.y + rad + R * 0.20), Color(gcol, 0.7 * al), 1.0, true)
+		if i > 0: ci.draw_line(gp, gp - Vector2((x1 - x0) / float(n), 0), Color(Kit.INK, 0.4 * al), 1.0, true)
+		for sp in 5: ci.draw_line(gp, gp + Vector2.from_angle(float(sp) * 1.26 + float(i)) * R * 0.16, Color(gcol, 0.8 * al), 1.0, true)
+		ci.draw_circle(gp, maxf(R * 0.075, 2.6), Color(gcol, al))
+		if bool(st.get("labels", true)): text(ci, "%d" % (i + 1), Vector2(p.x - 4.0, cy + R * 1.62 + float(Kit.fs(14)) + sway), Color(Kit.TEXT_SOFT, al), 14)
 	# longitudinal muscle: a faint line along each wall
-	ci.draw_polyline(top, Color(Kit.exc(), 0.35 * al), 1.2, true); ci.draw_polyline(bot, Color(Kit.exc(), 0.35 * al), 1.2, true)
 	# the bolus, deformed by the squeeze
 	var bj := clampi(int(bolus * float(N)), 0, N); var bp: Vector2 = mid[bj]
 	var brad: float = minf(float(radii[bj]) * 0.78, R * 0.8)
@@ -617,6 +686,7 @@ static func gut(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 	for i in 28:
 		var a := TAU * float(i) / 28.0; el.append(bp + Vector2(cos(a) * R * 1.05, sin(a) * brad))
 	ci.draw_colored_polygon(el, Color("#E2C48E", 0.93 * al)); var elc := el.duplicate(); elc.append(el[0]); ci.draw_polyline(elc, Color(Kit.INK, 0.9 * al), 1.4, true)
+	Gfx.stipple_poly(ci, el, 26, Color(Kit.INK, 0.35 * al), 5, 1.2)
 	return {"mid": mid, "R": R, "bolus": bp, "x0": x0, "x1": x1, "cy": cy}
 
 # ---------------------------------------------------------------- the autonomic body

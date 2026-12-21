@@ -241,7 +241,7 @@ static func _limb(c: Control, t: Telemetry, r: Rect2) -> void:
 		var tg := deg_to_rad(tdeg); var gh := el + Vector2(cos(tg), -sin(tg)) * u
 		Gfx.tube_rim(c, PackedVector2Array([el, gh]), func(_q): return u * 0.10, Color(Kit.GREEN, 0.10), Color(Kit.GREEN, 0.55), 1.6)
 		Gfx.dashed(c, PackedVector2Array([el, gh]), Color(Kit.GREEN, 0.8), 2.0, 8.0, 7.0); c.draw_circle(gh, u * 0.07, Color(Kit.GREEN, 0.85))
-		c.draw_string(Fonts.regular, gh + Vector2(10.0, -8.0), "target", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.GREEN)
+		c.draw_string(Gfx.serif_italic(), gh + Vector2(10.0, -8.0), "target", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.legible(Kit.GREEN))
 	# the horizontal reference and the angle
 	Gfx.dashed(c, PackedVector2Array([el + Vector2(-u * 0.25, 0.0), el + Vector2(u * 1.12, 0.0)]), Color(Kit.TEXT_SOFT, 0.55), 1.4, 6.0, 6.0)
 	var a1 := -ang
@@ -261,11 +261,9 @@ static func _limb(c: Control, t: Telemetry, r: Rect2) -> void:
 	var res := Anatomy.limb(c, sh, el, hd, {"ag": acts[0], "ant": acts[1], "ia_ag": ias[0], "ia_ant": ias[1], "t": tt})
 	var uw: float = res["uw"]
 	if not small:
-		for lb in [["agonist", res["ag"], Vector2(0.0, -uw * 3.2), Kit.exc(), 0], ["antagonist", res["ant"], Vector2(0.0, uw * 4.6), Specimens.SLATE.darkened(0.3), 0], ["spindle Ia", res["ag_aff"], Vector2(-uw * 0.5, -uw * 0.6), Kit.GREEN, 1]]:
-			var tw: float = Fonts.regular.get_string_size(str(lb[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 6.0   # the box is as wide as the word (a fixed width clipped "antagonist")
-			var at: Vector2 = (lb[1] as Vector2) + (lb[2] as Vector2)
-			if int(lb[4]) == 1: c.draw_string(Fonts.regular, at + Vector2(-tw, 0.0), str(lb[0]), HORIZONTAL_ALIGNMENT_RIGHT, tw, fz, Color(lb[3], 0.9))
-			else: c.draw_string(Fonts.regular, at + Vector2(-tw * 0.5, 0.0), str(lb[0]), HORIZONTAL_ALIGNMENT_CENTER, tw, fz, Color(lb[3], 0.95))
+		Anatomy.label(c, res["ag"], (res["ag"] as Vector2) + Vector2(-uw * 1.2, -uw * 3.4), "agonist", Kit.exc(), true)
+		Anatomy.label(c, res["ant"], (res["ant"] as Vector2) + Vector2(uw * 2.6, uw * 2.6), "antagonist", Specimens.SLATE.darkened(0.3))
+		Anatomy.label(c, res["ag_aff"], (res["ag_aff"] as Vector2) + Vector2(-uw * 0.8, -uw * 1.0), "spindle Ia", Kit.GREEN, true)
 	# forces on the hand: the push (external torque, from the timeline) and gravity
 	var nrm := Vector2(dirv.y, -dirv.x)
 	if d.has("ext_torque_Nm"):
@@ -274,11 +272,11 @@ static func _limb(c: Control, t: Telemetry, r: Rect2) -> void:
 			var ln := u * (0.22 + 0.45 * clampf(absf(tq) / tm, 0.0, 1.0)); var sg := signf(tq)
 			var tail := hd + nrm * sg * (uw * 1.6); var tip := tail + nrm * sg * ln
 			c.draw_line(tail, tip, Color(Kit.RED, 0.95), maxf(uw * 0.5, 2.5), true); Gfx.arrow_head(c, tip, nrm * sg, Kit.RED, uw * 1.8)
-			if not small: c.draw_string(Fonts.bold, tip + nrm * sg * 6.0 + Vector2(-30.0, 14.0 if sg < 0 else -6.0), "push", HORIZONTAL_ALIGNMENT_CENTER, 60.0, fz, Kit.RED)
+			if not small: c.draw_string(Gfx.serif_italic(), tip + nrm * sg * 6.0 + Vector2(-30.0, 14.0 if sg < 0 else -6.0), "push", HORIZONTAL_ALIGNMENT_CENTER, 60.0, fz, Kit.RED)
 	var gl := u * (0.26 + 0.25 * clampf(rv(d, "load"), 0.0, 1.0))
 	var gp := Vector2(box.position.x + uw * 2.5, box.end.y - gl - float(fz) * (0.5 if small else 1.6))
 	Gfx.dashed(c, PackedVector2Array([gp, gp + Vector2(0, gl)]), Color(Kit.TEXT_SOFT, 0.7), 1.6, 5.0, 4.0); Gfx.arrow_head(c, gp + Vector2(0, gl), Vector2(0, 1), Color(Kit.TEXT_SOFT, 0.8), uw * 1.4)
-	if not small: c.draw_string(Fonts.regular, gp + Vector2(8.0, gl * 0.55), "gravity", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.TEXT_SOFT)
+	if not small: c.draw_string(Gfx.serif_italic(), gp + Vector2(8.0, gl * 0.55), "gravity", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.TEXT_SOFT)
 	# the numbers
 	var rr := Rect2(r.position.x + left_w + 14.0, r.position.y + 4.0, r.size.x - left_w - 14.0, r.size.y - strip_h - 8.0)
 	var ban := _banner(c, t, rr)
@@ -372,11 +370,19 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	if not beats.is_empty(): tms = tn - beats[beats.size() - 1]
 	elif d.has("heart_phase") or d.has("beat"): tms = rv(d, "heart_phase", rv(d, "beat")) * 60000.0 / maxf(hr, 20.0)
 	if tms > 2500.0: tms = -1.0
-	var hw := r.size.x * (0.30 if not small else 0.20)
-	var hbox := Rect2(r.position.x, r.position.y + 12.0, hw, r.size.y - strip_h - 16.0)   # a margin above: the vena cava and carotid stub must not touch the plate's caption
+	var hw := r.size.x * (0.38 if not small else 0.20)
+	var lm := hw * 0.24 if not small else 0.0   # a margin at the left for the lettering
+	var hbox := Rect2(r.position.x + lm, r.position.y + 12.0, hw - lm, r.size.y - strip_h - 16.0)   # a margin above: the vena cava and carotid stub must not touch the plate's caption
 	var st := {"tms": tms, "t": t.t_ms * 0.001}
 	if d.has("NE") or d.has("ACh"): st["symp"] = clampf(rv(d, "NE"), 0.0, 1.0); st["vagus"] = clampf(rv(d, "ACh"), 0.0, 1.0)
-	Anatomy.heart(c, hbox, st)
+	var hres := Anatomy.heart(c, hbox, st)
+	if not small and lm > 40.0:   # the plate's lettering: the two nodes and the two nerves
+		var lx := r.position.x + lm - 2.0; var hs: float = hres["scale"]
+		Anatomy.label(c, hres["sa"], Vector2(lx, (hres["sa"] as Vector2).y + hs * 0.10), "SA node", Kit.TEXT, true)
+		Anatomy.label(c, hres["av"], Vector2(lx, (hres["av"] as Vector2).y + hs * 0.16), "AV node", Kit.TEXT, true)
+		if st.has("symp"):
+			Anatomy.label(c, hres["vagus_in"], Vector2(lx, (hres["vagus_in"] as Vector2).y - 2.0), "vagus", Anatomy.para(), true)
+			Anatomy.label(c, (hres["symp_in"] as Vector2) + Vector2(hs * 0.02, hs * 0.30), Vector2(lx, (hres["symp_in"] as Vector2).y + hs * 0.62), "symp. n.", Anatomy.symp(), true)
 	# the numbers: rate, pressure, stroke volume
 	var x := r.position.x + hw + 14.0; var w := r.end.x - x; var y := r.position.y + 4.0
 	var tiles := []
@@ -384,7 +390,7 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	var mapv := first(d, ["map_mmHg", "map_mmhg"], -1.0)
 	if d.has("sys_mmHg") and d.has("dia_mmHg"): tiles.append(["pressure (mmHg)", "%s/%s" % [_n(rv(d, "sys_mmHg")), _n(rv(d, "dia_mmHg"))], Kit.TEXT_SOFT])
 	elif mapv >= 0.0: tiles.append(["mean pressure (mmHg)", _n(mapv), Kit.TEXT_SOFT])
-	if d.has("stroke_ml"): tiles.append(["stroke volume (mL)", _n(rv(d, "stroke_ml")), Kit.TEXT_SOFT])
+	if d.has("stroke_ml"): tiles.append(["stroke vol. (mL)", _n(rv(d, "stroke_ml")), Kit.TEXT_SOFT])
 	if small and tiles.size() > 2: tiles.resize(2)
 	y += _banner(c, t, Rect2(x, y, w, 20.0)) if not small else 0.0
 	var th := _tile_h(26 if small else 30); var gap := 6.0
@@ -431,10 +437,15 @@ static func _lungs(c: Control, t: Telemetry, r: Rect2) -> void:
 	if not d.has("volume"): _empty(c, r, "Waiting for volume in the task's readouts."); return
 	var vol := clampf(rv(d, "volume"), 0.0, 1.0); var small := r.size.y < 150.0
 	var strip_h := 0.0 if small else 30.0
-	var lw := r.size.x * (0.36 if not small else 0.24)
+	var lw := r.size.x * (0.38 if not small else 0.24)
 	var lbox := Rect2(r.position.x, r.position.y + 2.0, lw, r.size.y - strip_h - 4.0)
 	var drive := clampf(rv(d, "phrenic_drive") / maxf(hmax(t, "phrenic_drive", 1.0), 1.0), 0.0, 1.0) if d.has("phrenic_drive") else (1.0 if rv(d, "inspiring") > 0.5 else 0.0)
-	Anatomy.lungs(c, lbox, {"vol": vol, "t": t.t_ms * 0.001, "phrenic": drive})
+	var lres := Anatomy.lungs(c, lbox, {"vol": vol, "t": t.t_ms * 0.001, "phrenic": drive})
+	if not small:
+		var ls: float = lres["scale"]
+		Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(0, ls * 0.12), (lres["trachea_top"] as Vector2) + Vector2(ls * 0.26, ls * 0.02), "trachea")
+		Anatomy.label(c, (lres["dome"] as Vector2) + Vector2(0, ls * 0.02), (lres["dome"] as Vector2) + Vector2(ls * 0.03, ls * 0.085), "diaphragm")
+		Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.052, ls * 0.2), (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.26, ls * 0.04), "phrenic n.", Gfx.VIOLET, true)
 	var x := r.position.x + lw + 14.0; var wd := r.end.x - x; var y := r.position.y + 4.0
 	y += _banner(c, t, Rect2(x, y, wd, 20.0)) if not small else 0.0
 	var th := _tile_h(26 if small else 30)
@@ -501,13 +512,8 @@ static func _eye(c: Control, t: Telemetry, r: Rect2) -> void:
 	if not small:   # callouts on the two muscles
 		var s1: Vector2 = res["sphincter"]; var s2: Vector2 = res["dilator"]
 		var p1 := Vector2(ec.x + ew * 0.45, ec.y - ew * 0.86); var p2 := Vector2(ec.x + ew * 0.45, minf(ec.y + ew * 0.70, area.end.y - float(fz) * 2.0 - 6.0))
-		c.draw_line(s1, p1, Color(Anatomy.para(), 0.7), 1.3, true); c.draw_circle(s1, 3.0, Anatomy.para())   # the parasympathetic colour: a muscle, not an inhibitory cell
-		c.draw_line(s2, p2, Color(Kit.exc(), 0.7), 1.3, true); c.draw_circle(s2, 3.0, Kit.exc())
-		var cw := maxf(area.end.x - p1.x - 8.0, 20.0)   # the call-outs stay in the eye's own panel, never under the banner and value
-		c.draw_string(Fonts.bold, p1 + Vector2(4, 0), "sphincter", HORIZONTAL_ALIGNMENT_LEFT, cw, fz, Color(Anatomy.para(), 1.0).darkened(0.25))
-		c.draw_string(Fonts.regular, p1 + Vector2(4, float(fz) + 2.0), Kit.fit_words(Fonts.regular, "parasympathetic", cw, fz), HORIZONTAL_ALIGNMENT_LEFT, cw, fz, Kit.TEXT_SOFT)
-		c.draw_string(Fonts.bold, p2 + Vector2(4, float(fz) * 0.8), "dilator", HORIZONTAL_ALIGNMENT_LEFT, cw, fz, Kit.exc())
-		c.draw_string(Fonts.regular, p2 + Vector2(4, float(fz) * 1.8 + 2.0), Kit.fit_words(Fonts.regular, "sympathetic", cw, fz), HORIZONTAL_ALIGNMENT_LEFT, cw, fz, Kit.TEXT_SOFT)
+		Anatomy.label(c, s1, p1, "sphincter (parasympathetic)" if area.end.x - p1.x > 190.0 else "sphincter", Anatomy.para())
+		Anatomy.label(c, s2, p2 + Vector2(0, float(fz) * 0.6), "dilator (sympathetic)" if area.end.x - p2.x > 160.0 else "dilator", Kit.exc())
 	var rr := Rect2(r.position.x + area.size.x + 10.0, r.position.y + 4.0, r.size.x - area.size.x - 10.0, r.size.y - strip_h - 8.0)
 	var ban := _banner(c, t, rr); var big := Kit.fs(32 if not small else 26)
 	var y0 := rr.position.y + ban + float(big) * 0.95
@@ -541,11 +547,11 @@ static func _gut(c: Control, t: Telemetry, r: Rect2) -> void:
 	var res := Anatomy.gut(c, area, {"seg": seg, "ex": ex, "inh": inh, "bolus": rv(d, "bolus"), "t": t.t_ms * 0.001, "labels": not small})
 	var R: float = res["R"]; var x0: float = res["x0"]; var x1: float = res["x1"]
 	if not small:
-		var ly := area.position.y + float(fz) + 2.0
-		c.draw_string(Fonts.regular, Vector2(x0 - R * 0.8, ly), "mouth end", HORIZONTAL_ALIGNMENT_LEFT, 120.0, fz, Kit.TEXT_SOFT)
-		c.draw_string(Fonts.regular, Vector2(x1 - 140.0 + R * 0.8, ly), "far end", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, fz, Kit.TEXT_SOFT)
+		var ly := maxf(area.position.y + float(fz), float(res["cy"]) - R * 1.75)
+		c.draw_string(Gfx.serif_italic(), Vector2(x0 - R * 0.8, ly), "oral end", HORIZONTAL_ALIGNMENT_LEFT, 120.0, fz, Kit.TEXT_SOFT)
+		c.draw_string(Gfx.serif_italic(), Vector2(x1 - 140.0 + R * 0.8, ly), "anal end", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, fz, Kit.TEXT_SOFT)
 		var lx := area.position.x + 12.0; var lyy := area.end.y + leg_h - 2.0
-		c.draw_line(Vector2(lx, lyy - 4.0), Vector2(lx + 20.0, lyy - 4.0), Kit.exc(), 3.0, true); c.draw_string(Fonts.regular, Vector2(lx + 26.0, lyy), "ACh: circular muscle contracts", HORIZONTAL_ALIGNMENT_LEFT, 240.0, fz, Kit.TEXT_SOFT)
+		c.draw_line(Vector2(lx, lyy - 4.0), Vector2(lx + 20.0, lyy - 4.0), Kit.exc(), 3.0, true); c.draw_string(Fonts.regular, Vector2(lx + 26.0, lyy), "ACh: the band contracts", HORIZONTAL_ALIGNMENT_LEFT, 240.0, fz, Kit.TEXT_SOFT)
 		c.draw_line(Vector2(lx + 270.0, lyy - 4.0), Vector2(lx + 290.0, lyy - 4.0), Kit.inh(), 3.0, true); c.draw_string(Fonts.regular, Vector2(lx + 296.0, lyy), "NO: it relaxes", HORIZONTAL_ALIGNMENT_LEFT, 200.0, fz, Kit.TEXT_SOFT)
 	if strip_h > 0.0:
 		var extra := [["bolus", "%d%% along" % int(roundf(100.0 * rv(d, "bolus")))]]
