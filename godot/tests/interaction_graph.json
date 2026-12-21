@@ -502,7 +502,9 @@
     "BtnConnect",
     "BtnExcitatory",
     "BtnUndo",
-    "BtnRedo"
+    "BtnRedo",
+    "FoldRaster",
+    "FoldTraces"
    ],
    "abstract": true,
    "back": {

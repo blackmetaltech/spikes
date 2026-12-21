@@ -52,7 +52,7 @@ func _draw() -> void:
 			draw_rect(er, Color("#FBF7EE")); draw_rect(er, Color(Kit.INK, 0.45), false, 1.0)
 			draw_string(Gfx.mono(), Vector2(er.end.x + 8, ey + ebh * 0.5 + float(fz) * 0.35), "–", HORIZONTAL_ALIGNMENT_RIGHT, 52, fz, Kit.TEXT_SOFT)
 		return
-	var unit := ("rate" if not tele.rate_units.is_empty() else "Hz") + ((", whole run" if tele.finished and _any_run_mean() else ", last 0.5 s") if size.x > 420.0 else "")
+	var unit := ("rate" if not tele.rate_units.is_empty() else "Hz") + ((", whole run" if tele.finished and _any_run_mean() else "") if size.x > 420.0 else "")
 	if not mods.is_empty(): unit = "   ".join(mods.map(func(m): return "%s %.2f" % [str(m), tele.modulator_level(str(m))])) + "     " + ("rate" if not tele.rate_units.is_empty() else "Hz")
 	draw_string(Gfx.mono(), Vector2(170, 20), unit, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 184.0, fz, Kit.TEXT_SOFT)
 	var r := 0; var nc := cols_for(rows()); var per := rows_in_col(rows()); var colw := (size.x - 14.0) / float(nc)

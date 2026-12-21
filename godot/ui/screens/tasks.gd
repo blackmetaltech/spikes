@@ -20,6 +20,7 @@ var detail_scroll: ScrollContainer
 var tab_btns := {}
 var mode_step: Kit.Stepper
 var _brief_full := false   # the brief's More expander on the detail card
+var _card_art: Control       # the specimen at the foot of the level card (shown while the details are closed)
 
 func default_focus() -> Control: return first if first != null else back_btn
 
@@ -52,6 +53,10 @@ func build() -> void:
 	var mp := Kit.ink_card(Kit.PANEL, 0); mp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mp.size_flags_stretch_ratio = 2.3; mp.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(mp)
 	map = MapCanvas.new(); map.screen = self; map.size_flags_vertical = Control.SIZE_EXPAND_FILL; map.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mp.add_child(map)
 	var dp := Kit.panel(Kit.PANEL, int(20 * f) if not phone else 10); dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dp.size_flags_stretch_ratio = 1.0; dp.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(dp)
+	if not phone:
+		var art := Control.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE; art.clip_contents = true; dp.add_child(art)
+		_card_art = Kit.MarginCell.new().setup("pyramidal", 11, Color("#6B5A4A"), ""); _card_art.faint = 0.55
+		_card_art.anchor_left = 0.18; _card_art.anchor_right = 1.0; _card_art.anchor_top = 0.50; _card_art.anchor_bottom = 1.0; art.add_child(_card_art)
 	detail_scroll = ScrollContainer.new(); detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; dp.add_child(detail_scroll)
 	detail_box = VBoxContainer.new(); Kit.ident(detail_box, "DetailBox"); detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; detail_box.add_theme_constant_override("separation", int(10 * f) if not phone else 6); detail_scroll.add_child(detail_box)
 	_show_chapter(chapter)
@@ -235,6 +240,7 @@ func _star_tiers(par: int, diagnosis := false, tid := "") -> Array:
 	return [[t1, 1], [t2, 2], [t3, 3]]
 
 func _fill_detail() -> void:
+	if _card_art != null and is_instance_valid(_card_art): _card_art.visible = not _brief_full
 	for c in detail_box.get_children():
 		detail_box.remove_child(c); c.queue_free()
 	var f := f(); var phone := Layout.phone
@@ -294,7 +300,10 @@ func _fill_detail() -> void:
 			nd.append(str(n2["title"]) if same else "%s (from %s)" % [str(n2["title"]), str(n2["level_title"])])
 		_chips_row("NEEDS", nd, Kit.RED, f, phone)
 	var mb := Kit.btn("Hide the details" if _brief_full else "Show the details", func(): _brief_full = not _brief_full; _fill_detail(), "quiet", 18); Kit.ident(mb, "BtnMoreEllipsis"); mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; detail_box.add_child(mb)
-	if not _brief_full: return
+	if not _brief_full:
+		var ideas := (node["concepts_new"] as Array).map(func(c): return Campaign.concept_short(str(c)))
+		if not ideas.is_empty() and not phone: detail_box.add_child(Kit.italic("New idea: " + ", ".join(ideas) + ".", int(18 * f), Kit.TEXT_SOFT, true))
+		return
 	detail_box.add_child(Kit.hsep())
 	if is_var:
 		detail_box.add_child(Kit.label("A challenge variant of %s. It never gates the spine." % str(info["title"]), small, Kit.TEXT_SOFT, true))

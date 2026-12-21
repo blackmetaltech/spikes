@@ -537,7 +537,14 @@ class SeriesPanel extends Control:
 		Kit.draw_plate(self, Rect2(Vector2.ZERO, size - Vector2(Kit.SHADOW, Kit.SHADOW)))
 		Kit.draw_fig(self, Vector2(18, 32), 1, _title(), size.x - 44, "", 19)
 		if message != "" or data.is_empty():
-			draw_multiline_string(f, Vector2(16, 64), message if message != "" else "computing...", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(18), -1, Kit.TEXT_SOFT); return
+			var msg := message if message != "" else "computing..."
+			if msg.begins_with("Press “Record”") and size.x > 520.0 and size.y > 300.0:   # nothing recorded yet: the one thing to do, large, and what it does under it
+				var rest := msg.trim_prefix("Press “Record”: ").trim_prefix("Press “Record”")
+				draw_string(Fonts.italic, Vector2(0, size.y * 0.40), "Press Record.", HORIZONTAL_ALIGNMENT_CENTER, size.x, Kit.fs(34), Kit.TEXT)
+				var mw := minf(size.x - 120.0, 640.0)
+				draw_multiline_string(f, Vector2((size.x - mw) * 0.5, size.y * 0.40 + float(Kit.fs(18)) * 2.0), rest.substr(0, 1).to_upper() + rest.substr(1), HORIZONTAL_ALIGNMENT_CENTER, mw, Kit.fs(18), -1, Kit.TEXT_SOFT)
+			else: draw_multiline_string(f, Vector2(16, 64), msg, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(18), -1, Kit.TEXT_SOFT)
+			return
 		match kind:
 			"m4": _draw_m4(f, fb, fz)
 			"hrv": _draw_hrv(f, fb, fz)
@@ -558,11 +565,14 @@ class SeriesPanel extends Control:
 		cl.sort_custom(func(a, b): return absf(float(a["z"])) > absf(float(b["z"])))
 		var g := "populations" if int(extra.get("level", 0)) == 0 else "neurons"
 		draw_string(f, Vector2(16, 52), "%s graph: %d nodes, %d edges, %d nulls, swaps accepted %.0f%%. %d of 199 classes present; the ten strongest:" % [g, int(data.get("nodes", 0)), int(data.get("edges", 0)), int(data.get("null_samples", 0)), float(data.get("swap_acceptance", 0.0)) * 100.0, (data.get("classes", []) as Array).size()], HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT)
-		var y := 84.0; var cols := [16.0, size.x * 0.22, size.x * 0.40, size.x * 0.58, size.x * 0.76]
-		for i in 5: draw_string(f, Vector2(cols[i], y), ["class", "edges / mutual", "count", "null mean", "z"][i], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.2, fz, Kit.TEXT_SOFT)
-		y += 8.0
+		var y := 96.0; var cols := [16.0, size.x * 0.22, size.x * 0.40, size.x * 0.58, size.x * 0.76]
+		for i in 5: draw_string(Gfx.serif_italic(), Vector2(cols[i], y), ["class", "edges / mutual", "count", "null mean", "z"][i], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.2, fz, Kit.TEXT_SOFT)
+		y += 10.0; draw_line(Vector2(12, y), Vector2(size.x - 18, y), Color(Kit.INK, 0.8), 1.5)
+		if size.x > 700.0: fz = Kit.fs(17)
+		var rh := 34.0 if size.x > 700.0 else 26.0
 		for c in cl.slice(0, 10):
-			y += 26.0; var sig := bool(c.get("significant", false))
+			y += rh; draw_line(Vector2(12, y + rh * 0.32), Vector2(size.x - 18, y + rh * 0.32), Color(Kit.LINE, 0.7), 1.0)
+			var sig := bool(c.get("significant", false))
 			var z := float(c["z"]); var col: Color = (Kit.exc() if z > 0.0 else Color("#4F5C66")) if sig else Kit.TEXT
 			draw_string(f, Vector2(cols[0], y), "#%d (id %d)" % [int(c["index"]), int(c["id"])], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.2, fz, Kit.TEXT)
 			draw_string(f, Vector2(cols[1], y), "%d / %d" % [int(c["edges"]), int(c["mutual_pairs"])], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.17, fz, Kit.TEXT)

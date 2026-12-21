@@ -624,8 +624,8 @@ static func gut(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 	var al := float(st.get("alpha", 1.0)); var n := 8
 	var seg: Array = st.get("seg", []); var ex: Array = st.get("ex", []); var inh: Array = st.get("inh", [])
 	var bolus := clampf(float(st.get("bolus", 0.0)), 0.0, 1.0)
-	var R := minf(r.size.y * 0.27, r.size.x / float(n) * 0.78)
-	var x0 := r.position.x + R * 0.9; var x1 := r.end.x - R * 0.9; var cy := r.get_center().y - R * 0.25
+	var R := minf(r.size.y * 0.22, r.size.x / float(n) * 0.78)
+	var x0 := r.position.x + R * 0.9; var x1 := r.end.x - R * 0.9; var cy := r.get_center().y - R * 0.05
 	var sway := R * 0.35
 	var N := 96; var top := PackedVector2Array(); var bot := PackedVector2Array(); var mid := PackedVector2Array(); var radii := []
 	var bx := x0 + (x1 - x0) * bolus

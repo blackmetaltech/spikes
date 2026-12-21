@@ -533,11 +533,11 @@ func _ensure_ui() -> void:
 	_lbl_text = Kit.label("", int(22 * f) if not phone else 15, Kit.TEXT, true); v.add_child(_lbl_text)
 	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 4); v.add_child(row)
 	var bs := 18 if not phone else 14
-	_btn_back = _mk("Back a step", _back, "panel", bs, "TutBack"); row.add_child(_btn_back)
-	_btn_do = _mk("Do it for me", _do, "ghost", bs, "TutDo"); row.add_child(_btn_do)
+	_btn_back = _mk("Back a step", _back, "quiet", bs, "TutBack"); row.add_child(_btn_back)
+	_btn_do = _mk("Do it for me", _do, "line", bs, "TutDo"); row.add_child(_btn_do)
 	_btn_next = _mk("Next", _next, "amber", bs, "TutNext"); row.add_child(_btn_next)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(sp)
-	_btn_skip = _mk("Skip tutorial", func(): _finish("skipped", true), "panel", bs, "TutSkip"); row.add_child(_btn_skip)
+	_btn_skip = _mk("Skip tutorial", func(): _finish("skipped", true), "quiet", bs, "TutSkip"); row.add_child(_btn_skip)
 	add_child(_banner); _banner.visible = false; _banner.z_index = 70   # above the lab's toasts (z 61)
 	if tip_task != "": _build_tip()
 	_refresh_text()
@@ -693,7 +693,7 @@ func show_picker() -> void:
 		"researcher": "No how-to and no hints. To pass, all five test runs must pass. The noise is realistic."}
 	for m in Progress.MODES:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 14); v.add_child(row)
-		var b := _mk(Progress.MODE_NAMES[m], func(): _pick(m), "amber" if m == Progress.mode() else "panel", int(24 * f) if not phone else 16, "Mode_" + m)
+		var b := _mk(Progress.MODE_NAMES[m], func(): _pick(m), "amber" if m == Progress.mode() else "line", int(24 * f) if not phone else 16, "Mode_" + m)
 		b.custom_minimum_size.x = 190.0 * f if not phone else 110.0; row.add_child(b)
 		var l := Kit.label(lines[m], int(19 * f) if not phone else 13, Kit.TEXT, true); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; l.custom_minimum_size.x = wide - (270.0 * f if not phone else 160.0); row.add_child(l)
 	add_child(_picker); _picker.z_index = 6

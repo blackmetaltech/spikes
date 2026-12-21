@@ -547,7 +547,7 @@ static func _gut(c: Control, t: Telemetry, r: Rect2) -> void:
 	var res := Anatomy.gut(c, area, {"seg": seg, "ex": ex, "inh": inh, "bolus": rv(d, "bolus"), "t": t.t_ms * 0.001, "labels": not small})
 	var R: float = res["R"]; var x0: float = res["x0"]; var x1: float = res["x1"]
 	if not small:
-		var ly := maxf(area.position.y + float(fz), float(res["cy"]) - R * 1.75)
+		var ly := area.position.y + float(fz) - 3.0
 		c.draw_string(Gfx.serif_italic(), Vector2(x0 - R * 0.8, ly), "oral end", HORIZONTAL_ALIGNMENT_LEFT, 120.0, fz, Kit.TEXT_SOFT)
 		c.draw_string(Gfx.serif_italic(), Vector2(x1 - 140.0 + R * 0.8, ly), "anal end", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, fz, Kit.TEXT_SOFT)
 		var lx := area.position.x + 12.0; var lyy := area.end.y + leg_h - 2.0

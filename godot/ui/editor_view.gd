@@ -1065,7 +1065,7 @@ func _draw() -> void:
 				for rc3 in ls: draw_dashed_line(Vector2(rc3.end.x + 6.0, rc3.get_center().y), gc - Vector2(gr + 6.0, 0), pen, 1.5, 7.0, true)
 				for rc4 in rs: draw_dashed_line(gc + Vector2(gr + 6.0, 0), Vector2(rc4.position.x - 6.0, rc4.get_center().y), pen, 1.5, 7.0, true)
 				var rng := RandomNumberGenerator.new(); rng.seed = 11
-				Kit.Cajal.draw(self, Kit.Cajal.pyramidal(rng, Vector2.ZERO, 0.13, false), Kit.TEXT_SOFT, 0.5, gc + Vector2(0, 5.0), 1.0)
+				Kit.Cajal.draw(self, Kit.Cajal.pyramidal(rng, Vector2.ZERO, gr / 30.0 * 0.075, false), Kit.TEXT_SOFT, 0.55, gc + Vector2(0, gr * 0.28), 1.0)
 				draw_arc(gc, gr, 0.0, TAU, 40, pen, 1.5, true)
 
 ## Is the selection / hover `h` the link drawn by geometry edge `e`?

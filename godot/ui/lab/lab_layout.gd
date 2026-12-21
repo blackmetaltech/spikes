@@ -111,6 +111,20 @@ func build() -> void:
 	var n_rates := maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2)
 	if body_view and not phone: lab.raster.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 70.0; lab.traces.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 100.0   # the scopes give way to the body view and its timeline
 	lab.gauges = GaugeView.new(); lab.gauges.custom_minimum_size = Vector2(0, GaugeView.min_height(n_rates)); scopes.add_child(lab.gauges)
+	# The two recordings can be put away (one line each). A level with an organ to watch opens with them put away, so the body, its timeline and the score have the column;
+	# the first chapter (and the tutorial in it) keeps them open. What the player chooses is kept for the session.
+	_scopes_box = scopes
+	var organ := body_view and tid != "" and Campaign.chapter_of(tid) != "invertebrates" and not lab._is_dx()
+	for fk in [["raster", lab.raster, "FoldRaster"], ["traces", lab.traces, "FoldTraces"]]:
+		var view: Control = fk[1]; var key := str(fk[0])
+		var fb := Button.new(); fb.flat = true; fb.focus_mode = Control.FOCUS_NONE; Kit.ident(fb, str(fk[2])); fb.set_anchors_preset(Control.PRESET_TOP_WIDE); fb.offset_bottom = 30.0
+		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; fb.tooltip_text = "Show or put away this recording."
+		for sn in ["normal", "hover", "pressed", "focus"]: fb.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
+		fb.pressed.connect(func(): GameAudio.event("click"); _fold_user[key] = not bool(view.get("folded")); view.call("set_folded", _fold_user[key]); _fold_sync())
+		view.add_child(fb)
+		if not phone: view.call("set_folded", bool(_fold_user.get(key, organ)))
+		else: fb.visible = false   # a phone has the recordings on their own tab
+	_fold_sync()
 	if tid != "" and not (info.get("modulators", []) as Array).is_empty() and ModDials.available():   # task-driven neuromodulators: read-only gauges
 		if Kit.vh >= 900.0 or phone: lab.mod_dials = ModDials.new().setup(func(): return lab.tele, info["modulators"], false, tid); scopes.add_child(lab.mod_dials)
 		else: lab.gauges.mods = info["modulators"]   # a short window (1366x768, Large text): the levels ride on the motor-output header instead of their own panel
@@ -123,6 +137,15 @@ func build() -> void:
 	lab.celebration.open_notebook = func(): lab.app.show_screen("notebook")   # Back on the notebook returns to this lab (main.gd origin), circuit kept (lab_keep)
 	lab.celebration.blocked = func() -> bool: return lab._overlay != null and is_instance_valid(lab._overlay)
 	lab.add_child(ov)
+
+static var _fold_user := {}   # "raster" / "traces" -> put away, as the player last set it
+var _scopes_box: BoxContainer
+## The scopes column takes room only while a recording is open; with both put away the world column (body view, timeline, score) has it.
+func _fold_sync() -> void:
+	if _scopes_box == null or lab.raster == null or lab.traces == null: return
+	var all_away := bool(lab.raster.get("folded")) and bool(lab.traces.get("folded"))
+	_scopes_box.size_flags_vertical = Control.SIZE_FILL if all_away else Control.SIZE_EXPAND_FILL
+	_scopes_box.queue_sort()
 
 ## The hard offset shadow of every instrument card in a column, drawn by the column behind its cards (the instruments clip their own drawing).
 const CARD_SHADOW := 4.0
