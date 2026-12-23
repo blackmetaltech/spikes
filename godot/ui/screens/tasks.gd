@@ -270,6 +270,7 @@ func _fill_detail() -> void:
 	var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 10); detail_box.add_child(line)
 	var facts := "%d s run" % int(round(float(info["duration_ms"]) / 1000.0))
 	if not bool(node["spine"]): facts += "  ·  optional"
+	if str(info["view"]) != "polyline" and not phone: facts += "  ·  %s view" % str(info["view"])   # what the level is watched through (a phone's card has no room: it is in the details)
 	line.add_child(Kit.label(facts + "  ·", small, Kit.TEXT_SOFT))
 	var stl := Kit.label(status, small, scol); stl.label_settings = Kit.ls(small, scol, true); stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; line.add_child(stl)
 	if not is_var:
