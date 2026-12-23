@@ -34,6 +34,44 @@ func rows() -> int: return maxi(1, tele.rates.size() if tele != null else 1)
 static func cols_for(n: int) -> int: return 2 if n > 3 and Kit.vh < 900.0 and not Layout.phone else 1
 ## The rows one column holds.
 ## The panel's minimum height for n channels: header, then a row each (a short window sets them in columns).
+## Numbered channels of one stem (ach0..ach7) are one pool: [[stem, [names]], ...] when every channel belongs to a pool of four or more, else [].
+static func pools_of(names: Array) -> Array:
+	var order := []; var by := {}
+	for nm in names:
+		var stem := str(nm).rstrip("0123456789")
+		if stem == str(nm) or stem == "": return []
+		if not by.has(stem): by[stem] = []; order.append(stem)
+		(by[stem] as Array).append(str(nm))
+	for st in order:
+		if (by[st] as Array).size() < 4: return []
+	return order.map(func(st): return [st, by[st]])
+
+static func height_for(names: Array) -> float:
+	var g := pools_of(names)
+	return min_height(maxi(1, names.size())) if g.is_empty() or Layout.phone else 34.0 + float(Kit.fs(14)) + 6.0 + (46.0 if Kit.vh >= 900.0 else 34.0) * float(g.size())
+
+## One strip per pool: a small upright bar for each member in order along the body, the pool's highest rate at the right, the member numbers once at the foot.
+func _draw_pools(g: Array, fz: int) -> void:
+	var foot := float(fz) + 6.0; var top := 32.0; var ph := (size.y - top - foot) / float(g.size())
+	var x0 := 14.0 + float(fz) * 4.6; var x1 := size.x - 70.0
+	for k in g.size():
+		var names: Array = g[k][1]; var y0 := top + ph * float(k); var bot := y0 + ph - 5.0; var bh := ph - 9.0
+		var vals := []; var mx := 40.0; var seen := false
+		for nm in names:
+			var dv := tele.display(nm) if tele != null and tele.sim != null else NAN
+			if tele != null and tele.finished and tele.out_mask.has(nm) and not tele.rate_units.has(nm) and not _has_readout(nm): dv = _run_mean(nm)
+			vals.append(dv)
+			if not is_nan(dv): seen = true; mx = maxf(mx, dv * 1.15)
+		draw_string(Gfx.serif_italic(), Vector2(14, bot - bh * 0.5 + float(fz) * 0.35), str(g[k][0]), HORIZONTAL_ALIGNMENT_LEFT, float(fz) * 4.4, fz, Kit.TEXT)
+		draw_line(Vector2(x0, bot), Vector2(x1, bot), Color(Kit.INK, 0.7), 1.0)
+		var cw := (x1 - x0) / float(names.size()); var hi := 0.0
+		for i in names.size():
+			var v := 0.0 if is_nan(vals[i]) else float(vals[i]); hi = maxf(hi, v)
+			var h := bh * clampf(v / mx, 0.0, 1.0)
+			if h >= 1.0: Gfx.ink_bar(self, Rect2(x0 + cw * float(i) + cw * 0.18, bot - h, cw * 0.64, h), Kit.MOTOR)
+			if k == g.size() - 1: draw_string(Gfx.mono(), Vector2(x0 + cw * float(i), size.y - 7.0), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, cw, fz, Kit.TEXT_SOFT)
+		draw_string(Gfx.mono(), Vector2(x1 + 8.0, bot - bh * 0.5 + float(fz) * 0.35), ("%d" % int(roundf(hi))) if seen else "–", HORIZONTAL_ALIGNMENT_RIGHT, 52, fz, Kit.TEXT)
+
 static func min_height(n: int) -> float: return (40.0 + 30.0 * n) if Kit.vh >= 900.0 else (32.0 + 24.0 * rows_in_col(n))
 static func rows_in_col(n: int) -> int: return maxi(1, ceili(float(n) / float(cols_for(n))))
 
@@ -41,6 +79,11 @@ func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular
 	Gfx.card(self, size)
 	Kit.draw_fig(self, Vector2(14, 21), 5, "Motor output", 260.0, "", 16)
+	var chans: Array = tele.rates.keys() if tele != null and tele.sim != null else ((Campaign.info(str(tele.task.id())).get("motors", []) as Array) if tele != null and tele.task != null else [])
+	var pools := pools_of(chans)
+	if not pools.is_empty() and not Layout.phone:
+		draw_string(Gfx.mono(), Vector2(170, 20), "Hz, highest", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 184.0, fz, Kit.TEXT_SOFT)
+		_draw_pools(pools, fz); return
 	if tele == null or tele.sim == null:   # nothing built yet: the level's motor channels as empty rails
 		var names: Array = (Campaign.info(str(tele.task.id())).get("motors", []) as Array) if tele != null and tele.task != null else []
 		var ebh := minf(18.0, (size.y - 34.0) / float(maxi(names.size(), 1)) - 6.0); var elw := float(fz) * 9.0

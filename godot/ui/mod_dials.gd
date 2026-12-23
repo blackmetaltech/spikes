@@ -28,6 +28,7 @@ func setup(tele_getter: Callable, names: Array, can_edit: bool, task_id := "") -
 		var val := Kit.label("0.00", 17, Kit.TEXT); h.add_child(val); _val[n] = val
 		var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.01; s.value = 0.0; s.editable = can_edit; s.focus_mode = Kit.focus_mode()
 		s.custom_minimum_size = Vector2(0, maxf(30.0, Layout.tap())); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(s); _sl[n] = s
+		if not can_edit: s.add_theme_icon_override("grabber_disabled", Kit._dot(12, col, col, 0)); s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		s.value_changed.connect(func(x): val.text = "%.2f" % x)
 	return self
 

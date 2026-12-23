@@ -421,6 +421,7 @@ func _compute_energy() -> void:
 	if n == 0 or t_ms < 200.0:
 		panel.message = "Run the circuit for a few seconds in the lab (or press “Record” in another tab), then come back: the energy bill is measured from the spikes it produced."; panel.queue_redraw(); return
 	var hz := Progress.energy_hz(spikes, n, t_ms)
+	panel.extra = {"kinds": Circuits.kinds(circuit)}   # which populations inhibit: their bars are blue, as everywhere else
 	panel.data = {"hz": hz, "budget": Progress.energy_budget(task_id), "neurons": n, "par": Progress.budget(task_id), "t_ms": t_ms, "spikes": spikes,
 		"has_task": task_id != "", "clause": Progress.energy_clause(task_id) > 0.0, "per_pop": per_pop, "src": src, "gap": Progress.star3_gap(task_id, n, hz)}
 	panel.queue_redraw()
@@ -555,8 +556,9 @@ class SeriesPanel extends Control:
 	func _rows(rows: Array, y0: float, f: Font, fb: Font) -> float:
 		var y := y0
 		for kv in rows:
-			draw_string(f, Vector2(16, y), str(kv[0]), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62, Kit.fs(17), Kit.TEXT_SOFT)
-			draw_string(Fonts.mono_med, Vector2(size.x - 176, y), str(kv[1]), HORIZONTAL_ALIGNMENT_RIGHT, 160, Kit.fs(17), Kit.TEXT); y += 28.0
+			draw_string(f, Vector2(16, y), str(kv[0]), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.42, Kit.fs(17), Kit.TEXT_SOFT)
+			var vz := Kit.fit_size(Fonts.mono_med, str(kv[1]), size.x * 0.54 - 16.0, 17, 14)   # the value has over half the row: it was cut mid-word at 160 px
+			draw_string(Fonts.mono_med, Vector2(size.x * 0.46, y), str(kv[1]), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.54 - 16.0, vz, Kit.TEXT); y += 28.0
 		return y
 	func _note(txt: String, y: float, f: Font, fz: int, col := Kit.TEXT_SOFT) -> void:
 		draw_multiline_string(f, Vector2(16, y), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, -1, col)
@@ -686,14 +688,14 @@ class SeriesPanel extends Control:
 		var y := _rows([["measured over", "%.0f s, %s" % [float(d["t_ms"]) * 0.001, str(d.get("src", ""))]], ["neurons / spikes", "%d / %d" % [int(d["neurons"]), int(d["spikes"])]],
 			["mean rate per neuron", "%.1f spikes/s" % hz], ["energy ceiling (challenge)" if bool(d.get("clause", false)) else "reference ceiling", "%.0f spikes/s" % bud], ["ATP (network)", atp]], 60.0, f, fb)
 		var r := Rect2(16, y + 6.0, size.x - 32.0, 22.0); var mx := maxf(hz, bud) * 1.15
-		draw_rect(r, Color(Kit.LINE, 0.5)); draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(hz / mx, 0.0, 1.0), r.size.y)), Color(Kit.exc() if ok else Kit.RED, 0.9))
+		draw_rect(r, Color("#FBF7EE")); Gfx.ink_bar(self, Rect2(r.position, Vector2(r.size.x * clampf(hz / mx, 0.0, 1.0), r.size.y)), Kit.TEXT_SOFT if ok else Kit.RED); draw_rect(r, Color(Kit.INK, 0.6), false, 1.0)
 		var bx := r.position.x + r.size.x * bud / mx; draw_line(Vector2(bx, r.position.y - 4.0), Vector2(bx, r.end.y + 4.0), Kit.TEXT, 2.0)
 		y = r.end.y + 34.0
 		if bool(d["has_task"]):
 			var gap := str(d.get("gap", ""))
-			draw_string(fb, Vector2(16, y), _energy_line(ok, bool(d.get("clause", false))), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(17), Kit.exc() if ok else Kit.RED); y += 28.0
+			draw_string(fb, Vector2(16, y), _energy_line(ok, bool(d.get("clause", false))), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(17), Kit.legible(Kit.success()) if ok else Kit.RED); y += 28.0
 			if gap != "": draw_string(f, Vector2(16, y), "Third star blocked by: " + gap, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT); y += 24.0
-		var pp: Array = d.get("per_pop", [])
+		var pp: Array = d.get("per_pop", []); var kinds: Dictionary = extra.get("kinds", {})
 		if pp.size() > 0 and y < size.y - 70.0:
 			y += 6.0; draw_string(f, Vector2(16, y), "per population (spikes/s per neuron)", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT)
 			var pmx := 1.0
@@ -703,7 +705,8 @@ class SeriesPanel extends Control:
 				if y > size.y - 40.0: break
 				draw_string(f, Vector2(16, y), str(q[0]), HORIZONTAL_ALIGNMENT_LEFT, 110, fz, Kit.TEXT)
 				var bw := size.x - 32.0 - 190.0
-				draw_rect(Rect2(130, y - 11.0, bw, 9.0), Color(Kit.LINE, 0.5)); draw_rect(Rect2(130, y - 11.0, bw * clampf(float(q[1]) / pmx, 0.0, 1.0), 9.0), Color(Kit.exc(), 0.9))
+				var pc := Kit.inh() if str(kinds.get(str(q[0]), "E")) == "I" else Kit.exc()
+				draw_rect(Rect2(130, y - 12.0, bw, 11.0), Color("#FBF7EE")); Gfx.ink_bar(self, Rect2(130, y - 12.0, bw * clampf(float(q[1]) / pmx, 0.0, 1.0), 11.0), pc); draw_rect(Rect2(130, y - 12.0, bw, 11.0), Color(Kit.INK, 0.45), false, 1.0)
 				draw_string(f, Vector2(size.x - 66.0, y), "%.1f" % float(q[1]), HORIZONTAL_ALIGNMENT_RIGHT, 50, fz, Kit.TEXT)
 		_note("Order of magnitude: 1e8 to 1e9 ATP per spike (Attwell and Laughlin 2001; Lennie 2003). The budget is 1.6 x the reference circuit's rate.", size.y - 18.0 - float(fz), f, fz)
 

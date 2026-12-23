@@ -196,6 +196,13 @@ func _show_chapter(id: String) -> void:
 	_fill_detail()
 	if Kit.pad_mode and app != null: app.pad.ensure_focus(true)
 
+## Show level `id` on its own chapter's map (the Needs links of the level card).
+func goto_level(id: String) -> void:
+	sel = id; _brief_full = false
+	var ch := Campaign.chapter_of(id)
+	if ch != chapter: _show_chapter(ch)
+	select_node(id)
+
 func select_node(id: String) -> void:
 	if id != sel: _brief_full = false
 	sel = id
@@ -294,12 +301,14 @@ func _fill_detail() -> void:
 		var rb := Kit.btn("Reference", func(): if not synth: go.call(true), "line", int(22 * f) if not phone else 19); rb.disabled = synth; rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; bt.add_child(rb)
 		rb.tooltip_text = "Open the reference circuit, already wired. It earns no stars."
 	if not is_var and bool(node["installed"]):   # what the level builds on and has not been passed yet: "needs: <concept> (from <level>)"
-		var nd := []
+		var seen := []
 		for n2 in Campaign.needs(tid):
-			if bool(n2["met"]): continue
-			var same := str(n2["title"]).to_lower() == str(n2["level_title"]).to_lower()   # the idea is named like its level: "A rhythm from a loop", not "(from A rhythm from a loop)"
-			nd.append(str(n2["title"]) if same else "%s (from %s)" % [str(n2["title"]), str(n2["level_title"])])
-		_chips_row("NEEDS", nd, Kit.RED, f, phone)
+			var lv := str(n2["level"])
+			if bool(n2["met"]) or seen.has(lv): continue
+			seen.append(lv)
+			var nb := Kit.btn("", func(): goto_level(lv), "quiet", int(18 * f) if not phone else 15); Kit.ident(nb, "Need_" + lv)
+			nb.text = "Needs %s →" % str(n2["level_title"]); nb.tooltip_text = "This level uses “%s”. Click to go to the level that teaches it." % str(n2["title"])
+			nb.alignment = HORIZONTAL_ALIGNMENT_LEFT; nb.clip_text = true; nb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; detail_box.add_child(nb)
 	var mb := Kit.btn("Hide the details" if _brief_full else "Show the details", func(): _brief_full = not _brief_full; _fill_detail(), "quiet", 18); Kit.ident(mb, "BtnMoreEllipsis"); mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; detail_box.add_child(mb)
 	if not _brief_full:
 		var ideas := (node["concepts_new"] as Array).map(func(c): return Campaign.concept_short(str(c)))

@@ -141,18 +141,19 @@ func inspect(small: int) -> void:
 	if compact:
 		I.add(Kit.label(("Lesioned: " + ", ".join(names)) if not names.is_empty() else "Tap an axon, group or sensor to lesion it.", small, Kit.RED if not names.is_empty() else Kit.TEXT_SOFT, true))
 	else:
-		I.add(Kit.label(("Tap an axon, a population or a sensor card. “Run” re-runs the episode on %d seeds; “Sweep” tries every single lesion." % nseeds) if Layout.phone else "Click an axon, a population or a sensor card on the circuit. The live view restarts with it removed; “Run lesion” re-runs the whole episode on %d seeds (the world and the circuit both reseeded) and puts the mean and range in the table. “Sweep all singles” tries every single lesion." % nseeds, small, Kit.TEXT_SOFT, true))
+		I.add(Kit.label(("Tap an axon, a population or a sensor card. “Run” re-runs the episode on %d seeds; “Sweep” tries every single lesion." % nseeds) if Layout.phone else "Click an axon, a population or a sensor card to remove it, then run the episode without it on %d seeds." % nseeds, small, Kit.TEXT_SOFT, true))
 		I.add(Kit.label(("Lesioned now: " + ", ".join(names)) if not names.is_empty() else "Nothing lesioned yet.", small, Kit.RED if not names.is_empty() else Kit.TEXT_SOFT, true))
 	var br := HFlowContainer.new(); br.add_theme_constant_override("h_separation", 8); br.add_theme_constant_override("v_separation", 6); I.add(br)
 	var rb := Kit.btn("Run" if Layout.phone else "Run lesion", func(): run([lab.lesions.duplicate()]), "amber", 18); rb.disabled = lesions.is_empty() or running; br.add_child(rb)
+	rb.tooltip_text = "Re-runs the whole episode on %d seeds (the world and the circuit both reseeded) and puts the mean and range in the table. Sweep tries every single lesion." % nseeds
 	var sw := Kit.btn("Sweep" if Layout.phone else "Sweep all singles", sweep, "line", 18); sw.disabled = running; br.add_child(sw)
 	var cl := Kit.btn("Clear" if Layout.phone else "Clear set", func(): lab.lesions.clear(); lab.editor.queue_redraw(); lab._dirty = 0.0; lab._build_inspector(), "line", 18); cl.disabled = lesions.is_empty() or running; br.add_child(cl)
 	if Layout.phone and not running and not rows.is_empty():
 		br.add_child(Kit.ident(Kit.btn(("Hide table" if lab._lesion_open else "Table (%d)" % rows.size()), func(): lab._lesion_open = not lab._lesion_open; lab._build_inspector(), "green" if not lab._lesion_open else "line", 18), "BtnTable"))
-	br.add_child(Kit.btn("Exit", toggle, "ghost", 18))
+	br.add_child(Kit.btn("Exit", toggle, "quiet", 18))
 	if running:
 		var pl := Kit.label("Starting...", small, Kit.exc(), true); pl.name = "LesionProg"; I.add(pl)
-		I.add(Kit.btn("Cancel", cancel, "line", 18))
+		var cb := Kit.btn("Cancel", cancel, "quiet", 18); cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; I.add(cb)
 	if compact: return
 	I.add(Kit.hsep())
 	I.add(Kit.label("LESION TABLE  (%d rows, %d seeds each)" % [rows.size(), int(rows[0].get("n", nseeds))] if not rows.is_empty() else "LESION TABLE: empty. Set a lesion and press “Run lesion”.", small, Kit.TEXT if not rows.is_empty() else Kit.TEXT_SOFT, true))
@@ -162,11 +163,10 @@ func inspect(small: int) -> void:
 		if (r["lesions"] as Array).is_empty(): base_score = float(r["score"])
 	var grid := GridContainer.new(); grid.columns = 1 if Layout.phone or lab.size.x < 1100.0 else 2; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6); grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; I.add(grid)
 	for r in rows:
-		var pn := PanelContainer.new(); pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pn.add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL_HI, Kit.GREEN if r["passed"] else Kit.RED, 1, 8, 8, false)); grid.add_child(pn)
+		var pn := PanelContainer.new(); pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var ln := StyleBoxFlat.new(); ln.bg_color = Color(Kit.PANEL_HI, 0.0); ln.border_color = Kit.LINE; ln.border_width_bottom = 1; ln.content_margin_left = 2; ln.content_margin_right = 6; ln.content_margin_top = 5; ln.content_margin_bottom = 7; pn.add_theme_stylebox_override("panel", ln); grid.add_child(pn)
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); pn.add_child(h)
-		var chip := Kit.chip("PASS" if r["passed"] else "FAIL", Kit.GREEN if r["passed"] else Kit.RED, 14); chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(chip)
 		var vb := VBoxContainer.new(); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_theme_constant_override("separation", 0); h.add_child(vb)
-		vb.add_child(Kit.shout(str(r["label"]), 16 if not Layout.phone else 15, Kit.TEXT))
+		vb.add_child(Kit.shout(str(r["label"]), 18 if not Layout.phone else 15, Kit.TEXT))
 		var pt := Lesion.pass_text(r)
 		vb.add_child(Kit.label(str(r["verdict"]) + ("  (" + pt + " passed)" if pt != "" else ""), 15, Kit.TEXT_SOFT, true))
 		var bio := str(r.get("bio", ""))   # what this lesion means in the body: the expected biology of the task's lesion table
@@ -176,9 +176,10 @@ func inspect(small: int) -> void:
 		var sc := float(r["score"]); var d := "" if base_score < 0.0 or (r["lesions"] as Array).is_empty() else ("  %+d" % int(roundf(sc - base_score)))
 		var sv := VBoxContainer.new(); sv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sv.add_theme_constant_override("separation", 0); h.add_child(sv)
 		var sl := Kit.shout("%d%s" % [int(roundf(sc)), d], 22 if not Layout.phone else 18, Kit.TEXT); sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(sl)
+		var stw := Kit.label("passes" if r["passed"] else "fails", 15, Kit.GREEN if r["passed"] else Kit.RED); stw.label_settings = Kit.ls(15, Kit.GREEN if r["passed"] else Kit.RED, true); stw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(stw)
 		if int(r.get("n", 1)) > 1:
 			var rl := Kit.label("%d-%d" % [int(roundf(float(r["lo"]))), int(roundf(float(r["hi"])))], 14, Kit.TEXT_SOFT); rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(rl)
 	if not rows.is_empty():
 		var ex := HFlowContainer.new(); ex.add_theme_constant_override("h_separation", 8); ex.add_theme_constant_override("v_separation", 6); I.add(ex)
-		ex.add_child(Kit.btn("Copy Markdown", func(): export_table("md"), "line", 18)); ex.add_child(Kit.btn("Copy CSV", func(): export_table("csv"), "line", 18)); ex.add_child(Kit.btn("Save files", func(): export_table("save"), "green", 18))
+		ex.add_child(Kit.btn("Copy Markdown", func(): export_table("md"), "line", 18)); ex.add_child(Kit.btn("Copy CSV", func(): export_table("csv"), "line", 18)); ex.add_child(Kit.btn("Save files", func(): export_table("save"), "line", 18))
 	if lab._lesion_note != "": I.add(Kit.label(lab._lesion_note, small, Kit.GREEN, true))

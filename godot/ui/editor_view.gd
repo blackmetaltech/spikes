@@ -416,13 +416,14 @@ func _fit_avail() -> Rect2:
 	var ni := _items_count("in"); var no := _items_count("out")
 	var side_in := float(_card_cols(ni)) * (cw + 14.0) + 62.0 if ni > 0 else 0.0
 	var side_out := float(_card_cols(no)) * (cw + 14.0) + 62.0 if no > 0 else 0.0
-	var top := 12.0; var bottom := (40.0 if inset_bottom > 0.0 else 34.0) + inset_bottom
+	var top := 48.0 if not Layout.phone else 26.0; var bottom := (40.0 if inset_bottom > 0.0 else 34.0) + inset_bottom
 	return Rect2(12.0 + side_in, top, maxf(size.x - 24.0 - side_in - side_out, 80.0), maxf(size.y - top - bottom, 80.0))
 
 ## The whole canvas less a margin and the phone sheet (what the block and its cards together must fit).
 func _fit_room() -> Rect2:
 	var bottom := (40.0 if inset_bottom > 0.0 else 30.0) + inset_bottom
-	return Rect2(8.0, 8.0, maxf(size.x - 16.0, 80.0), maxf(size.y - 8.0 - bottom, 80.0))
+	var top := 36.0 if not Layout.phone else 18.0   # under "Fig. 1.": the apical dendrites stand above a group's own rectangle
+	return Rect2(8.0, top, maxf(size.x - 16.0, 80.0), maxf(size.y - top - bottom, 80.0))
 
 func _items_count(side: String) -> int: return _card_items(side).size()
 

@@ -71,7 +71,8 @@
    "optional": [
     "BtnReference",
     "BtnMoreEllipsis",
-    "BtnContinue"
+    "BtnContinue",
+    "Need_*"
    ],
    "back": {
     "control": "BtnBack",

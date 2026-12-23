@@ -236,12 +236,13 @@ static func _limb(c: Control, t: Telemetry, r: Rect2) -> void:
 	for q in 2:
 		if onset(t, "twitch%d" % q, acts[q]): GameAudio.body("twitch", clampf(0.4 + 0.6 * acts[q], 0.0, 1.0))
 	var dirv := (hd - el) / maxf(u, 1.0)
+	var target_at := Vector2.INF
 	# the ghost of the target, behind the arm (only when the task has one)
 	if has_t:
 		var tg := deg_to_rad(tdeg); var gh := el + Vector2(cos(tg), -sin(tg)) * u
 		Gfx.tube_rim(c, PackedVector2Array([el, gh]), func(_q): return u * 0.10, Color(Kit.GREEN, 0.10), Color(Kit.GREEN, 0.55), 1.6)
 		Gfx.dashed(c, PackedVector2Array([el, gh]), Color(Kit.GREEN, 0.8), 2.0, 8.0, 7.0); c.draw_circle(gh, u * 0.07, Color(Kit.GREEN, 0.85))
-		c.draw_string(Gfx.serif_italic(), gh + Vector2(10.0, -8.0), "target", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.legible(Kit.GREEN))
+		target_at = gh
 	# the horizontal reference and the angle
 	Gfx.dashed(c, PackedVector2Array([el + Vector2(-u * 0.25, 0.0), el + Vector2(u * 1.12, 0.0)]), Color(Kit.TEXT_SOFT, 0.55), 1.4, 6.0, 6.0)
 	var a1 := -ang
@@ -264,6 +265,9 @@ static func _limb(c: Control, t: Telemetry, r: Rect2) -> void:
 		Anatomy.label(c, res["ag"], (res["ag"] as Vector2) + Vector2(-uw * 1.2, -uw * 3.4), "agonist", Kit.exc(), true)
 		Anatomy.label(c, res["ant"], (res["ant"] as Vector2) + Vector2(uw * 2.6, uw * 2.6), "antagonist", Specimens.SLATE.darkened(0.3))
 		Anatomy.label(c, res["ag_aff"], (res["ag_aff"] as Vector2) + Vector2(-uw * 0.8, -uw * 1.0), "spindle Ia", Kit.GREEN, true)
+	if target_at != Vector2.INF and not small:   # lettered after the arm, on the side the push does not use
+		var tsd := -1.0 if rv(d, "ext_torque_Nm") < 0.0 else 1.0
+		Anatomy.label(c, target_at, target_at + Vector2(-uw * 1.2, uw * 3.4 * tsd), "target", Kit.GREEN, true)
 	# forces on the hand: the push (external torque, from the timeline) and gravity
 	var nrm := Vector2(dirv.y, -dirv.x)
 	if d.has("ext_torque_Nm"):
@@ -274,9 +278,9 @@ static func _limb(c: Control, t: Telemetry, r: Rect2) -> void:
 			c.draw_line(tail, tip, Color(Kit.RED, 0.95), maxf(uw * 0.5, 2.5), true); Gfx.arrow_head(c, tip, nrm * sg, Kit.RED, uw * 1.8)
 			if not small: c.draw_string(Gfx.serif_italic(), tip + nrm * sg * 6.0 + Vector2(-30.0, 14.0 if sg < 0 else -6.0), "push", HORIZONTAL_ALIGNMENT_CENTER, 60.0, fz, Kit.RED)
 	var gl := u * (0.26 + 0.25 * clampf(rv(d, "load"), 0.0, 1.0))
-	var gp := Vector2(box.position.x + uw * 2.5, box.end.y - gl - float(fz) * (0.5 if small else 1.6))
+	var gp := Vector2(box.position.x + uw * 2.5, box.end.y - gl - float(fz) * 0.5) if small else Vector2(box.position.x + 14.0, box.position.y + 12.0)   # top left, clear of the trunk and the arm
 	Gfx.dashed(c, PackedVector2Array([gp, gp + Vector2(0, gl)]), Color(Kit.TEXT_SOFT, 0.7), 1.6, 5.0, 4.0); Gfx.arrow_head(c, gp + Vector2(0, gl), Vector2(0, 1), Color(Kit.TEXT_SOFT, 0.8), uw * 1.4)
-	if not small: c.draw_string(Gfx.serif_italic(), gp + Vector2(8.0, gl * 0.55), "gravity", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.TEXT_SOFT)
+	if not small: c.draw_string(Gfx.serif_italic(), gp + Vector2(8.0 if small else uw * 0.9 + 6.0, gl * 0.55), "gravity", HORIZONTAL_ALIGNMENT_LEFT, 80.0, fz, Kit.TEXT_SOFT)
 	# the numbers
 	var rr := Rect2(r.position.x + left_w + 14.0, r.position.y + 4.0, r.size.x - left_w - 14.0, r.size.y - strip_h - 8.0)
 	var ban := _banner(c, t, rr)
@@ -370,19 +374,25 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	if not beats.is_empty(): tms = tn - beats[beats.size() - 1]
 	elif d.has("heart_phase") or d.has("beat"): tms = rv(d, "heart_phase", rv(d, "beat")) * 60000.0 / maxf(hr, 20.0)
 	if tms > 2500.0: tms = -1.0
-	var hw := r.size.x * (0.38 if not small else 0.20)
+	var hw := r.size.x * (0.54 if not small else 0.20)
 	var lm := maxf(hw * 0.24, Gfx.serif_italic().get_string_size("symp. n.", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 12.0) if not small else 0.0   # a margin at the left for the lettering, as wide as its longest word
-	var hbox := Rect2(r.position.x + lm, r.position.y + 12.0, hw - lm, r.size.y - strip_h - 16.0)   # a margin above: the vena cava and carotid stub must not touch the plate's caption
+	var rm := lm   # and at the right, for the AV node
+	var hbox := Rect2(r.position.x + lm + 8.0 * float(not small), r.position.y + (12.0 if small else 14.0 + float(fz)), hw - lm - rm - 8.0 * float(not small), r.size.y - strip_h - (16.0 if small else 18.0 + float(fz)))   # a margin above: the vena cava and carotid stub must not touch the plate's caption
 	var st := {"tms": tms, "t": t.t_ms * 0.001}
 	if d.has("NE") or d.has("ACh"): st["symp"] = clampf(rv(d, "NE"), 0.0, 1.0); st["vagus"] = clampf(rv(d, "ACh"), 0.0, 1.0)
 	var hres := Anatomy.heart(c, hbox, st)
 	if not small and lm > 40.0:   # the plate's lettering: the two nodes and the two nerves
-		var lx := r.position.x + lm - 2.0; var hs: float = hres["scale"]
-		Anatomy.label(c, hres["sa"], Vector2(lx, (hres["sa"] as Vector2).y + hs * 0.10), "SA node", Kit.TEXT, true)
-		Anatomy.label(c, hres["av"], Vector2(lx, (hres["av"] as Vector2).y + hs * 0.16), "AV node", Kit.TEXT, true)
+		# the two nerves are named where they enter (the word is the end of the nerve, no leader); the nodes have leaders that cross nothing: SA up between the
+		# great veins and the aorta, AV out along the groove between atria and ventricles
+		var hs: float = hres["scale"]; var ho: Vector2 = hres["origin"]
 		if st.has("symp"):
-			Anatomy.label(c, hres["vagus_in"], Vector2(lx, (hres["vagus_in"] as Vector2).y - 2.0), "vagus", Anatomy.para(), true)
-			Anatomy.label(c, (hres["symp_in"] as Vector2) + Vector2(hs * 0.02, hs * 0.30), Vector2(lx, (hres["symp_in"] as Vector2).y + hs * 0.62), "symp. n.", Anatomy.symp(), true)
+			Anatomy.label(c, hres["vagus_in"], hres["vagus_in"], "vagus", Anatomy.para(), true)
+			Anatomy.label(c, hres["symp_in"], hres["symp_in"], "symp. n.", Anatomy.symp(), true)
+		var sw := Gfx.serif_italic().get_string_size("SA node", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+		var sat := ho + Vector2(0.42 * hs, -0.17 * hs - 5.0)
+		Anatomy.label(c, hres["sa"], sat, "", Kit.TEXT)
+		c.draw_string(Gfx.serif_italic(), sat + Vector2(-sw * 0.5, -4.0), "SA node", HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.TEXT)
+		Anatomy.label(c, hres["av"], ho + Vector2(1.0 * hs, 0.485 * hs), "AV node", Kit.TEXT)
 	# the numbers: rate, pressure, stroke volume
 	var x := r.position.x + hw + 14.0; var w := r.end.x - x; var y := r.position.y + 4.0
 	var tiles := []
@@ -440,13 +450,15 @@ static func _lungs(c: Control, t: Telemetry, r: Rect2) -> void:
 	var vol := clampf(rv(d, "volume"), 0.0, 1.0); var small := r.size.y < 150.0
 	var strip_h := 0.0 if small else 30.0
 	var lw := r.size.x * (0.38 if not small else 0.24)
-	var lbox := Rect2(r.position.x, r.position.y + 2.0, lw, r.size.y - strip_h - 4.0)
+	var lbox := Rect2(r.position.x, r.position.y + 2.0, lw, r.size.y - strip_h - 4.0 - (0.0 if small else float(fz) * 0.8))
 	var drive := clampf(rv(d, "phrenic_drive") / maxf(hmax(t, "phrenic_drive", 1.0), 1.0), 0.0, 1.0) if d.has("phrenic_drive") else (1.0 if rv(d, "inspiring") > 0.5 else 0.0)
 	var lres := Anatomy.lungs(c, lbox, {"vol": vol, "t": t.t_ms * 0.001, "phrenic": drive})
 	if not small:
 		var ls: float = lres["scale"]
 		Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(0, ls * 0.12), (lres["trachea_top"] as Vector2) + Vector2(ls * 0.26, ls * 0.02), "trachea")
-		Anatomy.label(c, (lres["dome"] as Vector2) + Vector2(0, ls * 0.02), (lres["dome"] as Vector2) + Vector2(ls * 0.03, ls * 0.085), "diaphragm")
+		var dw := Gfx.serif_italic().get_string_size("diaphragm", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x; var dc: Vector2 = lres["dome"]
+		c.draw_line(dc + Vector2(0, ls * 0.032), dc + Vector2(0, ls * 0.032 + 9.0), Color(Kit.INK, 0.8), 1.1, true)   # under the muscle, on clean paper
+		c.draw_string(Gfx.serif_italic(), dc + Vector2(-dw * 0.5, ls * 0.032 + 10.0 + float(fz) * 0.85), "diaphragm", HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.TEXT)
 		var ph_to := (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.26, ls * 0.04)
 		if ph_to.x - Gfx.serif_italic().get_string_size("phrenic n.", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x - 8.0 >= r.position.x:   # only where the word fits beside the lung
 			Anatomy.label(c, (lres["trachea_top"] as Vector2) + Vector2(-ls * 0.052, ls * 0.2), ph_to, "phrenic n.", Gfx.VIOLET, true)

@@ -14,9 +14,9 @@ func _process(_dt: float) -> void:
 	if is_visible_in_tree(): queue_redraw()
 
 ## Height this view wants for `n` band plots (the strip, the plots, the time axis).
-static func wanted_height(n: int, phone: bool) -> float:
+static func wanted_height(n: int, phone: bool, many := false) -> float:   # many: more than two events, whose names take turns on two lines
 	var fz := float(Kit.fs(14))
-	return fz + 14.0 + float(mini(n, 3 if not phone else 1)) * (42.0 if phone else (50.0 if Kit.vh >= 900.0 else 40.0)) + fz + 14.0   # a short window (1280x800): lower plots, so a three-band boss fits the column
+	return fz + 14.0 + (fz + 3.0 if many else 0.0) + float(mini(n, 3 if not phone else 1)) * (42.0 if phone else (50.0 if Kit.vh >= 900.0 else 40.0)) + fz + 14.0   # a short window (1280x800): lower plots, so a three-band boss fits the column
 
 func _info() -> Dictionary: return Campaign.info(str(tele.task.id())) if tele != null and tele.task != null else {}
 
@@ -28,7 +28,8 @@ func _draw() -> void:
 	var dur := maxf(float(info["duration_ms"]), 1.0); var events: Array = info["timeline"]; var bands: Array = info["bands"]
 	var x0 := float(fz) * GUTTER_PX; var x1 := size.x - 12.0; var w := x1 - x0
 	var tnow := tele.t_ms if tele != null else 0.0
-	var strip := Rect2(x0, 6.0, w, float(fz) + 8.0)
+	var two := events.size() > 2; var row_h := float(fz) + 3.0
+	var strip := Rect2(x0, 6.0, w, float(fz) + 8.0 + (row_h if two else 0.0))
 	draw_string(Gfx.serif_italic(), Vector2(10, strip.position.y + float(fz) + 2.0), "events", HORIZONTAL_ALIGNMENT_LEFT, x0 - 12.0, fz, Kit.TEXT_SOFT)
 	draw_rect(strip, Gfx.SHEET); draw_rect(strip, Color(Kit.INK, 0.6), false, 1.0)
 	var nb := mini(bands.size(), max_bands if not Layout.phone else 1)
@@ -37,8 +38,9 @@ func _draw() -> void:
 	var ph := plots_h / float(maxi(nb, 1)) if nb > 0 else 0.0
 	var span_bottom := plots_top + plots_h
 	# events: spans over the strip and faintly through the plots
-	var label_end := -1000.0
+	var ends := [-1000.0, -1000.0]
 	var sorted_ev := events.duplicate(); sorted_ev.sort_custom(func(a, b): return float(a["t_ms"]) < float(b["t_ms"]))
+	var names := []
 	for e in sorted_ev:
 		var ex0 := x0 + w * clampf(float(e["t_ms"]) / dur, 0.0, 1.0); var ex1 := x0 + w * clampf((float(e["t_ms"]) + float(e["dur_ms"])) / dur, 0.0, 1.0)
 		var er := Rect2(ex0, strip.position.y, maxf(ex1 - ex0, 3.0), strip.size.y)
@@ -46,16 +48,20 @@ func _draw() -> void:
 		if nb > 0: draw_rect(Rect2(ex0, plots_top, maxf(ex1 - ex0, 2.0), plots_h), Color(Kit.exc(), 0.07))
 		# the label sits at the start of its span and may use the room up to the next event's start (or the end of the strip); it is shortened to fit, and left
 		# out when there is no room, so two labels never print over each other
-		var next_x := x1
-		for e2 in events:
-			var nx := x0 + w * clampf(float(e2["t_ms"]) / dur, 0.0, 1.0)
-			if nx > er.position.x + 1.0: next_x = minf(next_x, nx)
-		var lx := er.position.x + 5.0
-		var room := next_x - lx - 4.0
-		var txt := _fit(fb, str(e["label"]), room, fz)
-		if txt == "" or lx < label_end + 2.0: continue
-		label_end = lx + fb.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
-		draw_string(fb, Vector2(lx, strip.position.y + float(fz) + 2.0), txt, HORIZONTAL_ALIGNMENT_LEFT, label_end - lx + 4.0, fz, Kit.TEXT)
+		names.append([er.position.x + 5.0, str(e["label"])])
+	# the names: whole, each on the first of the two lines that is free (a name may run on past its own span); one that would leave the strip moves left
+	for ni in names.size():
+		var txt := str(names[ni][1]); var tw0 := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+		var lx := minf(float(names[ni][0]), x1 - tw0 - 4.0); var ln := -1
+		for q in (2 if two else 1):
+			if ln < 0 and lx >= float(ends[q]) + 8.0: ln = q
+		if ln < 0:   # no line has room: the freer one, shortened
+			ln = 0 if not two or float(ends[0]) <= float(ends[1]) else 1; lx = maxf(float(names[ni][0]), float(ends[ln]) + 8.0); txt = _fit(f, txt, x1 - lx - 4.0, fz)
+			if ni + 1 < names.size(): txt = _fit(f, str(names[ni][1]), maxf(float(names[ni + 1][0]) - lx, 0.0), fz)
+			if txt == "": continue
+			tw0 = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+		ends[ln] = lx + tw0
+		draw_string(f, Vector2(lx, strip.position.y + float(fz) + 2.0 + row_h * float(ln)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.TEXT)
 	# one plot per judged trace
 	var hist_t: PackedFloat32Array = tele.hist_t if tele != null else PackedFloat32Array()
 	for k in nb:
@@ -72,7 +78,10 @@ func _draw() -> void:
 		var pn := BodyViews.pretty(name); var unit := str(b["unit"]) if str(b["unit"]) != "" else str(pn[1])
 		var title := str(pn[0]); var tl := _fit(f, title, x0 - 14.0, fz)
 		draw_string(Gfx.serif_italic(), Vector2(10, r.position.y + float(fz) + 1.0), tl, HORIZONTAL_ALIGNMENT_LEFT, x0 - 14.0, fz, Kit.TEXT)
-		if unit != "" and not title.contains(unit): draw_string(f, Vector2(10, r.position.y + float(fz) * 2.1 + 3.0), unit, HORIZONTAL_ALIGNMENT_LEFT, x0 - 14.0, fz, Kit.TEXT_SOFT)
+		var rng := "%s to %s" % [_num(lo), _num(hi)]   # the green band's range stands in the margin with the unit, never over the trace
+		var sub := rng + (" " + unit if unit != "" else "")
+		if f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x > x0 - 14.0: sub = rng
+		if ph > float(fz) * 2.1: draw_string(f, Vector2(10, r.position.y + float(fz) * 2.1 + 3.0), sub, HORIZONTAL_ALIGNMENT_LEFT, x0 - 12.0, fz, Kit.legible(Kit.GREEN))
 		if arr.size() > 1 and hist_t.size() == arr.size():
 			var step := maxi(1, arr.size() / maxi(int(w), 1)); var run := PackedVector2Array(); var run_out := false
 			for i in range(0, arr.size(), step):
@@ -87,7 +96,6 @@ func _draw() -> void:
 			var tw := f.get_string_size(_num(cur), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 10.0
 			draw_rect(Rect2(Vector2(r.end.x - tw - 2.0, r.position.y + 2.0), Vector2(tw, float(fz) + 6.0)), Color(Gfx.SHEET, 0.9))
 			draw_string(fb, Vector2(r.end.x - tw + 3.0, r.position.y + float(fz) + 2.0), _num(cur), HORIZONTAL_ALIGNMENT_LEFT, tw, fz, Kit.RED if (cur < lo or cur > hi) else Kit.TEXT)
-		if ph > float(fz) * 3.2: draw_string(f, Vector2(r.position.x + 6.0, r.end.y - 5.0), "%s to %s" % [_num(lo), _num(hi)], HORIZONTAL_ALIGNMENT_LEFT, r.size.x * 0.5, fz, Color(Kit.GREEN, 0.8))
 	# the time axis and the cursor
 	var tick := _tick_s(dur * 0.001, w)
 	var tt := 0.0

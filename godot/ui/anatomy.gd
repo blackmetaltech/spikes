@@ -103,7 +103,9 @@ static func leader(ci: CanvasItem, from: Vector2, to: Vector2, col: Color) -> vo
 ## A plate label: italic lettering at `to`, a hairline ink leader back to a dot on the structure at `at`. `right` sets the lettering to end at `to`.
 static func label(ci: CanvasItem, at: Vector2, to: Vector2, s: String, col: Color = Kit.TEXT, right := false) -> void:
 	var fz := Kit.fs(14); var f := Gfx.serif_italic(); var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
-	ci.draw_line(at, to, Color(Kit.INK, 0.5), 1.0, true); ci.draw_circle(at, 2.2, Color(Kit.INK, 0.85))
+	if at != to:   # a paper halo keeps the hairline readable where it crosses a stained organ, and the dot says exactly where it ends
+		ci.draw_line(at, to, Color(Gfx.SHEET, 0.75), 3.4, true); ci.draw_line(at, to, Color(Kit.INK, 0.8), 1.1, true)
+		ci.draw_circle(at, 4.0, Color(Gfx.SHEET, 0.95)); ci.draw_circle(at, 2.6, Kit.INK)
 	var p := to + Vector2(-w - 5.0 if right else 5.0, float(fz) * 0.32)
 	ci.draw_rect(Rect2(p.x - 2.0, p.y - float(fz) * 0.86, w + 4.0, float(fz) * 1.14), Color(Gfx.SHEET, 0.72))
 	ci.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Kit.legible(col))
@@ -679,7 +681,7 @@ static func gut(ci: CanvasItem, r: Rect2, st: Dictionary) -> Dictionary:
 		if bool(st.get("labels", true)): text(ci, "%d" % (i + 1), Vector2(p.x - 4.0, cy + R * 1.62 + float(Kit.fs(14)) + sway), Color(Kit.TEXT_SOFT, al), 14)
 	# longitudinal muscle: a faint line along each wall
 	# the bolus, deformed by the squeeze
-	var bj := clampi(int(bolus * float(N)), 0, N); var bp: Vector2 = mid[bj]
+	var bj := clampi(int(bolus * float(N)), 0, N); var bp: Vector2 = mid[bj]; bp.x = clampf(bp.x, x0 + R * 1.1, x1 - R * 1.1)   # drawn inside the tube at both ends
 	var brad: float = minf(float(radii[bj]) * 0.78, R * 0.8)
 	Gfx.glow(ci, bp, R * 1.5, Color(1, 1, 1, 0.16 * al))
 	var el := PackedVector2Array()
