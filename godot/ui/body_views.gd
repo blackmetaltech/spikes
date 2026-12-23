@@ -375,7 +375,11 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	elif d.has("heart_phase") or d.has("beat"): tms = rv(d, "heart_phase", rv(d, "beat")) * 60000.0 / maxf(hr, 20.0)
 	if tms > 2500.0: tms = -1.0
 	var hw := r.size.x * (0.54 if not small else 0.20)
+	if not small:   # the readouts have their room first (three columns, each as wide as a pressure at the smallest size): with Huge text the heart gives way, not the numbers
+		var need := 3.0 * (Gfx.mono().get_string_size("188/188", HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.fs(14)).x + 22.0) + 26.0
+		hw = clampf(r.size.x - need, r.size.x * 0.22, hw)
 	var lm := maxf(hw * 0.24, Gfx.serif_italic().get_string_size("symp. n.", HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 12.0) if not small else 0.0   # a margin at the left for the lettering, as wide as its longest word
+	if hw - 2.0 * lm < 96.0: lm = 0.0   # no room for lettering beside so small a heart
 	var rm := lm   # and at the right, for the AV node
 	var hbox := Rect2(r.position.x + lm + 8.0 * float(not small), r.position.y + (12.0 if small else 14.0 + float(fz)), hw - lm - rm - 8.0 * float(not small), r.size.y - strip_h - (16.0 if small else 18.0 + float(fz)))   # a margin above: the vena cava and carotid stub must not touch the plate's caption
 	var st := {"tms": tms, "t": t.t_ms * 0.001}
