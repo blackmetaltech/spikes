@@ -94,7 +94,7 @@ func build() -> void:
 	var has_tl := tid != "" and not ((info.get("bands", []) as Array).is_empty() and (info.get("timeline", []) as Array).is_empty())
 	lab.task_view = TaskView.new(); lab.task_view.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.task_view.size_flags_stretch_ratio = 2.0; world.add_child(lab.task_view)
 	lab.timeline_view = TimelineView.new(); lab.timeline_view.visible = has_tl
-	lab.timeline_view.custom_minimum_size = Vector2(0, TimelineView.wanted_height((info.get("bands", []) as Array).size(), phone) if has_tl else 0.0); world.add_child(lab.timeline_view)
+	lab.timeline_view.custom_minimum_size = Vector2(0, TimelineView.wanted_height((info.get("bands", []) as Array).size(), phone, (info.get("timeline", []) as Array).size() > 2) if has_tl else 0.0); world.add_child(lab.timeline_view)
 	lab.score_card = ScoreCard.new(); lab.score_card.lab = lab; world.add_child(lab.score_card)
 	if tid == "":   # the sandbox: no body to draw, so the world panel is the sandbox panel (dials, energy)
 		lab.task_view.visible = false; lab.score_card.visible = false
@@ -110,7 +110,21 @@ func build() -> void:
 	lab.traces = TraceView.new(); lab.traces.size_flags_vertical = Control.SIZE_EXPAND_FILL; lab.traces.size_flags_stretch_ratio = 1.3; scopes.add_child(lab.traces)
 	var n_rates := maxi(1, lab.tele.rates.size() if lab.tele.sim != null else 2)
 	if body_view and not phone: lab.raster.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 70.0; lab.traces.custom_minimum_size.y = 90.0 if Kit.vh >= 900.0 else 100.0   # the scopes give way to the body view and its timeline
-	lab.gauges = GaugeView.new(); lab.gauges.custom_minimum_size = Vector2(0, GaugeView.min_height(n_rates)); scopes.add_child(lab.gauges)
+	lab.gauges = GaugeView.new(); lab.gauges.custom_minimum_size = Vector2(0, GaugeView.height_for(lab.tele.rates.keys()) if lab.tele.sim != null and lab.tele.rates.size() > 0 else (GaugeView.height_for(info.get("motors", [])) if not (info.get("motors", []) as Array).is_empty() else GaugeView.min_height(n_rates))); scopes.add_child(lab.gauges)
+	# The two recordings can be put away (one line each). A level with an organ to watch opens with them put away, so the body, its timeline and the score have the column;
+	# the first chapter (and the tutorial in it) keeps them open. What the player chooses is kept for the session.
+	_scopes_box = scopes
+	var organ := body_view and tid != "" and Campaign.chapter_of(tid) != "invertebrates" and not lab._is_dx()
+	for fk in [["raster", lab.raster, "FoldRaster"], ["traces", lab.traces, "FoldTraces"]]:
+		var view: Control = fk[1]; var key := str(fk[0])
+		var fb := Button.new(); fb.flat = true; fb.focus_mode = Control.FOCUS_NONE; Kit.ident(fb, str(fk[2])); fb.set_anchors_preset(Control.PRESET_TOP_WIDE); fb.offset_bottom = 30.0
+		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; fb.tooltip_text = "Show or put away this recording."
+		for sn in ["normal", "hover", "pressed", "focus"]: fb.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
+		fb.pressed.connect(func(): GameAudio.event("click"); _fold_user[key] = not bool(view.get("folded")); view.call("set_folded", _fold_user[key]); _fold_sync())
+		view.add_child(fb)
+		if not phone: view.call("set_folded", bool(_fold_user.get(key, organ)))
+		else: fb.visible = false   # a phone has the recordings on their own tab
+	_fold_sync()
 	if tid != "" and not (info.get("modulators", []) as Array).is_empty() and ModDials.available():   # task-driven neuromodulators: read-only gauges
 		if Kit.vh >= 900.0 or phone: lab.mod_dials = ModDials.new().setup(func(): return lab.tele, info["modulators"], false, tid); scopes.add_child(lab.mod_dials)
 		else: lab.gauges.mods = info["modulators"]   # a short window (1366x768, Large text): the levels ride on the motor-output header instead of their own panel
@@ -123,6 +137,16 @@ func build() -> void:
 	lab.celebration.open_notebook = func(): lab.app.show_screen("notebook")   # Back on the notebook returns to this lab (main.gd origin), circuit kept (lab_keep)
 	lab.celebration.blocked = func() -> bool: return lab._overlay != null and is_instance_valid(lab._overlay)
 	lab.add_child(ov)
+
+static var _brief_h := {}   # level / window height / text size -> the height of its closed brief
+static var _fold_user := {}   # "raster" / "traces" -> put away, as the player last set it
+var _scopes_box: BoxContainer
+## The scopes column takes room only while a recording is open; with both put away the world column (body view, timeline, score) has it.
+func _fold_sync() -> void:
+	if _scopes_box == null or lab.raster == null or lab.traces == null: return
+	var all_away := bool(lab.raster.get("folded")) and bool(lab.traces.get("folded"))
+	_scopes_box.size_flags_vertical = Control.SIZE_FILL if all_away else Control.SIZE_EXPAND_FILL
+	_scopes_box.queue_sort()
 
 ## The hard offset shadow of every instrument card in a column, drawn by the column behind its cards (the instruments clip their own drawing).
 const CARD_SHADOW := 4.0
@@ -141,25 +165,25 @@ func fill_bar() -> void:
 	for c in bar.get_children(): bar.remove_child(c); c.queue_free()
 	lab.tab_btns = {}
 	var phone := Layout.phone; var bs := 22 if not phone else 18; var dxm := lab._is_dx(); var tid := lab.task_id
-	lab.back_btn = Kit.btn("Back", func(): lab.app.back(), "panel", bs, Vector2(96 if not phone else 70, 0)); bar.add_child(lab.back_btn)
+	lab.back_btn = Kit.btn("← Back", func(): lab.app.back(), "quiet", bs, Vector2(96 if not phone else 70, 0)); bar.add_child(lab.back_btn)
 	if not phone:
 		var t := lab._title(); var ttl := Kit.shout(t, 34 if t.length() <= 14 else 28, Kit.TEXT); ttl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; bar.add_child(ttl)
 	else:
 		for t in [["circuit", "Circuit"], ["world", "World"], ["scopes_only", "Scopes"]]:
-			var b := Kit.btn(t[1], func(): lab.tab = t[0]; apply_tab(), "panel", bs, Vector2(0, 0)); lab.tab_btns[t[0]] = b; bar.add_child(b)
-	lab._run_kind = ""; lab.run_btn = Kit.btn("Run", lab._toggle_run, "panel", bs, Vector2(120 if not phone else 92, 0)); Kit.ident(lab.run_btn, "BtnRun"); bar.add_child(lab.run_btn)
-	bar.add_child(Kit.btn("Reset", func(): lab._restart(false), "panel", bs, Vector2(92 if not phone else 70, 0)))
+			var b := Kit.btn(t[1], func(): lab.tab = t[0]; apply_tab(), "tab_off", bs, Vector2(0, 0)); lab.tab_btns[t[0]] = b; bar.add_child(b)
+	lab._run_kind = ""; lab.run_btn = Kit.btn("Run", lab._toggle_run, "line", bs, Vector2(120 if not phone else 92, 0)); Kit.ident(lab.run_btn, "BtnRun"); bar.add_child(lab.run_btn)
+	bar.add_child(Kit.btn("Reset", func(): lab._restart(false), "quiet", bs, Vector2(92 if not phone else 70, 0)))
 	check_btn = null; hint_btn = null
 	if tid != "" and not dxm:
-		check_btn = Kit.btn("Check", lab.play.check_start, "green", bs); bar.add_child(check_btn)
+		check_btn = Kit.btn("Check", lab.play.check_start, "green_line", bs); bar.add_child(check_btn)
 		check_btn.tooltip_text = "Score the circuit now, headless, on the five worlds of Test x5 (seeds 101 to 105; a challenge variant runs on one world). All five passing earns the second star."
 	if tid != "" and not phone:
 		hint_btn = Kit.btn("Hint", lab.play.hint_toggle, "amber", bs); Kit.ident(hint_btn, "BtnHint"); bar.add_child(hint_btn)
 		bar.add_child(Kit.btn("Case" if dxm else "Brief", func(): show_brief(), "ghost", bs, Vector2(84, 0)))
 		if not dxm:
-			if test_on_bar(): bar.add_child(Kit.btn("Test x5", lab._test_start, "green", bs, Vector2(110, 0)))
+			if test_on_bar(): bar.add_child(Kit.btn("Test x5", lab._test_start, "green_line", bs, Vector2(110, 0)))
 			else:   # the room of the button stays reserved: it appears after a pass and the bar must not wrap differently (the bench would change size)
-				var probe := Kit.btn("Test x5", func(): pass, "green", bs, Vector2(110, 0)); bar.add_child(probe)   # measured in place (the theme is inherited), then dropped
+				var probe := Kit.btn("Test x5", func(): pass, "green_line", bs, Vector2(110, 0)); bar.add_child(probe)   # measured in place (the theme is inherited), then dropped
 				var hold := Control.new(); hold.custom_minimum_size = Vector2(110, probe.get_combined_minimum_size().y)
 				bar.remove_child(probe); probe.free(); hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; hold.name = "TestHold"; bar.add_child(hold)
 	if not phone and not undo_in_menu(): _add_undo(bar, bs - 2)
@@ -167,7 +191,7 @@ func fill_bar() -> void:
 	lab.status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; lab.status.custom_minimum_size.x = 0; lab.status.clip_text = true
 	bar.add_child(lab.status)
 	if phone: lab.status.visible = false   # shown in the menu on a phone
-	var mb := Kit.btn("Menu" if phone else "More", toggle_menu, "panel", bs, Vector2(84, 0)); Kit.ident(mb, "BtnMore"); mb.tooltip_text = "Speed, difficulty, tests, lesions, analysis, files"; bar.add_child(mb)
+	var mb := Kit.btn("Menu" if phone else "More", toggle_menu, "line", bs, Vector2(84, 0)); Kit.ident(mb, "BtnMore"); mb.tooltip_text = "Speed, difficulty, tests, lesions, analysis, files"; bar.add_child(mb)
 	lab.play.hint_btn_sync()
 	lab._sync_run_btn.call_deferred()
 
@@ -187,13 +211,13 @@ func show_brief() -> void:
 func _tabs_row() -> Control:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
 	for t in [["circuit", "Circuit"], ["world", "World"], ["scopes_only", "Scopes"]]:
-		var b := Kit.btn(t[1], func(): lab.tab = t[0]; apply_tab(), "panel", 20, Vector2(0, 0)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lab.tab_btns[t[0]] = b; h.add_child(b)
+		var b := Kit.btn(t[1], func(): lab.tab = t[0]; apply_tab(), "seg_off", 20, Vector2(0, 0)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lab.tab_btns[t[0]] = b; h.add_child(b)
 	return h
 
 func apply_tab() -> void:
 	for k in ["circuit", "world", "scopes_only"]:
 		var p: Control = lab.panels[k]; p.visible = (k == lab.tab)
-		if lab.tab_btns.has(k) and is_instance_valid(lab.tab_btns[k]): Kit.skin(lab.tab_btns[k], "amber" if k == lab.tab else "panel", 12)
+		if lab.tab_btns.has(k) and is_instance_valid(lab.tab_btns[k]): Kit.skin(lab.tab_btns[k], ("tab_on" if Layout.phone else "seg_on") if k == lab.tab else ("tab_off" if Layout.phone else "seg_off"), 12)
 	lab.panels["scopes"].visible = lab.tab != "circuit"; lab.panels["circuit"].visible = lab.tab == "circuit"
 	sheet_sync()
 
@@ -207,11 +231,11 @@ func fill_palette() -> void:
 	for c in palette_row.get_children(): palette_row.remove_child(c); c.queue_free()
 	var sz := 18; var tid := lab.task_id
 	parts_btn = null
-	if not Layout.phone and LabUnlocks.has(tid, "parts"): parts_btn = Kit.btn(part_text(), open_parts, "panel", sz); Kit.ident(parts_btn, "BtnParts"); palette_row.add_child(parts_btn); sync_parts_btn()   # on a phone the parts button lives in the menu
-	palette_row.add_child(Kit.btn("+ Excitatory", func(): lab._add_neuron("E"), "amber", sz))
-	if LabUnlocks.has(tid, "inhibitory"): palette_row.add_child(Kit.btn("+ Inhibitory", func(): lab._add_neuron("I"), "panel", sz))
-	if tid == "": var nb := Kit.btn("+ Noise", lab._add_noise, "panel", sz); nb.tooltip_text = "A free noise source for the sandbox. Levels are scored on their own sensors only, so a level has no + Noise."; Kit.ident(nb, "BtnNoise"); palette_row.add_child(nb)
-	connect_btn = Kit.btn("Connect", lab._toggle_connect, "panel", sz); palette_row.add_child(connect_btn)
+	if not Layout.phone and LabUnlocks.has(tid, "parts"): parts_btn = Kit.btn(part_text(), open_parts, "line", sz); Kit.ident(parts_btn, "BtnParts"); palette_row.add_child(parts_btn); sync_parts_btn()   # on a phone the parts button lives in the menu
+	palette_row.add_child(Kit.btn("+ Excitatory", func(): lab._add_neuron("E"), "exc_tool", sz))
+	if LabUnlocks.has(tid, "inhibitory"): palette_row.add_child(Kit.btn("+ Inhibitory", func(): lab._add_neuron("I"), "inh_tool", sz))
+	if tid == "": var nb := Kit.btn("+ Noise", lab._add_noise, "line", sz); nb.tooltip_text = "A free noise source for the sandbox. Levels are scored on their own sensors only, so a level has no + Noise."; Kit.ident(nb, "BtnNoise"); palette_row.add_child(nb)
+	connect_btn = Kit.btn("Connect", lab._toggle_connect, "line", sz); palette_row.add_child(connect_btn)
 	connect_btn.tooltip_text = "Connect mode: click a source, then a target. You can also drag from a neuron's rim."
 	sync_connect_btn()
 	if Layout.phone: _add_undo(palette_row, sz)   # on a phone the bar has no room
@@ -225,7 +249,7 @@ func _reserve_palette() -> void:
 	if palette_row == null or not is_instance_valid(palette_row) or not palette_row.is_inside_tree(): return
 	var tall := 0.0
 	for c in palette_row.get_children(): tall = maxf(tall, (c as Control).get_combined_minimum_size().y)
-	for kind in ["panel", "amber"]:   # a lit button (Connect while it is on, the Parts button after a pass) is taller than a plain one: measure both
+	for kind in ["line", "amber"]:   # a lit button (Connect while it is on, the Parts button after a pass) is taller than a plain one: measure both
 		for t in [part_text(), "Connect"]:
 			var probe := Kit.btn(t, open_parts, kind, 18); Kit.skin(probe, kind, 12); palette_row.add_child(probe); tall = maxf(tall, probe.get_combined_minimum_size().y)
 			palette_row.remove_child(probe); probe.free()
@@ -238,8 +262,8 @@ func undo_in_menu() -> bool: return not Layout.phone and lab.get_viewport_rect()
 ## Undo / Redo: on the top bar (desktop), in the More menu (a narrow window), in the palette (phone); not on a diagnosis case (read-only).
 func _add_undo(row: Control, sz: int) -> void:
 	if lab._is_dx(): return
-	undo_btn = Kit.btn("Undo", func(): lab.editor.undo(), "panel", sz); undo_btn.tooltip_text = "Undo the last change (Ctrl+Z)"; row.add_child(undo_btn)
-	redo_btn = Kit.btn("Redo", func(): lab.editor.redo(), "panel", sz); redo_btn.tooltip_text = "Redo (Ctrl+Shift+Z or Ctrl+Y)"; row.add_child(redo_btn)
+	undo_btn = Kit.btn("Undo", func(): lab.editor.undo(), "quiet", sz); undo_btn.tooltip_text = "Undo the last change (Ctrl+Z)"; row.add_child(undo_btn)
+	redo_btn = Kit.btn("Redo", func(): lab.editor.redo(), "quiet", sz); redo_btn.tooltip_text = "Redo (Ctrl+Shift+Z or Ctrl+Y)"; row.add_child(redo_btn)
 	sync_undo()
 
 ## Undo / Redo are greyed out when there is nothing to undo or redo.
@@ -286,7 +310,7 @@ func close_extra() -> bool:
 	return false
 
 func sync_connect_btn() -> void:
-	if connect_btn != null and is_instance_valid(connect_btn) and lab.editor != null: Kit.skin(connect_btn, "amber" if lab.editor.tool == "connect" else "panel", 12)
+	if connect_btn != null and is_instance_valid(connect_btn) and lab.editor != null: Kit.skin(connect_btn, "amber" if lab.editor.tool == "connect" else "line", 12)
 
 func part_text() -> String:   # the part the add button makes, by its title (not its catalogue id)
 	var t := str(Catalog.card(lab.part_card).get("title", ""))
@@ -304,7 +328,7 @@ func open_parts() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); pn.add_child(v)
 	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 12); v.add_child(hd)
 	var t := Kit.shout("Parts bin", 34 if not phone else 24, Kit.TEXT); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(t)
-	hd.add_child(Kit.btn("Close", close_parts, "panel", 20 if not phone else 18))
+	hd.add_child(Kit.btn("Close", close_parts, "line", 20 if not phone else 18))
 	var bin := PartsBin.new().setup("pick", Circuits.sandbox, lab.part_card, lab._task_cards(), lab._reference_cards()); v.add_child(bin)
 	bin.picked.connect(func(id): lab.part_card = id; close_parts(); sync_parts_btn())
 
@@ -338,18 +362,23 @@ func open_menu() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.custom_minimum_size.x = mw - 48.0; sc.add_child(v)
 	var fs := 18
 	var group := func(title: String) -> HFlowContainer:
+		# one line per group: its name in the margin, what it holds beside it (a phone keeps the name above: it has no margin)
 		if v.get_child_count() > 0: v.add_child(Kit.hsep())
-		v.add_child(Kit.small_caps(title, 15, Kit.TEXT_SOFT))
-		var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 8); v.add_child(row)
+		var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 4); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nm := Kit.small_caps(title, 14, Kit.TEXT_SOFT)
+		if phone: v.add_child(nm); v.add_child(row)
+		else:
+			var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 10); v.add_child(line)
+			nm.custom_minimum_size = Vector2(96, 40); nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; nm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; line.add_child(nm); line.add_child(row)
 		return row
-	var item := func(row: Control, t: String, cb: Callable, kind := "panel") -> Button:
+	var item := func(row: Control, t: String, cb: Callable, kind := "quiet") -> Button:
 		var b := Kit.btn(t, func(): close_menu(); cb.call(), kind, fs); row.add_child(b); return b
 	if phone:
 		var stx := lab.status.text if lab.status != null and lab.status.text != "" else ""
 		if stx != "": v.add_child(Kit.label(stx, 16, Kit.TEXT_SOFT))
 		if LabUnlocks.has(tid, "parts"):
 			v.add_child(Kit.small_caps("New neuron type", 15, Kit.TEXT_SOFT))
-			var pb := Kit.btn(part_text(), open_parts, "panel", 18); pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; v.add_child(pb)
+			var pb := Kit.btn(part_text(), open_parts, "line", 18); pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; v.add_child(pb)
 	# I. the run
 	var run: HFlowContainer = group.call("Run")
 	run.add_child(Kit.ident(Kit.stepper(LabScreen.SPEEDS, String.num(lab.tele.speed), func(id): lab.tele.speed = float(id), 76.0 if not phone else 60.0, 20 if not phone else 18, 44.0 if not phone else 36.0), "StepSpeed"))
@@ -364,43 +393,48 @@ func open_menu() -> void:
 			var opts := [["base", "Base task"]]
 			for k in vs: opts.append([str(k), str(vs[k])])
 			lv.add_child(Kit.ident(Kit.stepper(opts, lab.variant if lab.variant != "" else "base", func(x): lab.play.set_variant("" if str(x) == "base" else str(x)), 320.0 if not phone else 260.0, 18, 40.0), "StepVariant"))
-		var lv2 := HFlowContainer.new(); lv2.add_theme_constant_override("h_separation", 8); lv2.add_theme_constant_override("v_separation", 8); v.add_child(lv2)
+		var lv2 := HFlowContainer.new(); lv2.add_theme_constant_override("h_separation", 8); lv2.add_theme_constant_override("v_separation", 4)
+		if phone: v.add_child(lv2)
+		else:
+			var ind := MarginContainer.new(); ind.add_theme_constant_override("margin_left", 106); ind.add_child(lv2); v.add_child(ind)
 		if phone:
 			item.call(lv2, "Case" if dxm else "Brief", show_brief, "ghost")
 			if lab.mode != "researcher":
 				var hb: Button = item.call(lv2, HintPanel.button_text(lab.mode, int(LabScreen._fails.get(tid, 0)), int(LabScreen._hint_tier.get(tid, 0))), lab.play.hint_toggle, "amber"); Kit.ident(hb, "BtnHint")
 				Kit.skin(hb, "amber" if HintPanel.available(lab.mode, int(LabScreen._fails.get(tid, 0))) else "ghost", 12)
 		if not dxm:
-			if phone or not test_on_bar(): item.call(lv2, "Test x5", lab._test_start, "green")
-			if passed_here(): item.call(lv2, "Results", histo_show, "panel")
-			if reference_open(): item.call(lv2, "Reference", lab._load_reference, "panel")
+			if phone or not test_on_bar(): item.call(lv2, "Test x5", lab._test_start, "green_line")
+			if passed_here(): item.call(lv2, "Results", histo_show)
+			if reference_open(): item.call(lv2, "Reference", lab._load_reference)
 			item.call(lv2, "Restore given circuit" if Campaign.given_path(tid) != "" else "Empty bench", lab._empty_bench)
 			if lab._has_history(): item.call(lv2, "Restore previous bench", lab._restore_bench)
 	# II b. solution slots: three saved circuits per level, kept across restarts
 	if not dxm:
-		var sl: HFlowContainer = group.call("Solution slots")
+		var sl: HFlowContainer = group.call("Slots")
 		var info := PackedStringArray()
 		for x in SLOTS:
 			Kit.ident(item.call(sl, "Save to " + x, func(): slot_save(x)), "BtnSaveTo" + x)
 			var st := slot_text(x)
 			if st != "": Kit.ident(item.call(sl, "Load " + x, func(): slot_load(x)), "BtnLoad" + x)
 			info.append("%s: %s" % [x, slot_summary(st)])
-		var il := Kit.label("   ".join(info), 15, Kit.TEXT_SOFT, true); il.custom_minimum_size.x = mw - 60.0; v.add_child(il)
+		var il := Kit.label("   ".join(info), 15, Kit.TEXT_SOFT, true); il.custom_minimum_size.x = mw - (60.0 if phone else 170.0)
+		if phone: v.add_child(il)
+		else: var im := MarginContainer.new(); im.add_theme_constant_override("margin_left", 114); im.add_child(il); v.add_child(im)
 	# II c. undo and redo, when the bar has no room for them
 	if undo_in_menu() and not dxm:
 		var ed: HFlowContainer = group.call("Edit")
 		undo_btn = item.call(ed, "Undo", func(): lab.editor.undo()); redo_btn = item.call(ed, "Redo", func(): lab.editor.redo()); sync_undo()
 	# III. tools
 	var tools: HFlowContainer = group.call("Tools")
-	if tid != "" and (lab.lesion_on or lab._lesion_ok()): item.call(tools, "Leave lesions" if lab.lesion_on else "Lesions", lab._lesion_toggle, "amber" if lab.lesion_on else "panel")
-	if LabUnlocks.has(tid, "analysis"): item.call(tools, "Analysis", lab._open_analysis, "green")
+	if tid != "" and (lab.lesion_on or lab._lesion_ok()): item.call(tools, "Leave lesions" if lab.lesion_on else "Lesions", lab._lesion_toggle, "amber" if lab.lesion_on else "quiet")
+	if LabUnlocks.has(tid, "analysis"): item.call(tools, "Analysis", lab._open_analysis)
 	if not dxm and LabUnlocks.has(tid, "loadsave"):
 		item.call(tools, "Load", lab._load_dialog); item.call(tools, "Save", lab._save_dialog)
 		item.call(tools, "Copy circuit as JSON", copy_json); item.call(tools, "Paste circuit JSON", paste_json)
 		item.call(tools, "Import from a passed level", open_import)
 	if tools.get_child_count() == 0:   # an empty group: drop its heading and rule too
 		var n := v.get_child_count()
-		for k in 3: var c := v.get_child(n - 1 - k); v.remove_child(c); c.queue_free()
+		for k in (3 if phone else 2): var c := v.get_child(n - 1 - k); v.remove_child(c); c.queue_free()
 	var later := LabUnlocks.locked_text(tid)
 	if tid != "" and not lab._lesion_ok() and not dxm: later = ("Lesions open after a pass. " + later).strip_edges()
 	if tid != "" and not reference_open() and not dxm: later = (later + " The reference circuit opens once you pass the level (or in Guided mode).").strip_edges()
@@ -513,14 +547,14 @@ func open_import() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); v.custom_minimum_size.x = minf(720.0, lab.size.x - 40.0); pn.add_child(v)
 	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 12); v.add_child(hd)
 	var t := Kit.shout("Import from a passed level", 30 if not phone else 22, Kit.TEXT); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hd.add_child(t)
-	hd.add_child(Kit.btn("Close", close_import, "panel", 20 if not phone else 18))
+	hd.add_child(Kit.btn("Close", close_import, "line", 20 if not phone else 18))
 	v.add_child(Kit.label("Your circuit from a level you passed is pasted onto this bench as one group, selected so you can move it. Links to sensors and motors this level does not have are dropped, and the note says which.", 17 if not phone else 15, Kit.TEXT, true))
 	var res := import_sources(); var list: Array = res[0]
 	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.custom_minimum_size.y = minf(56.0 * maxf(list.size(), 1.0), lab.size.y * 0.5); v.add_child(sc)
 	var lv := VBoxContainer.new(); lv.add_theme_constant_override("separation", 6); lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(lv)
 	for s in list:
 		var what := "saved bench" if str(s["src"]) == "bench" else "slot " + str(s["src"])
-		var b := Kit.btn("%s · %s (%s)" % [str(s["title"]), what, Progress.neurons_text(Circuits.neuron_count(s["circuit"]))], func(): import_from(s), "panel", 18)
+		var b := Kit.btn("%s · %s (%s)" % [str(s["title"]), what, Progress.neurons_text(Circuits.neuron_count(s["circuit"]))], func(): import_from(s), "line", 18)
 		Kit.ident(b, "Imp_%s_%s" % [str(s["tid"]), str(s["src"])]); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; lv.add_child(b)
 	if list.is_empty(): lv.add_child(Kit.label("No passed level has a circuit of your own saved yet. Pass a level (its bench is saved as you build) or save one to a slot.", 17, Kit.TEXT_SOFT, true))
 	if int(res[1]) > 0: v.add_child(Kit.label("%d saved circuit%s built from a reference circuit %s not offered." % [int(res[1]), "" if int(res[1]) == 1 else "s", "is" if int(res[1]) == 1 else "are"], 15, Kit.TEXT_SOFT, true))
@@ -559,6 +593,10 @@ func fit_inspector() -> void:
 	var cap := lab.size.y * ((0.62 if big else 0.46) if Layout.phone else (0.6 if lab.lesion_on else ((0.58 if Kit.vh < 900.0 and lab._is_dx() else 0.5) if big else (0.29 if Kit.vh >= 900.0 else 0.35))))
 	if Layout.phone: lab.insp_scroll.custom_minimum_size.y = minf(want, cap)
 	else:   # a fixed height for the layout: what is selected, said or run never changes the size of the bench above it (the content scrolls inside)
+		if not big:
+			var key := "%s/%d/%s" % [lab.task_id, int(lab.size.y), str(Settings.text_boost)]
+			if lab.editor.sel.is_empty() and not lab._brief_full and lab.task_id != "": _brief_h[key] = clampf(want + 34.0, lab.size.y * (0.18 if Kit.vh >= 900.0 else 0.25), cap)   # the closed brief sets it, once per level: selecting a cell or opening More scrolls inside
+			cap = float(_brief_h.get(key, cap))
 		lab.insp_scroll.custom_minimum_size.y = 0.0; lab.inspector.custom_minimum_size.y = cap
 	if Layout.phone:
 		await lab.get_tree().process_frame
@@ -611,7 +649,7 @@ func overlay_show(testing := false) -> void:
 		var i := int(lab._test.get("i", 0))
 		v.add_child(Kit.shout("Testing  %d of %d" % [mini(i + 1, LabScreen.TEST_SEEDS.size()), LabScreen.TEST_SEEDS.size()], 34 if not phone else 26, Kit.TEXT))
 		var pl := Kit.label("", 20 if not phone else 17, Kit.TEXT_SOFT, true); pl.name = "TestProg"; v.add_child(pl)
-		v.add_child(Kit.btn("Cancel", lab._test_cancel, "panel", 20))
+		v.add_child(Kit.btn("Cancel", lab._test_cancel, "line", 20))
 		return
 	# a rubber stamp beside "N of 100" and the stars; one soft line for a reference circuit; one primary button (the next level after a pass, else run
 	# again), the rest outlined. The energy bill lives in Results (its Energy row), not here.
@@ -688,7 +726,7 @@ func histo_show() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6 if phone else 10); pn.add_child(v)
 	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 12); v.add_child(hd)
 	var t := Kit.shout("Your circuit against generated variants", 32 if not phone else 22, Kit.TEXT); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hd.add_child(t)
-	hd.add_child(Kit.btn("Close", histo_hide, "panel", 20 if not phone else 18))
+	hd.add_child(Kit.btn("Close", histo_hide, "line", 20 if not phone else 18))
 	var raw := HistogramView.load_file(tid)
 	var passed := bool(lab.tele.score.get("passed", false)) or bool(Progress.best(tid)["passed"])
 	var truth := Kit.label(HISTO_TRUTH + (" Beat their median on any axis." if not raw.is_empty() else ""), 17 if not phone else 15, Kit.TEXT, true)

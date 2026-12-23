@@ -71,7 +71,8 @@
    "optional": [
     "BtnReference",
     "BtnMoreEllipsis",
-    "BtnContinue"
+    "BtnContinue",
+    "Need_*"
    ],
    "back": {
     "control": "BtnBack",
@@ -268,6 +269,10 @@
     "TabNotes",
     "TabConcepts"
    ],
+   "optional": [
+    "Note_*",
+    "Concept_*"
+   ],
    "back": {
     "control": "BtnBack",
     "key": "Escape"
@@ -378,10 +383,13 @@
     "BtnBack",
     "StepTab",
     "StepLevel",
+    "StepMotif"
+   ],
+   "optional": [
+    "BtnMethod",
     "StepSign",
     "StepNull",
-    "StepNullModel",
-    "StepMotif"
+    "StepNullModel"
    ],
    "back": {
     "control": "BtnBack",
@@ -495,7 +503,9 @@
     "BtnConnect",
     "BtnExcitatory",
     "BtnUndo",
-    "BtnRedo"
+    "BtnRedo",
+    "FoldRaster",
+    "FoldTraces"
    ],
    "abstract": true,
    "back": {

@@ -25,7 +25,7 @@ static func ask(host: Control, title: String, text: String, yes_label: String, o
 	var t := Kit.label(title, 26, Kit.TEXT, true); v.add_child(t)
 	v.add_child(Kit.label(text, 19, Kit.TEXT_SOFT, true))
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); row.alignment = BoxContainer.ALIGNMENT_END; v.add_child(row)
-	var no := Kit.btn("Cancel", func(): c.close(), "panel", 20); Kit.ident(no, "BtnConfirmNo"); row.add_child(no)
+	var no := Kit.btn("Cancel", func(): c.close(), "line", 20); Kit.ident(no, "BtnConfirmNo"); row.add_child(no)
 	var yes := Kit.btn(yes_label, func(): c.close(); on_yes.call(), "danger" if danger else "amber", 20); Kit.ident(yes, "BtnConfirmYes"); row.add_child(yes)
 	host.add_child(c)
 	if Kit.pad_mode: no.call_deferred("grab_focus")

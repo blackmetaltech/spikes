@@ -131,9 +131,9 @@ func _build_pin() -> void:
 			set_goal(task_id, metric, goal); _build_pin(); _plot.queue_redraw(); goal_changed.emit(), "ghost", 16))
 	else:
 		var reached := value <= goal + 1e-9 if lower_better else value >= goal - 1e-9
-		_pin_row.add_child(Kit.btn("-", func(): _nudge(-1.0), "panel", 16, Vector2(40, 0)))
+		_pin_row.add_child(Kit.btn("-", func(): _nudge(-1.0), "line", 16, Vector2(40, 0)))
 		var l := Kit.label("target %s %s" % [fmt(goal), unit], 16, Kit.GREEN if reached else Kit.TEXT); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _pin_row.add_child(l)
-		_pin_row.add_child(Kit.btn("+", func(): _nudge(1.0), "panel", 16, Vector2(40, 0)))
+		_pin_row.add_child(Kit.btn("+", func(): _nudge(1.0), "line", 16, Vector2(40, 0)))
 		var st := Kit.label("reached" if reached else "%s %s to go" % [fmt(absf(value - goal)), unit], 16, Kit.GREEN if reached else Kit.TEXT_SOFT); st.size_flags_vertical = Control.SIZE_SHRINK_CENTER; st.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _pin_row.add_child(st)
 		_pin_row.add_child(Kit.btn("UNPIN", func(): goal = NAN; set_goal(task_id, metric, NAN); _build_pin(); _plot.queue_redraw(); goal_changed.emit(), "ghost", 16))
 

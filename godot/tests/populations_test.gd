@@ -61,6 +61,7 @@ func _run(app_: Node) -> void:
 # ---------------------------------------------------------------------------------------------------- campaign
 func _labels(n: Node, out: Array) -> Array:
 	if n is Label: out.append((n as Label).text)
+	elif n is Button and (n as Button).text != "": out.append((n as Button).text)   # the Needs lines are links
 	for c in n.get_children(): _labels(c, out)
 	return out
 

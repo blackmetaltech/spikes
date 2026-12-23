@@ -37,14 +37,19 @@ func build() -> void:
 	var pad := MarginContainer.new(); pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["right", "bottom"]: pad.add_theme_constant_override("margin_" + side, int(Kit.SHADOW) + 14)
 	scroll.add_child(pad)
-	var body := VBoxContainer.new(); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", int(16 * f)); pad.add_child(body)
+	var body := VBoxContainer.new(); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", int(14 * f)); pad.add_child(body)
 
-	var c1 := Kit.fig_card(1, "Spike, and what it stands on", "", Kit.PANEL, 24 if not phone else 14); body.add_child(c1[0])
+	# an open list on the page: each credit is a name in the margin and its lines beside it, parted by hairlines. No card.
+	body.add_child(Kit.fig_header(1, "Spike, and what it stands on", "", 22 if not phone else 18))
+	var rule := ColorRect.new(); rule.color = Kit.TEXT; rule.custom_minimum_size = Vector2(0, 2); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE; body.add_child(rule)
+	var first := true
 	for e in CREDITS:
-		if c1[1].get_child_count() > 1: c1[1].add_child(Kit.hsep())
-		var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 2); c1[1].add_child(b)
-		b.add_child(Kit.shout(str(e[0]), 24, Kit.TEXT))
-		b.add_child(Kit.label(str(e[1]), 18, Kit.TEXT_SOFT, true))
+		if not first: body.add_child(Kit.hsep())
+		first = false
+		var b: BoxContainer = HBoxContainer.new() if not phone else VBoxContainer.new(); b.add_theme_constant_override("separation", 24 if not phone else 2); body.add_child(b)
+		var nm := Kit.shout(str(e[0]), 22, Kit.TEXT); nm.custom_minimum_size.x = 250 if not phone else 0; nm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; b.add_child(nm)
+		var tx := Kit.label(str(e[1]), 18, Kit.TEXT_SOFT, true); tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_child(tx)
+	body.add_child(Kit.spacer(8))
 	var end := Kit.italic("Thanks for growing a nervous system.", 22, Kit.TEXT_SOFT); end.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(end)
 	if OS.get_environment("SP_CREDITS_SCROLL") != "":

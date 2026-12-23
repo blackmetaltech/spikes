@@ -61,6 +61,9 @@ var _level_set := false
 const STA_MAX_S := 20     # the reverse-correlation recording is at most this long (the stimulus is kept per millisecond)
 
 func default_focus() -> Control: return back_btn
+var _head_adv: Array = []
+var _opts := false     # the method controls (edges, nulls, null model) and the small print of the census are shown
+var _opts_btn: Button
 
 func build() -> void:
 	var f := f(); var phone := Layout.phone
@@ -90,6 +93,9 @@ func build() -> void:
 	var mopts := []
 	for mi in Wiring.MOTIFS.size(): mopts.append([mi, Wiring.MOTIFS[mi]])
 	_head_null.append(_pair("motif", Kit.ident(Kit.stepper(mopts, str(motif_sel), func(i): motif_sel = int(i); _update_strip(), 280.0 if not phone else 200.0, 18), "StepMotif"))); mrow.add_child(_head_null[-1])
+	_head_adv = [_head_motif[1], _head_motif[2], _head_null[0]]   # edges, nulls, null model: the method, behind "Method"
+	_opts_btn = Kit.btn("Hide the method" if _opts else "Show the method", func(): _opts = not _opts; _opts_btn.text = "Hide the method" if _opts else "Show the method"; _tab_changed(), "quiet", 18); Kit.ident(_opts_btn, "BtnMethod")
+	_opts_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER; mrow.add_child(_opts_btn)
 	var pops: Array = circuit.get("populations", [])
 	if pops.size() > 0:
 		pop_idx = _default_pop()
@@ -98,7 +104,7 @@ func build() -> void:
 		_head_rec.append(_pair("population", Kit.ident(Kit.stepper(popts, str(pop_idx), func(i): pop_idx = int(i); compute(), 200.0 if not phone else 150.0), "StepPop"))); mrow.add_child(_head_rec[-1])
 	var rec_st: Kit.Stepper = Kit.ident(Kit.stepper(RECORDS, str(rec_s), func(i): rec_s = int(i), 150.0 if not phone else 120.0), "StepRec")
 	_head_rec.append(_pair("record", rec_st)); mrow.add_child(_head_rec[-1]); _rec_step = rec_st
-	_head_rec.append(Kit.btn("RECORD", func(): _start_record(), "green", 20, Vector2(120, 0))); mrow.add_child(_head_rec[-1])
+	_head_rec.append(Kit.btn("RECORD", func(): _start_record(), "amber", 20, Vector2(120, 0))); mrow.add_child(_head_rec[-1])
 	var cols := HBoxContainer.new(); cols.size_flags_vertical = Control.SIZE_EXPAND_FILL; cols.add_theme_constant_override("separation", int(16 * f)); v.add_child(cols)
 	left = VBoxContainer.new(); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; left.size_flags_vertical = Control.SIZE_EXPAND_FILL; left.add_theme_constant_override("separation", int(10 * f))
 	chart = MotifChart.new(); chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL; chart.size_flags_vertical = Control.SIZE_EXPAND_FILL; left.add_child(chart)
@@ -164,6 +170,9 @@ func _tab_changed() -> void:
 	for c in _head_motif: c.visible = tab <= 1
 	for c in _head_null: c.visible = tab == 0
 	for c in _head_wiring: c.visible = tab == 7
+	for c in _head_adv: c.visible = c.visible and _opts
+	if _opts_btn != null: _opts_btn.visible = tab <= 1
+	if chart != null: chart.verbose = _opts; chart.queue_redraw()
 	for c in _head_rec: c.visible = (tab >= 2 and tab <= 4) or tab == 6
 	if tab == 6 and (rec_s == 0 or rec_s > STA_MAX_S) and _rec_step != null:   # the default length is within the stated maximum: the first option, 10 s
 		rec_s = int(RECORDS[0][0]); _rec_step.idx = 0; _rec_step.val.text = Kit.label_case(str(RECORDS[0][1]))
@@ -412,6 +421,7 @@ func _compute_energy() -> void:
 	if n == 0 or t_ms < 200.0:
 		panel.message = "Run the circuit for a few seconds in the lab (or press “Record” in another tab), then come back: the energy bill is measured from the spikes it produced."; panel.queue_redraw(); return
 	var hz := Progress.energy_hz(spikes, n, t_ms)
+	panel.extra = {"kinds": Circuits.kinds(circuit)}   # which populations inhibit: their bars are blue, as everywhere else
 	panel.data = {"hz": hz, "budget": Progress.energy_budget(task_id), "neurons": n, "par": Progress.budget(task_id), "t_ms": t_ms, "spikes": spikes,
 		"has_task": task_id != "", "clause": Progress.energy_clause(task_id) > 0.0, "per_pop": per_pop, "src": src, "gap": Progress.star3_gap(task_id, n, hz)}
 	panel.queue_redraw()
@@ -434,6 +444,7 @@ class MotifChart extends Control:
 	var level := 0
 	var model := 1      # the null model of the z-scores: 0 same number of edges, 1 same degrees, 2 same degrees and cell-type blocks (Wiring.NULLS)
 	var note := ""
+	var verbose := false   # the small print of the method under the table
 	func _ready() -> void: clip_contents = true; custom_minimum_size = Vector2(380, 300)
 	func min_text_px() -> float: return float(Kit.fs(14)) * Kit.ppl
 	func _draw() -> void:
@@ -480,6 +491,9 @@ class MotifChart extends Control:
 
 	func _footer(degenerate: bool, acc: float) -> String:
 		var g := "populations" if level == 0 else "neurons"
+		if not verbose:   # one line: what was counted and what a star means. The method is behind "Show the method".
+			var c0 := "%s graph: %d nodes, %d edges.  * = |z| > 2." % [g.capitalize(), int(result.get("nodes", 0)), int(result.get("edges", 0))]
+			return c0 + ("\nWARNING: this graph is too small or dense to randomise: z-scores are not trustworthy, nothing is starred." if degenerate else "")
 		if model != 1:   # the other two nulls: named, and no swap statistics for the one that makes none
 			var nm := str(Wiring.NULLS[clampi(model, 0, 2)][1])
 			var t0 := "%s graph: %d nodes, %d edges. Null model: %s, %d null graphs" % [g, int(result.get("nodes", 0)), int(result.get("edges", 0)), nm, int(result.get("null_samples", 0))]
@@ -524,7 +538,14 @@ class SeriesPanel extends Control:
 		Kit.draw_plate(self, Rect2(Vector2.ZERO, size - Vector2(Kit.SHADOW, Kit.SHADOW)))
 		Kit.draw_fig(self, Vector2(18, 32), 1, _title(), size.x - 44, "", 19)
 		if message != "" or data.is_empty():
-			draw_multiline_string(f, Vector2(16, 64), message if message != "" else "computing...", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(18), -1, Kit.TEXT_SOFT); return
+			var msg := message if message != "" else "computing..."
+			if msg.begins_with("Press “Record”") and size.x > 520.0 and size.y > 300.0:   # nothing recorded yet: the one thing to do, large, and what it does under it
+				var rest := msg.trim_prefix("Press “Record”: ").trim_prefix("Press “Record”")
+				draw_string(Fonts.italic, Vector2(0, size.y * 0.40), "Press Record.", HORIZONTAL_ALIGNMENT_CENTER, size.x, Kit.fs(34), Kit.TEXT)
+				var mw := minf(size.x - 120.0, 640.0)
+				draw_multiline_string(f, Vector2((size.x - mw) * 0.5, size.y * 0.40 + float(Kit.fs(18)) * 2.0), rest.substr(0, 1).to_upper() + rest.substr(1), HORIZONTAL_ALIGNMENT_CENTER, mw, Kit.fs(18), -1, Kit.TEXT_SOFT)
+			else: draw_multiline_string(f, Vector2(16, 64), msg, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(18), -1, Kit.TEXT_SOFT)
+			return
 		match kind:
 			"m4": _draw_m4(f, fb, fz)
 			"hrv": _draw_hrv(f, fb, fz)
@@ -535,8 +556,9 @@ class SeriesPanel extends Control:
 	func _rows(rows: Array, y0: float, f: Font, fb: Font) -> float:
 		var y := y0
 		for kv in rows:
-			draw_string(f, Vector2(16, y), str(kv[0]), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62, Kit.fs(17), Kit.TEXT_SOFT)
-			draw_string(Fonts.mono_med, Vector2(size.x - 176, y), str(kv[1]), HORIZONTAL_ALIGNMENT_RIGHT, 160, Kit.fs(17), Kit.TEXT); y += 28.0
+			draw_string(f, Vector2(16, y), str(kv[0]), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.42, Kit.fs(17), Kit.TEXT_SOFT)
+			var vz := Kit.fit_size(Fonts.mono_med, str(kv[1]), size.x * 0.54 - 16.0, 17, 14)   # the value has over half the row: it was cut mid-word at 160 px
+			draw_string(Fonts.mono_med, Vector2(size.x * 0.46, y), str(kv[1]), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.54 - 16.0, vz, Kit.TEXT); y += 28.0
 		return y
 	func _note(txt: String, y: float, f: Font, fz: int, col := Kit.TEXT_SOFT) -> void:
 		draw_multiline_string(f, Vector2(16, y), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, -1, col)
@@ -545,11 +567,14 @@ class SeriesPanel extends Control:
 		cl.sort_custom(func(a, b): return absf(float(a["z"])) > absf(float(b["z"])))
 		var g := "populations" if int(extra.get("level", 0)) == 0 else "neurons"
 		draw_string(f, Vector2(16, 52), "%s graph: %d nodes, %d edges, %d nulls, swaps accepted %.0f%%. %d of 199 classes present; the ten strongest:" % [g, int(data.get("nodes", 0)), int(data.get("edges", 0)), int(data.get("null_samples", 0)), float(data.get("swap_acceptance", 0.0)) * 100.0, (data.get("classes", []) as Array).size()], HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT)
-		var y := 84.0; var cols := [16.0, size.x * 0.22, size.x * 0.40, size.x * 0.58, size.x * 0.76]
-		for i in 5: draw_string(f, Vector2(cols[i], y), ["class", "edges / mutual", "count", "null mean", "z"][i], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.2, fz, Kit.TEXT_SOFT)
-		y += 8.0
+		var y := 96.0; var cols := [16.0, size.x * 0.22, size.x * 0.40, size.x * 0.58, size.x * 0.76]
+		for i in 5: draw_string(Gfx.serif_italic(), Vector2(cols[i], y), ["class", "edges / mutual", "count", "null mean", "z"][i], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.2, fz, Kit.TEXT_SOFT)
+		y += 10.0; draw_line(Vector2(12, y), Vector2(size.x - 18, y), Color(Kit.INK, 0.8), 1.5)
+		if size.x > 700.0: fz = Kit.fs(17)
+		var rh := 34.0 if size.x > 700.0 else 26.0
 		for c in cl.slice(0, 10):
-			y += 26.0; var sig := bool(c.get("significant", false))
+			y += rh; draw_line(Vector2(12, y + rh * 0.32), Vector2(size.x - 18, y + rh * 0.32), Color(Kit.LINE, 0.7), 1.0)
+			var sig := bool(c.get("significant", false))
 			var z := float(c["z"]); var col: Color = (Kit.exc() if z > 0.0 else Color("#4F5C66")) if sig else Kit.TEXT
 			draw_string(f, Vector2(cols[0], y), "#%d (id %d)" % [int(c["index"]), int(c["id"])], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.2, fz, Kit.TEXT)
 			draw_string(f, Vector2(cols[1], y), "%d / %d" % [int(c["edges"]), int(c["mutual_pairs"])], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.17, fz, Kit.TEXT)
@@ -663,14 +688,14 @@ class SeriesPanel extends Control:
 		var y := _rows([["measured over", "%.0f s, %s" % [float(d["t_ms"]) * 0.001, str(d.get("src", ""))]], ["neurons / spikes", "%d / %d" % [int(d["neurons"]), int(d["spikes"])]],
 			["mean rate per neuron", "%.1f spikes/s" % hz], ["energy ceiling (challenge)" if bool(d.get("clause", false)) else "reference ceiling", "%.0f spikes/s" % bud], ["ATP (network)", atp]], 60.0, f, fb)
 		var r := Rect2(16, y + 6.0, size.x - 32.0, 22.0); var mx := maxf(hz, bud) * 1.15
-		draw_rect(r, Color(Kit.LINE, 0.5)); draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(hz / mx, 0.0, 1.0), r.size.y)), Color(Kit.exc() if ok else Kit.RED, 0.9))
+		draw_rect(r, Color("#FBF7EE")); Gfx.ink_bar(self, Rect2(r.position, Vector2(r.size.x * clampf(hz / mx, 0.0, 1.0), r.size.y)), Kit.TEXT_SOFT if ok else Kit.RED); draw_rect(r, Color(Kit.INK, 0.6), false, 1.0)
 		var bx := r.position.x + r.size.x * bud / mx; draw_line(Vector2(bx, r.position.y - 4.0), Vector2(bx, r.end.y + 4.0), Kit.TEXT, 2.0)
 		y = r.end.y + 34.0
 		if bool(d["has_task"]):
 			var gap := str(d.get("gap", ""))
-			draw_string(fb, Vector2(16, y), _energy_line(ok, bool(d.get("clause", false))), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(17), Kit.exc() if ok else Kit.RED); y += 28.0
+			draw_string(fb, Vector2(16, y), _energy_line(ok, bool(d.get("clause", false))), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, Kit.fs(17), Kit.legible(Kit.success()) if ok else Kit.RED); y += 28.0
 			if gap != "": draw_string(f, Vector2(16, y), "Third star blocked by: " + gap, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT); y += 24.0
-		var pp: Array = d.get("per_pop", [])
+		var pp: Array = d.get("per_pop", []); var kinds: Dictionary = extra.get("kinds", {})
 		if pp.size() > 0 and y < size.y - 70.0:
 			y += 6.0; draw_string(f, Vector2(16, y), "per population (spikes/s per neuron)", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, fz, Kit.TEXT_SOFT)
 			var pmx := 1.0
@@ -680,7 +705,8 @@ class SeriesPanel extends Control:
 				if y > size.y - 40.0: break
 				draw_string(f, Vector2(16, y), str(q[0]), HORIZONTAL_ALIGNMENT_LEFT, 110, fz, Kit.TEXT)
 				var bw := size.x - 32.0 - 190.0
-				draw_rect(Rect2(130, y - 11.0, bw, 9.0), Color(Kit.LINE, 0.5)); draw_rect(Rect2(130, y - 11.0, bw * clampf(float(q[1]) / pmx, 0.0, 1.0), 9.0), Color(Kit.exc(), 0.9))
+				var pc := Kit.inh() if str(kinds.get(str(q[0]), "E")) == "I" else Kit.exc()
+				draw_rect(Rect2(130, y - 12.0, bw, 11.0), Color("#FBF7EE")); Gfx.ink_bar(self, Rect2(130, y - 12.0, bw * clampf(float(q[1]) / pmx, 0.0, 1.0), 11.0), pc); draw_rect(Rect2(130, y - 12.0, bw, 11.0), Color(Kit.INK, 0.45), false, 1.0)
 				draw_string(f, Vector2(size.x - 66.0, y), "%.1f" % float(q[1]), HORIZONTAL_ALIGNMENT_RIGHT, 50, fz, Kit.TEXT)
 		_note("Order of magnitude: 1e8 to 1e9 ATP per spike (Attwell and Laughlin 2001; Lennie 2003). The budget is 1.6 x the reference circuit's rate.", size.y - 18.0 - float(fz), f, fz)
 

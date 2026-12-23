@@ -392,7 +392,7 @@ func _reload(first := false) -> void:
 
 func _attach() -> void:
 	editor.set_circuit(circuit, tele); task_view.attach(tele); timeline_view.attach(tele); score_card.attach(tele); raster.attach(tele); traces.attach(tele); gauges.attach(tele)
-	gauges.custom_minimum_size = Vector2(0, GaugeView.min_height(maxi(1, tele.rates.size() if tele.sim != null else maxi(1, circuit.get("outputs", []).size()))))
+	gauges.custom_minimum_size = Vector2(0, GaugeView.height_for(tele.rates.keys() if tele.sim != null else (circuit.get("outputs", []) as Array).map(func(o): return str(o.get("name", "")))))
 	if run_btn != null: _sync_run_btn()
 
 func _banner(msg: String) -> void: _banner_raw("The engine rejected the circuit: " + msg)
@@ -484,7 +484,7 @@ func _sync_run_btn() -> void:
 	if run_btn == null or tele == null: return
 	var t := "Pause" if tele.sim != null and tele.running and not tele.finished and not tele.failed and _test.is_empty() else "Run"   # never "Pause" when nothing runs
 	if run_btn.text != t: run_btn.text = t
-	var kind := "amber" if (_stale and t == "Run") else "panel"
+	var kind := "amber" if t == "Run" else "panel"   # Run is the one primary of the bench; while a run plays it is the outlined Pause
 	if kind != _run_kind:
 		_run_kind = kind; Kit.skin(run_btn, kind, int((18 if Layout.phone else 22) * 0.6))
 		run_btn.tooltip_text = "The circuit changed since the last run. Press Run to see how it does now." if kind == "amber" else "Start or pause the run."

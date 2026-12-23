@@ -27,12 +27,11 @@ static func button_text(mode: String, fails: int, shown: int) -> String:
 ## `hints`: [{tier, text, target}] from Task::hints(); `shown`: highest tier revealed (0 = none).
 func show_state(mode: String, hints: Array, shown: int, fails: int) -> HintPanel:
 	for c in get_children(): remove_child(c); c.queue_free()
-	add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL, Kit.AMBER, 1, 12, 12 if Layout.phone else 16, true)); Kit.ident(self, "HintCard")
+	add_theme_stylebox_override("panel", Kit.sb(Kit.PANEL, Color(Kit.INK, 0.7), 1, 12, 12 if Layout.phone else 16, true)); Kit.ident(self, "HintCard")
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6 if Layout.phone else 8); add_child(v)
 	var hd := HBoxContainer.new(); hd.add_theme_constant_override("separation", 10); v.add_child(hd)
 	var t := Kit.shout("Hints", 26 if not Layout.phone else 20, Kit.TEXT); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(t)
-	hd.add_child(Kit.chip(mode.to_upper(), Kit.AMBER if mode != "guided" else Kit.GREEN, 14))
-	hd.add_child(Kit.ident(Kit.btn("X", func(): close_pressed.emit(), "panel", 16), "BtnHintClose"))
+	hd.add_child(Kit.ident(Kit.btn("Close", func(): close_pressed.emit(), "quiet", 16), "BtnHintClose"))
 	var fs := 17 if not Layout.phone else 15
 	if mode == "researcher":
 		v.add_child(Kit.label("Researcher mode has no hints. Switch to Standard or Guided (the More menu, or the campaign header) to get them.", fs, Kit.TEXT_SOFT, true)); return self
@@ -49,16 +48,17 @@ func show_state(mode: String, hints: Array, shown: int, fails: int) -> HintPanel
 		if not by.has(tr): by[tr] = h
 	if by.is_empty():
 		v.add_child(Kit.label("Run the circuit once so the hint can look at what went wrong, then ask again.", fs, Kit.TEXT_SOFT, true))
-		v.add_child(Kit.btn("ASK AGAIN", func(): next_pressed.emit(), "amber", 18)); return self
-	for tr in [1, 2, 3]:
+		v.add_child(Kit.btn("ASK AGAIN", func(): next_pressed.emit(), "line", 18)); return self
+	for tr in [3, 2, 1]:   # the newest on top (a phone shows only the first lines), the earlier ones dim under it
 		if tr > shown or not by.has(tr): continue
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); body.add_child(row)
-		var ch := Kit.chip("%d  %s" % [tr, TIER_NAMES[tr]], Kit.GAMBOGE if tr < 3 else Kit.TEXT, 14); ch.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; row.add_child(ch)
+		var newest: bool = int(tr) == shown
+		var ch := Kit.italic("%d. %s" % [tr, Kit.label_case(str(TIER_NAMES[tr]))], fs, Kit.TEXT if newest else Kit.TEXT_SOFT); ch.custom_minimum_size.x = 150.0 if not Layout.phone else 110.0; ch.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; row.add_child(ch)
 		var h: Dictionary = by[tr]; var txt := str(h.get("text", ""))
 		if tr == 2 and str(h.get("target", "")) != "": txt += "  (outlined in the editor)" if txt != "" else "Look at the outlined part of the circuit."
-		var l := Kit.label(txt, fs, Kit.TEXT, true); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
+		var l := Kit.label(txt, fs + (1 if newest and not Layout.phone else 0), Kit.TEXT if newest else Kit.TEXT_SOFT, true); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
 	var nxt := shown + 1
 	while nxt <= 3 and not by.has(nxt): nxt += 1
-	if nxt <= 3: v.add_child(Kit.ident(Kit.btn("Show hint %d: %s" % [nxt, str(TIER_NAMES[nxt]).to_lower()], func(): next_pressed.emit(), "amber", 18), "BtnHintNext"))
+	if nxt <= 3: v.add_child(Kit.ident(Kit.btn("Show hint %d: %s" % [nxt, str(TIER_NAMES[nxt]).to_lower()], func(): next_pressed.emit(), "line", 18), "BtnHintNext"))
 	else: v.add_child(Kit.label("That is every hint.", fs - 1, Kit.TEXT_SOFT, true))
 	return self

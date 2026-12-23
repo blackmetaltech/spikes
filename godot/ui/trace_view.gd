@@ -7,6 +7,17 @@ const MIN_SPAN := 500.0          # the shortest time axis (ms)
 var _bins := RunBins.new()       # voltage per watched neuron: lowest and highest per time bin
 var _sbins := RunBins.new()      # spikes per watched neuron
 var _layer: Control
+var folded := false              # put away: one line (the caption and "show")
+var _fold_h := -1.0
+func set_folded(on: bool) -> void:
+	if on == folded: return
+	if on:
+		_set_collapsed(false); _fold_h = custom_minimum_size.y; custom_minimum_size.y = COLLAPSED_H; size_flags_vertical = Control.SIZE_FILL
+	else:
+		if _fold_h >= 0.0: custom_minimum_size.y = _fold_h
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+	folded = on; queue_redraw()
+	if _layer != null: _layer.queue_redraw()
 var _range := {}    # neuron -> Vector2(lo, hi), eased
 const V_MIN := -90.0  # the voltage axis is clamped to a membrane's real range: current-based synapses have no reversal floor, so a model can sink
 const V_MAX := 40.0   # to -400 mV (the fly's Kenyon cells); the lane says so instead of rescaling to an impossible axis
@@ -63,7 +74,7 @@ func span_ms() -> float: return maxf(tele.view_t if tele != null else 0.0, MIN_S
 func _process(_dt: float) -> void:
 	if tele != null: _feed()   # also while hidden: the history must not have holes
 	if not is_visible_in_tree(): return
-	_set_collapsed(membraneless())
+	if not folded: _set_collapsed(membraneless())
 	if tele != null: _auto_pick()
 	queue_redraw(); _layer.queue_redraw()
 
@@ -137,6 +148,8 @@ func _draw() -> void:
 	var fz := Kit.fs(14); var f := Fonts.regular
 	Gfx.card(self, size)
 	Kit.draw_fig(self, Vector2(14, 21), 4, "Membrane potential", _head_w() + 12.0, "", 16)
+	draw_string(Gfx.serif_italic(), Vector2(size.x - 74, 21), "show" if folded else "hide", HORIZONTAL_ALIGNMENT_RIGHT, 60, fz, Kit.TEXT_SOFT)
+	if folded: return
 	if tele == null or tele.sim == null:   # nothing built yet: the blank chart paper the first trace will be drawn on, and a line saying so
 		var er := Rect2(fz * 3.4, 30.0, size.x - fz * 3.4 - 12.0, size.y - 42.0)
 		if er.size.y > 30.0:
@@ -176,7 +189,6 @@ func _draw() -> void:
 		var xx := bot.position.x + bot.size.x * tt2 / span
 		if int(roundf(tt2 / gs)) % lab_every == 0: draw_string(Gfx.mono(), Vector2(xx - 30, bot.end.y + float(fz) + 3.0), tick_text(tt2, gs * lab_every), HORIZONTAL_ALIGNMENT_CENTER, 60, fz, Kit.TEXT_SOFT)
 		tt2 += gs
-	draw_string(Gfx.mono(), Vector2(size.x - 230, 20), "whole run", HORIZONTAL_ALIGNMENT_RIGHT, 216, fz, Kit.TEXT_SOFT)
 
 ## The voltage axis of a lane: the range the whole run has covered (so the first seconds stay inside the lane too), eased.
 func _lane_range(nid: int) -> Vector2:
@@ -199,7 +211,7 @@ func _lane_range(nid: int) -> Vector2:
 ## The trace of the whole run: one pixel column per bin group, a vertical stroke from the lowest to the highest voltage in it, joined to the column before so the
 ## line has no gaps (a run just begun has fewer bins than columns: then it is a plain polyline). The newest column ends at the "now" edge.
 func _draw_traces(layer: Control) -> void:
-	if tele == null or tele.sim == null or _collapsed: return
+	if tele == null or tele.sim == null or _collapsed or folded: return
 	var span := span_ms()
 	var all_lanes := _lanes()
 	for ln in all_lanes:

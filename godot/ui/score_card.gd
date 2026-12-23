@@ -36,9 +36,9 @@ func _acts_wanted() -> Array:
 	var tid: String = lab.task_id
 	var nx := Progress.next_task(tid)
 	if nx != "": out.append(["Next level →", "BtnScoreNext", "amber", func(): lab.app.open_lab(nx)])
-	if not lab._is_reference(): out.append(["Results", "BtnScoreResults", "panel", func(): lab.layout.histo_show()])
-	if lab._lesion_ok(): out.append(["Lesion lab", "BtnScoreLesionLab", "panel", func(): lab.les.open()])
-	if LabUnlocks.has(tid, "analysis"): out.append(["Analysis", "BtnScoreAnalysis", "panel", func(): lab._open_analysis()])
+	if not lab._is_reference(): out.append(["Results", "BtnScoreResults", "line", func(): lab.layout.histo_show()])
+	if lab._lesion_ok(): out.append(["Lesion lab", "BtnScoreLesionLab", "line", func(): lab.les.open()])
+	if LabUnlocks.has(tid, "analysis"): out.append(["Analysis", "BtnScoreAnalysis", "line", func(): lab._open_analysis()])
 	return out
 
 func _sync_actions() -> void:
@@ -212,8 +212,7 @@ func _draw() -> void:
 	var fc := Fonts.caps   # a specimen label: the plate's lettering, not a sans badge
 	var sw := fc.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 18.0
 	var hy := 10.0
-	draw_rect(Rect2(x, hy, sw, float(fz) + 8.0), Color(scol, 0.08)); draw_rect(Rect2(x, hy, sw, float(fz) + 8.0), scol, false, 1.0)
-	draw_string(fc, Vector2(x + 9, hy + float(fz) + 1.0), status, HORIZONTAL_ALIGNMENT_LEFT, sw, fz, Kit.legible(scol))
+	draw_string(fc, Vector2(x, hy + float(fz) + 1.0), status, HORIZONTAL_ALIGNMENT_LEFT, sw, fz, Kit.legible(scol))
 	var btn_w := (_details_btn.size.x + 14.0) if _details_btn != null and _details_btn.visible else 0.0
 	var stars_x := size.x - btn_w - 3.0 * 25.0 - 8.0
 	if has_task:

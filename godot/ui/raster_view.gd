@@ -13,6 +13,13 @@ var _cols_w := 0
 var _cols_n := -1   # the neuron count the cached columns were made for: a lab circuit that changes under the same Telemetry must not reuse them
 var _rate_t := -1000.0
 var _layer: Control
+var folded := false              # put away: one line (the caption and "show"), the room goes to the body view
+const FOLDED_H := 34.0
+func set_folded(on: bool) -> void:
+	folded = on; size_flags_vertical = Control.SIZE_FILL if on else Control.SIZE_EXPAND_FILL
+	if on: custom_minimum_size.y = FOLDED_H
+	queue_redraw()
+	if _layer != null: _layer.queue_redraw()
 
 class Layer extends Control:
 	var owner_view: Control
@@ -103,6 +110,7 @@ const HEAT_POPS := 8
 
 ## Every population gets at least one label line: the panel asks for that much height (up to HEAT_POPS bands; more bands than that thin their labels).
 func _want_height() -> void:
+	if folded: custom_minimum_size.y = FOLDED_H; return
 	var np := (tele.circuit.get("populations", []) as Array).size() if tele != null else 1
 	var fz := float(Kit.fs(14))
 	var want := 26.0 + float(clampi(np, 2, 6)) * (fz + 2.0) + fz + 14.0   # the body view keeps its room: past six groups the bands share the height
@@ -155,6 +163,9 @@ func bands() -> Array:
 func _draw() -> void:
 	var fz := Kit.fs(14); var pl := _plot()
 	Gfx.card(self, size)
+	draw_string(Gfx.serif_italic(), Vector2(size.x - 74, 21), "show" if folded else "hide", HORIZONTAL_ALIGNMENT_RIGHT, 60, fz, Kit.TEXT_SOFT)
+	if folded:
+		Kit.draw_fig(self, Vector2(14, 21), 3, "Spike raster" if not heat_mode() else "Population activity", 280.0, "", 16); return
 	Gfx.chart_strip(self, pl, 12.0)
 	if _rate_only():
 		Kit.draw_fig(self, Vector2(14, 21), 3, "Population rates", 260.0, "", 16)
@@ -168,8 +179,7 @@ func _draw() -> void:
 		draw_line(Vector2(x, pl.end.y), Vector2(x, pl.end.y + 4.0), Color(Kit.INK, 0.7), 1.0)
 		if int(roundf(t / gs)) % lab_every == 0: draw_string(Gfx.mono(), Vector2(x - 30, pl.end.y + float(fz) + 3.0), TraceView.tick_text(t, gs * lab_every), HORIZONTAL_ALIGNMENT_CENTER, 60, fz, Kit.TEXT_SOFT)
 		t += gs
-	var wt := "whole run" + ((", full stain %d spikes/s per cell" % int(roundf(_heat_max))) if heat and size.x > 620 else "")
-	draw_string(Gfx.mono(), Vector2(size.x - 470, 20), wt + (", model time" if size.x > 560 and not heat else ""), HORIZONTAL_ALIGNMENT_RIGHT, 456, fz, Kit.TEXT_SOFT)
+	if heat and size.x > 620: draw_string(Gfx.mono(), Vector2(size.x - 540, 20), "full stain %d spikes/s per cell" % int(roundf(_heat_max)), HORIZONTAL_ALIGNMENT_RIGHT, 456, fz, Kit.TEXT_SOFT)   # only what the picture needs: the scale of the stain
 	if tele == null or tele.n == 0: return
 	var g := _gutter(); var last_y := -1e9
 	var bl := bands(); var pitch := 1e9   # the closest two bands (their centres): when the labels would touch, they are set in a smaller italic (down to 11 px) so every band keeps its name
@@ -189,7 +199,7 @@ func _draw() -> void:
 		draw_string(fi, Vector2(8, ly), txt, HORIZONTAL_ALIGNMENT_LEFT, lw, lz, Kit.TEXT)
 
 func _draw_spikes(layer: Control) -> void:
-	if tele == null or tele.n == 0 or _rate_only(): return
+	if tele == null or tele.n == 0 or _rate_only() or folded: return
 	var pl := _plot()
 	var bl := bands()
 	if heat_mode(): _draw_heat(layer, pl, bl); return
