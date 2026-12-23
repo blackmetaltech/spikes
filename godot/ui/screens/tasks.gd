@@ -307,7 +307,7 @@ func _fill_detail() -> void:
 			if bool(n2["met"]) or seen.has(lv): continue
 			seen.append(lv)
 			var nb := Kit.btn("", func(): goto_level(lv), "quiet", int(18 * f) if not phone else 15); Kit.ident(nb, "Need_" + lv)
-			nb.text = "Needs %s →" % str(n2["level_title"]); nb.tooltip_text = "This level uses “%s”. Click to go to the level that teaches it." % str(n2["title"])
+			nb.text = ("Needs %s →" % str(n2["level_title"])) if str(n2["title"]).to_lower() == str(n2["level_title"]).to_lower() else "Needs %s, from %s →" % [str(n2["title"]), str(n2["level_title"])]; nb.tooltip_text = "This level uses “%s”. Click to go to the level that teaches it." % str(n2["title"])
 			nb.alignment = HORIZONTAL_ALIGNMENT_LEFT; nb.clip_text = true; nb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; detail_box.add_child(nb)
 	var mb := Kit.btn("Hide the details" if _brief_full else "Show the details", func(): _brief_full = not _brief_full; _fill_detail(), "quiet", 18); Kit.ident(mb, "BtnMoreEllipsis"); mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; detail_box.add_child(mb)
 	if not _brief_full:

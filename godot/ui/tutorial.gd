@@ -538,6 +538,11 @@ func _ensure_ui() -> void:
 	_btn_next = _mk("Next", _next, "amber", bs, "TutNext"); row.add_child(_btn_next)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(sp)
 	_btn_skip = _mk("Skip tutorial", func(): _finish("skipped", true), "quiet", bs, "TutSkip"); row.add_child(_btn_skip)
+	# the D-pad walks the banner in its own order, whatever else on the screen is near (a hidden button is passed over)
+	var order: Array = [_btn_back, _btn_do, _btn_next, _btn_skip]
+	for k in order.size():
+		if k > 0: (order[k] as Control).focus_neighbor_left = (order[k] as Control).get_path_to(order[k - 1])
+		if k < order.size() - 1: (order[k] as Control).focus_neighbor_right = (order[k] as Control).get_path_to(order[k + 1])
 	add_child(_banner); _banner.visible = false; _banner.z_index = 70   # above the lab's toasts (z 61)
 	if tip_task != "": _build_tip()
 	_refresh_text()

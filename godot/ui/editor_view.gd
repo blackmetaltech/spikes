@@ -410,19 +410,23 @@ func _do_fit() -> void:
 	view_off = room.get_center() - ub.get_center()
 	_gkey = []; view_changed.emit()
 
+## The clear margin at the top of the bench (the figure caption and the dendrites that stand above a group): full on a tall bench, down to 8 px on a short one,
+## where the zoom matters more.
+func _fit_top(full: float) -> float: return lerpf(8.0, full, clampf((size.y - 340.0) / 160.0, 0.0, 1.0))
+
 ## The room for the neuron block: the canvas less the card columns and the phone sheet.
 func _fit_avail() -> Rect2:
 	var cw := _card_size().x
 	var ni := _items_count("in"); var no := _items_count("out")
 	var side_in := float(_card_cols(ni)) * (cw + 14.0) + 62.0 if ni > 0 else 0.0
 	var side_out := float(_card_cols(no)) * (cw + 14.0) + 62.0 if no > 0 else 0.0
-	var top := 48.0 if not Layout.phone else 26.0; var bottom := (40.0 if inset_bottom > 0.0 else 34.0) + inset_bottom
+	var top := _fit_top(48.0); var bottom := (40.0 if inset_bottom > 0.0 else 34.0) + inset_bottom
 	return Rect2(12.0 + side_in, top, maxf(size.x - 24.0 - side_in - side_out, 80.0), maxf(size.y - top - bottom, 80.0))
 
 ## The whole canvas less a margin and the phone sheet (what the block and its cards together must fit).
 func _fit_room() -> Rect2:
 	var bottom := (40.0 if inset_bottom > 0.0 else 30.0) + inset_bottom
-	var top := 36.0 if not Layout.phone else 18.0   # under "Fig. 1.": the apical dendrites stand above a group's own rectangle
+	var top := _fit_top(36.0)   # under "Fig. 1.": the apical dendrites stand above a group's own rectangle
 	return Rect2(8.0, top, maxf(size.x - 16.0, 80.0), maxf(size.y - top - bottom, 80.0))
 
 func _items_count(side: String) -> int: return _card_items(side).size()
