@@ -49,7 +49,7 @@ func show_state(mode: String, hints: Array, shown: int, fails: int) -> HintPanel
 	if by.is_empty():
 		v.add_child(Kit.label("Run the circuit once so the hint can look at what went wrong, then ask again.", fs, Kit.TEXT_SOFT, true))
 		v.add_child(Kit.btn("ASK AGAIN", func(): next_pressed.emit(), "line", 18)); return self
-	for tr in [1, 2, 3]:
+	for tr in [3, 2, 1]:   # the newest on top (a phone shows only the first lines), the earlier ones dim under it
 		if tr > shown or not by.has(tr): continue
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); body.add_child(row)
 		var newest: bool = int(tr) == shown

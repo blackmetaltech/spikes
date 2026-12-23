@@ -406,7 +406,7 @@ static func _heart(c: Control, t: Telemetry, r: Rect2) -> void:
 	var th := _tile_h(26 if small else 30); var gap := 6.0
 	var tw := (w - gap * float(tiles.size() - 1)) / float(tiles.size())
 	if tw < 150.0:   # narrow columns: the short captions, whole, instead of the long ones cut
-		for tl in tiles: tl[0] = {"heart rate (bpm)": "bpm", "pressure (mmHg)": "mmHg", "mean pressure (mmHg)": "mean mmHg", "stroke vol. (mL)": "stroke, mL"}.get(str(tl[0]), tl[0])
+		for tl in tiles: tl[0] = {"heart rate (bpm)": "bpm", "pressure (mmHg)": "mmHg", "mean pressure (mmHg)": "mean mmHg", "stroke vol. (mL)": "stroke, mL" if tw >= 95.0 else "mL"}.get(str(tl[0]), tl[0])
 	for k in tiles.size(): _tile(c, Rect2(x + (tw + gap) * float(k), y, tw, th), tiles[k][0], tiles[k][1], tiles[k][2], 26 if small else (40 if k == 0 else 26))
 	var ey := y + th + 8.0; var er := Rect2(x, ey, w, r.end.y - strip_h - ey - 2.0)
 	if er.size.y > 30.0: _ecg_panel(c, er, beats, tn)
