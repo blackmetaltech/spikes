@@ -500,6 +500,7 @@
     "Editor"
    ],
    "optional": [
+    "BtnMicroscope",
     "BtnConnect",
     "BtnExcitatory",
     "BtnUndo",
@@ -1664,6 +1665,16 @@
    "control": "BtnNoise",
    "sandbox_only": true,
    "guard": "sandbox only: a level is scored on its own sensors, so a free noise input there would cap the score"
+  },
+  {
+   "id": "lab.microscope",
+   "from": "lab.task",
+   "to": "lab.task",
+   "control": "BtnMicroscope",
+   "expect": {
+    "tissue": true
+   },
+   "note": "The circuit under the microscope: the same key brings the drawing back."
   },
   {
    "id": "lab.connect",

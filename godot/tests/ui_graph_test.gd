@@ -975,6 +975,7 @@ func _check_expect(e: Dictionary, before: Dictionary) -> void:
 			"setting":
 				var key := str(ex[k]); var was: bool = before["rm"] if key == "reduced_motion" else before["tel"]
 				if (Settings.reduced_motion if key == "reduced_motion" else Settings.telemetry) == was: _fail("the setting %s did not flip" % key)
+			"tissue": if _lab() == null or _lab().layout.tissue_on() != bool(ex[k]): _fail("the microscope is %s" % ("off" if bool(ex[k]) else "on"))
 			"editor_tool": if _lab().editor.tool != str(ex[k]): _fail("the editor tool is '%s', expected '%s'" % [_lab().editor.tool, ex[k]])
 			"reference": if _lab()._is_reference() != bool(ex[k]): _fail("the bench is %sthe reference circuit" % ("not " if bool(ex[k]) else ""))
 			"enabled":

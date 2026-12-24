@@ -26,6 +26,18 @@ var redo_btn: Button = null
 const SLOTS := ["A", "B", "C"]
 static var _mem_slots := {}       # solution slots while saving is off (test hooks): "<task>/<slot>" -> circuit text, for the session only
 
+var tissue: TissueView = null      # the bench through the microscope (made when it is first asked for)
+var tissue_btn: Button = null
+var _bench_card: Control = null; var _bench_frame: Control = null
+
+func tissue_on() -> bool: return tissue != null and is_instance_valid(tissue) and tissue.visible
+
+## The circuit plate or the same circuit as living tissue. Nothing about the circuit or the run changes.
+func set_tissue(on: bool) -> void:
+	if on == tissue_on() or _bench_card == null: return
+	if on and (tissue == null or not is_instance_valid(tissue)): tissue = TissueView.new(); Kit.ident(tissue, "Tissue"); tissue.editor = lab.editor; _bench_card.add_child(tissue); _bench_card.move_child(tissue, lab.editor.get_index() + 1)
+	tissue.visible = on; tissue_btn.text = "Drawing" if on else "Microscope"; _bench_frame.queue_redraw()
+
 func build() -> void:
 	var phone := Layout.phone; var f := Kit.f()
 	lab.add_child(Kit.bench())
@@ -53,7 +65,12 @@ func build() -> void:
 	var frame := Control.new(); Kit.ident(frame, "BenchFrame"); frame.mouse_filter = Control.MOUSE_FILTER_IGNORE; edp.add_child(frame)
 	frame.draw.connect(func():
 		frame.draw_rect(Rect2(Vector2.ONE, frame.size - Vector2(2, 2)), Color(Kit.INK, Gfx.CARD_INK), false, Kit.OUTLINE)
-		if not phone: Kit.draw_fig(frame, Vector2(14, 26), 1, "Circuit", 220.0, "", 16))
+		if not phone and tissue_on(): frame.draw_rect(Rect2(5, 5, 380.0 * f, 34.0 * f), Kit.PANEL)   # the caption keeps its paper over the dark picture
+		if not phone: Kit.draw_fig(frame, Vector2(14, 26), 1, "Circuit" if not tissue_on() else "Circuit, under the microscope", 420.0 * f, "", 16))
+	var tcorner := MarginContainer.new(); tcorner.mouse_filter = Control.MOUSE_FILTER_IGNORE; tcorner.size_flags_horizontal = Control.SIZE_SHRINK_END; tcorner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for side in ["left", "right", "top", "bottom"]: tcorner.add_theme_constant_override("margin_" + side, 8)
+	tissue_btn = Kit.ident(Kit.btn("Microscope", func(): set_tissue(not tissue_on()), "panel", 14 if phone else int(16 * f), Vector2(0, 0)), "BtnMicroscope") as Button; tissue_btn.tooltip_text = "See the same circuit as living tissue, in three dimensions. (M)"
+	tcorner.add_child(tissue_btn); edp.add_child(tcorner); _bench_card = edp; _bench_frame = frame; tissue = null
 	editor.structure_changed.connect(lab._on_structure); editor.moved.connect(lab._autosave)   # a dropped neuron is saved at once
 	editor.history_changed.connect(sync_undo); editor.circuit_restored.connect(_on_restored); editor.command.connect(_on_command)
 	editor.blocked = modal_open
@@ -287,6 +304,7 @@ func _on_command(name: String) -> void:
 		"check": if check_btn != null and is_instance_valid(check_btn) and check_btn.is_visible_in_tree() and not check_btn.disabled: lab.play.check_start()
 		"reset": lab._restart(false)
 		"inspect": focus_inspector.call_deferred()
+		"microscope": set_tissue(not tissue_on())
 
 ## The first control of the inspector takes the focus (keyboard and pad: Y / I on the bench).
 func focus_inspector() -> void:

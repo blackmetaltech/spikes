@@ -2137,6 +2137,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			KEY_MINUS, KEY_KP_SUBTRACT: zoom_at(size * 0.5, 0.8)
 			KEY_C: command.emit("check")
 			KEY_R: command.emit("reset")
+			KEY_M: command.emit("microscope")
 			KEY_I: _inspect()
 			KEY_DELETE, KEY_BACKSPACE: delete_selected()
 			_: done = false

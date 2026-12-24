@@ -131,6 +131,7 @@ func build() -> void:
 		if Circuits.pop_index(circuit, app.lab_select) >= 0: editor.select({"t": "pop", "id": app.lab_select})
 		app.lab_select = ""
 	if OS.get_environment("SP_SEL") != "": _select_env(OS.get_environment("SP_SEL"))
+	if OS.get_environment("SP_TISSUE") != "": layout.set_tissue(true)
 	if OS.get_environment("SP_MENU") != "": layout.open_menu()
 	if OS.get_environment("SP_PARTS") != "": layout.open_parts()
 	if OS.get_environment("SP_LESION") != "": les.env.call_deferred()
