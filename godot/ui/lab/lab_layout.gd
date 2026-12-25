@@ -65,7 +65,6 @@ func build() -> void:
 	var frame := Control.new(); Kit.ident(frame, "BenchFrame"); frame.mouse_filter = Control.MOUSE_FILTER_IGNORE; edp.add_child(frame)
 	frame.draw.connect(func():
 		frame.draw_rect(Rect2(Vector2.ONE, frame.size - Vector2(2, 2)), Color(Kit.INK, Gfx.CARD_INK), false, Kit.OUTLINE)
-		if not phone and tissue_on(): frame.draw_rect(Rect2(5, 5, 380.0 * f, 34.0 * f), Kit.PANEL)   # the caption keeps its paper over the dark picture
 		if not phone: Kit.draw_fig(frame, Vector2(14, 26), 1, "Circuit" if not tissue_on() else "Circuit, under the microscope", 420.0 * f, "", 16))
 	var tcorner := MarginContainer.new(); tcorner.mouse_filter = Control.MOUSE_FILTER_IGNORE; tcorner.size_flags_horizontal = Control.SIZE_SHRINK_END; tcorner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	for side in ["left", "right", "top", "bottom"]: tcorner.add_theme_constant_override("margin_" + side, 8)
