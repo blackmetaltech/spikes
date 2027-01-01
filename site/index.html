@@ -44,7 +44,7 @@
       <a href="#do">What you do</a>
       <a href="#wings">The wings</a>
       <a href="#run">See it run</a>
-      <a href="#honest">Honest</a>
+      <a href="#honest">Simulation</a>
       <a href="wiki/">Wiki</a>
       <a href="https://github.com/blackmetaltech/spikes">GitHub</a>
     </nav>
@@ -59,16 +59,16 @@
   <canvas class="cells" id="cells" aria-hidden="true"></canvas>
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="runhead">Plate I <span aria-hidden="true">·</span> A game about neural circuits</p>
+      <p class="runhead">Plate I <span aria-hidden="true">·</span> Spiking Neural Circuit Game</p>
       <h1 class="wordmark">Spike<span>.</span></h1>
-      <p class="tagline">grow a nervous system</p>
-      <p class="lede">Wire neurons. Run a body. Connect sensors to interneurons to motor pools and a leg kicks, a lamprey swims, a heart holds its pressure when you stand up.</p>
-      <p class="lede2">Every neuron is a <a href="https://www.nest-simulator.org/">NEST</a> model, simulated live, in NEST's own units: mV, ms, pA, nS, Hz.</p>
+      <p class="tagline">Build neural circuits that run living bodies.</p>
+      <p class="lede">Connect sensors, interneurons, and motor pools and watch them work live: a leg kicks, a lamprey swims, a heart holds blood pressure when you stand up.</p>
+      <p class="lede2">Every neuron is a real <a href="https://www.nest-simulator.org/">NEST</a> model running inside the game in standard units (mV, ms, pA, nS, Hz).</p>
       <div class="cta">
         <a class="btn ink" id="dl-main" href="https://github.com/blackmetaltech/spikes/releases/latest">Download for Linux <i>free</i></a>
         <a class="btn" href="#run">See it run</a>
       </div>
-      <p class="platforms">Runs on Linux, macOS and Windows. <a href="https://github.com/blackmetaltech/spikes/issues">Tell us what broke.</a></p>
+      <p class="platforms">Runs on Linux, macOS, and Windows. <a href="https://github.com/blackmetaltech/spikes/issues">Report a bug on GitHub.</a></p>
     </div>
     <figure class="hero-fig">
       <div class="frame clip" data-clip>
@@ -79,15 +79,15 @@
         </video>
         <button class="play" type="button" aria-label="Play the clip"></button>
       </div>
-      <figcaption><b>Fig. 1.</b> A lamprey swims on a half-centre oscillator: left and right pools inhibit each other and tire, so they take turns. Live, at true speed.</figcaption>
+      <figcaption><b>Fig. 1.</b> A lamprey swimming on a half-center oscillator: left and right pools inhibit each other and adapt, so they alternate automatically. Running live at 1x speed.</figcaption>
     </figure>
   </div>
   <div class="wrap">
     <dl class="facts" aria-label="At a glance">
-      <div><dt>94</dt><dd>levels in four wings: Body, Bestiary, Theory, Atlas</dd></div>
+      <div><dt>94</dt><dd>levels across Body, Bestiary, Theory, and Atlas</dd></div>
       <div><dt>29</dt><dd>cell types, from integrate-and-fire to Hodgkin-Huxley</dd></div>
-      <div><dt>1 ms</dt><dd>per step. Circuit and body move together.</dd></div>
-      <div><dt>0</dt><dd>numbers in a verdict. It names what is missing, not the answer.</dd></div>
+      <div><dt>1 ms</dt><dd>closed-loop timestep coupling circuit and body</dd></div>
+      <div><dt>Real</dt><dd>NEST simulator compiled directly into the engine</dd></div>
     </dl>
   </div>
 </section>
@@ -95,9 +95,9 @@
 <!-- II. ONE SCREEN -->
 <section class="s" id="what">
   <div class="wrap">
-    <p class="kicker">What it is</p>
-    <h2>A bench, a body and the scopes between them</h2>
-    <p class="sub">Each level hands you sensors, motors and an empty bench. Add neurons, drag connections, set weights. The circuit drives a simplified body, one millisecond at a time. You read the result off a physiologist's instruments.</p>
+    <p class="kicker">The lab</p>
+    <h2>Circuit bench, live body, and scopes on one screen</h2>
+    <p class="sub">Each level starts with an empty bench plus the body's sensors and motor pools. Drop in neurons, wire synapses, tune weights, and watch the physiology respond millisecond by millisecond.</p>
     <figure class="annot">
       <div class="frame">
         <div class="annot-img">
@@ -131,32 +131,32 @@
 <!-- III. WHAT YOU DO -->
 <section class="s alt" id="do">
   <div class="wrap">
-    <p class="kicker">What you do</p>
-    <h2>Six verbs</h2>
+    <p class="kicker">Gameplay</p>
+    <h2>How it plays</h2>
     <div class="verbs">
       <article class="verb plate">
         <img src="assets/media/tutorial-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The interactive tutorial on the first level: the lab dimmed except the sensor card, and a banner asking you to raise the weight until the cell spikes">
-        <div><h3><i>I.</i> Build</h3><p>Start with an empty bench and the level's sensors and motors. Add cells from a parts bin of NEST and NESTML models: integrate-and-fire, adaptive exponential, Izhikevich, Hodgkin-Huxley, an SA-node pacemaker, a brainstem burster, a crab STG cell. Drag connections. Set weights. A tutorial walks you through the first neuron.</p></div>
+        <div><h3><i>I.</i> Build</h3><p>Start with the level's sensors and motors on an open bench. Add NEST and NESTML cell models — integrate-and-fire, AdEx, Izhikevich, Hodgkin-Huxley, SA-node pacemakers, brainstem bursters, crab STG cells — then wire them up and tune weights. An interactive tutorial walks you through your first circuit.</p></div>
       </article>
       <article class="verb plate">
         <img src="assets/media/heart-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The autonomic heart level running: a drawn heart with heart rate, pressure and stroke volume readouts, an ECG strip, and the circuit of sympathetic and vagal pools">
-        <div><h3><i>II.</i> Run</h3><p>Watch it live: spike raster, voltage traces, gauges, and the body. A limb, a heart with blood pressure, lungs, an eye, a gut, a swimming lamprey, a crawling worm, a fly's compass.</p></div>
+        <div><h3><i>II.</i> Run</h3><p>Watch your circuit run in real time with a live spike raster, voltage traces, gauges, and an animated body: a limb, heart and circulation, lungs, pupil, gut, lamprey, worm, or fly compass.</p></div>
       </article>
       <article class="verb plate">
         <img src="assets/media/check-fail-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="A CHECK result card reading Not passed: left and right are not alternating, the bursts of the two sides overlap too much">
-        <div><h3><i>III.</i> Check</h3><p>Instant scoring in five slightly different worlds (seeds). Pass all five for the second star. The verdict says what your circuit did and what is missing. It never gives the answer.</p></div>
+        <div><h3><i>III.</i> Check</h3><p>Hit CHECK to score your circuit across five random seeds. Passing all five earns the second star. If it fails, the verdict tells you what went wrong behaviorally without spoiling the solution.</p></div>
       </article>
       <article class="verb plate">
         <img src="assets/media/notebook-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The lab notebook: cards on rheobase, synaptic delay, coincidence detection and the reflex arc, each with its citations">
-        <div><h3><i>IV.</i> Learn</h3><p>One new idea per level. Three tiers of hints. A recipe you can buy with a star. A notebook of cited findings, and a glossary.</p></div>
+        <div><h3><i>IV.</i> Learn</h3><p>Every level introduces one focused concept, backed by a three-tier hint system, an optional recipe you can unlock for a star, a lab notebook with cited papers, and a built-in glossary.</p></div>
       </article>
       <article class="verb plate">
-        <img src="assets/media/diagnosis-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="A diagnosis case on the crab pyloric circuit: patient symptoms, a probe counter, the lesion lab button and five candidate lesions to choose from">
-        <div><h3><i>V.</i> Diagnose</h3><p>A patient's circuit has a hidden lesion and a list of symptoms. Probe it with the scopes and the lesion lab, then name the broken connection. Fewer probes, better score.</p></div>
+        <img src="assets/media/diagnosis-800.webp" width="800" height="450" loading="lazy" alt="A diagnosis case on the crab pyloric circuit: patient symptoms, a probe counter, the lesion lab button and five candidate lesions to choose from">
+        <div><h3><i>V.</i> Diagnose</h3><p>You're handed a patient's circuit with a hidden lesion and a list of symptoms. Probe it with the scopes and the lesion lab, then pinpoint the broken connection in as few probes as possible.</p></div>
       </article>
       <article class="verb plate">
         <img src="assets/media/lesion-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The lesion lab on the leech heartbeat: a table of single lesions swept over several seeds, with the score of each">
-        <div><h3><i>VI.</i> Dissect</h3><p>Cut any connection and re-run it across seeds. Count motifs. Analyse bursts and heart-rate variability. Plot a phase-response curve and a spike-triggered average. Read the energy bill.</p></div>
+        <div><h3><i>VI.</i> Dissect</h3><p>Cut individual connections and sweep them across seeds, run a motif census, inspect burst and HRV stats, plot phase-response curves and spike-triggered averages, and check your circuit's metabolic cost.</p></div>
       </article>
     </div>
   </div>
@@ -303,37 +303,37 @@
   </div>
 </section>
 
-<!-- VI. HONEST BY DESIGN -->
+<!-- VI. SIMULATION -->
 <section class="s" id="honest">
   <div class="wrap honest">
     <div>
-      <p class="kicker">Honest by design</p>
-      <h2>Cheap tricks fail</h2>
+      <p class="kicker">Under the hood</p>
+      <h2>No cheesing the grader</h2>
       <ul class="tenets">
-        <li><b>The mechanism is checked, not the output.</b> Every level reads your circuit's structure for the mechanism it teaches. A swim without crossed inhibition does not pass, however well it wiggles.</li>
-        <li><b>Cheap circuits must fail.</b> Every level has a table of them in the test suite. The reference circuit must pass on several seeds.</li>
-        <li><b>Verdicts carry no numbers.</b> Nor do the first three hint tiers. You get what the circuit did and what is missing.</li>
-        <li><b>Sources are checked.</b> Citations are verified against PubMed, with DOIs. Generated histograms are labelled generated, not passed off as other players.</li>
+        <li><b>Mechanism over raw score.</b> Levels inspect your circuit's actual wiring and dynamics. A lamprey that wiggles without crossed inhibition won't pass.</li>
+        <li><b>Tested against shortcuts.</b> Every level's test suite includes naive/cheese circuits that must fail, plus a reference circuit that passes across seeds.</li>
+        <li><b>Spoiler-free feedback.</b> Verdicts and early hints explain what your circuit is doing instead of handing you target numbers.</li>
+        <li><b>Verified citations.</b> Paper references are checked against PubMed DOIs, and generated comparison histograms are clearly labeled as generated.</li>
       </ul>
       <figure class="honest-fig">
-        <button class="frame zoom" type="button" data-zoom="assets/media/check-fail.webp" data-cap="A failing CHECK: the verdict names the missing mechanism, not a number to aim for.">
+        <button class="frame zoom" type="button" data-zoom="assets/media/check-fail.webp" data-cap="A failing CHECK verdict explaining what's missing structurally.">
           <img src="assets/media/check-fail-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The CHECK result card on a lamprey circuit without crossed inhibition: Not passed, left and right are not alternating, the bursts overlap too much">
         </button>
-        <figcaption><b>Fig. 12.</b> The same lamprey without its crossed inhibition: not passed, and the verdict says why.</figcaption>
+        <figcaption><b>Fig. 12.</b> The same lamprey without crossed inhibition: fails CHECK and tells you why.</figcaption>
       </figure>
     </div>
     <div class="real plate">
-      <p class="runhead">Sources and simplifications</p>
-      <h3>What is real here</h3>
-      <p>The neuron models are real. The bodies and circuits around them are simplified. A page in the docs says which of five labels applies, layer by layer and level by level.</p>
+      <p class="runhead">Sources &amp; simplifications</p>
+      <h3>What's real here</h3>
+      <p>The neuron models are real NEST equations; the bodies around them are simplified so they run interactively. We document exactly which label applies to every layer and level.</p>
       <dl class="labels">
-        <div><dt class="tag t-nest">NEST</dt><dd>The equations are NEST's own, unmodified. Checked by golden checksums and PyNEST parity.</dd></div>
-        <div><dt class="tag t-refit">NESTML re-fit</dt><dd>A cell written in NESTML for the game, structure from a paper, numbers adjusted by hand. Not validated against recordings.</dd></div>
-        <div><dt class="tag t-tuned">Tuned in silico</dt><dd>Chosen by sweeping until the level passed: circuit weights, delays, gains, pass bands.</dd></div>
-        <div><dt class="tag t-illus">Illustrative</dt><dd>A body coefficient picked so the module behaves plausibly. Shapes are tested; values are not fitted.</dd></div>
-        <div><dt class="tag t-gen">Generated</dt><dd>Produced by a script: the post-solve histograms are variants of the reference, not players.</dd></div>
+        <div><dt class="tag t-nest">NEST</dt><dd>Unmodified NEST equations, verified with golden checksums and PyNEST parity tests.</dd></div>
+        <div><dt class="tag t-refit">NESTML re-fit</dt><dd>Custom NESTML cells with structure from published papers and hand-tuned parameters (not fitted to electrophysiology recordings).</dd></div>
+        <div><dt class="tag t-tuned">Tuned in silico</dt><dd>Weights, delays, gains, and pass bands swept until the level behaves cleanly.</dd></div>
+        <div><dt class="tag t-illus">Illustrative</dt><dd>Simplified body parameters chosen for plausible physiology rather than exact clinical values.</dd></div>
+        <div><dt class="tag t-gen">Generated</dt><dd>Post-solve histograms are generated from reference circuit variants, not player telemetry.</dd></div>
       </dl>
-      <p class="more"><a href="wiki/what-is-real.html">Read What is real, level by level &rarr;</a></p>
+      <p class="more"><a href="wiki/what-is-real.html">Read the full level-by-level breakdown &rarr;</a></p>
     </div>
   </div>
 </section>
@@ -341,9 +341,9 @@
 <!-- VII. SCREENS -->
 <section class="s alt" id="gallery">
   <div class="wrap">
-    <p class="kicker">Screens</p>
-    <h2>Plates from the game</h2>
-    <p class="sub">Select any screenshot to see it full size; the arrow keys step through them.</p>
+    <p class="kicker">Gallery</p>
+    <h2>Screenshots</h2>
+    <p class="sub">Click any screenshot to enlarge, and use arrow keys to step through.</p>
     <ul class="shots">
       <li><button class="zoom" type="button" data-zoom="assets/media/title.webp" data-cap="The title: Spike, beside procedurally inked Golgi cells."><img src="assets/media/title-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The title screen: the word Spike with a sienna full stop, a numbered menu, and Golgi-stained cells in ink, sienna and blue"><span>Title</span></button></li>
       <li><button class="zoom" type="button" data-zoom="assets/media/map-bestiary.webp" data-cap="The Bestiary map: the leech plate with its levels pinned to the nerve cord."><img src="assets/media/map-bestiary-800.webp" width="800" height="450" loading="lazy" decoding="async" alt="The campaign map on the leech chapter of the Bestiary, with level labels pinned to the engraved leech"><span>The Bestiary</span></button></li>
@@ -421,9 +421,9 @@ spikes = spike.run(net, 1000.0)</code></pre>
 <section class="s alt" id="wiki">
   <div class="wrap wikicall">
     <div>
-      <p class="kicker">Read more</p>
-      <h2>The wiki</h2>
-      <p class="sub">How to play. What each wing teaches. Every cell in the parts bin. How the simulation works.</p>
+      <p class="kicker">Docs &amp; reference</p>
+      <h2>Player wiki</h2>
+      <p class="sub">Getting started, wing guides, every neuron model in the parts bin, and how the NEST engine works.</p>
       <a class="btn ink" href="wiki/">Open the wiki</a>
     </div>
     <ol class="toc">

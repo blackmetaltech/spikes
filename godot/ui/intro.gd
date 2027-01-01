@@ -12,14 +12,14 @@ const MAX_WORDS := 75   ## no page is longer (tests/test_touch.gd)
 
 ## The pages: [title, text]. `touch`: the bench is worked with fingers.
 static func pages(touch: bool) -> Array:
-	var how := "Tap “+ Excitatory” to add a cell. Tap a cell to select it and drag it to move it. A round handle appears beside the selected cell: drag it onto another cell or a motor to connect them, or tap the handle and then the target. Drag the empty bench to slide the view, pinch with two fingers to zoom, double-tap the bench to see the whole circuit." if touch \
-		else "Press “+ Excitatory” to add a cell. Click a cell to select it and drag it to move it. Drag from a cell's rim onto another cell or a motor to connect them. The wheel zooms, a middle-button drag slides the view, F shows the whole circuit. Ctrl+Z takes a step back."
+	var how := "Tap “+ Excitatory” to add a neuron, then drag it anywhere on the bench. Tap a cell to show its handle, and drag that handle onto another cell or motor to wire them up. Drag empty space to pan, pinch to zoom, and double-tap to fit the whole circuit." if touch \
+		else "Click “+ Excitatory” to drop a neuron on the bench, and drag cells to arrange them. Drag from a cell's rim onto another cell or motor to wire a synapse. Scroll to zoom, middle-drag to pan, press F to frame everything, and Ctrl+Z to undo."
 	return [
-		["A game about spiking neurons", "A neuron is a cell that adds up the signals it receives. When the sum is high enough it fires: one short pulse, a spike, sent on to the cells it connects to. Then it rests and starts again. Nervous systems work with these pulses and their timing. In Spike you wire such cells into small circuits and watch them work."],
-		["The simulator is real", "Your circuits run in NEST, the simulator neuroscientists use for networks of spiking neurons. Every cell follows the equations a research model would: its voltage rises with input, leaks away, and resets after a spike. Nothing on screen is scripted. What the plots show is what the model computed for the circuit you built."],
-		["What you build", "Each level is a job for a small circuit: fire on a strong signal but not on a weak one, pace a heart, make the rhythm of a breath or a swimming body. Sensors on the left bring signals in. Motors on the right show what comes out. You put the cells in between, and decide which cell excites which, which one inhibits, and how strongly."],
-		["How to work the bench", how],
-		["Run, read, check", "Nothing runs until you press Run. The top plot marks every spike with a tick; the line under it is a cell's voltage. The score beside them says how close the circuit is to the job. Check tests it five times with different noise: a pass earns a star, and a small circuit earns more. Next comes a short guided first circuit."],
+		["How spiking neurons work", "A neuron sums up incoming signals. Once its voltage crosses threshold, it fires a short electrical pulse — a spike — down its connections, then resets. Real nervous systems encode information in these spikes and their timing. In Spike, you wire cells into circuits and watch them run."],
+		["Real NEST simulation", "Every circuit runs live in NEST, a research simulator used by neuroscientists. Each cell solves real differential equations: voltage builds with input, leaks over time, and resets after firing. Nothing on screen is faked — the plots show exactly what your circuit computed."],
+		["Your goal", "Each level gives you a job: fire only on strong input, pace a heart, drive breathing, or make a lamprey swim. Sensors on the left bring signals in; motors on the right drive the body. You wire the interneurons in between, choosing excitation, inhibition, and weights."],
+		["Working the bench", how],
+		["Run, read, and check", "Hit Run to start the simulation. The top raster marks every spike, the trace below tracks membrane voltage, and the score shows how close you are. Hit Check to test across five noisy seeds and earn stars. Next up: a quick guided first circuit."],
 	]
 
 static func seen() -> bool: return str(Progress.meta_get("intro", "")) != ""

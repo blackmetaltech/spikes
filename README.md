@@ -1,12 +1,12 @@
-# 🧠 SPIKE — wire neurons, run a body
+# 🧠 SPIKE — Spiking Neural Circuit Simulator & Game
 
 **[Website](https://spike.blackmetal.tech/)** · **[Wiki](https://spike.blackmetal.tech/wiki/)** · **[Releases](https://github.com/blackmetaltech/spikes/releases)** · **[What is real](docs/WHAT-IS-REAL.md)** · **[Changelog](CHANGELOG.md)** · **[Issues](https://github.com/blackmetaltech/spikes/issues)**
 
-**Build small spiking neural circuits and watch them run a body.** Wire sensory cells to interneurons to motor pools, and a leg kicks, a lamprey swims, a heart speeds up when you stand, a pupil narrows in the light, a worm backs away from a touch. Every neuron is a [NEST](https://www.nest-simulator.org/) model, simulated live inside the game, in NEST's own names and units (mV, ms, pA, nS, Hz).
+**Build spiking neural circuits and watch them run living bodies.** Wire sensors, interneurons, and motor pools to make a leg kick, a lamprey swim, a heart regulate blood pressure when standing, a pupil react to light, or a worm recoil from touch. Every neuron is a real [NEST](https://www.nest-simulator.org/) model running live inside the game in standard units (mV, ms, pA, nS, Hz).
 
-The front-end is a **Godot 4.7** game drawn as a 19th-century histology plate: India ink and Golgi stain on paper, sienna for excitation, Prussian blue for inhibition. Underneath it, the NEST kernel is linked statically into a C++ engine (no Python at runtime) that runs the circuit and a simplified body in a closed loop, 1 ms at a time.
+The front-end is built in **Godot 4.7**, styled like a 19th-century histology atlas: India ink and Golgi stain on paper, sienna for excitation, Prussian blue for inhibition. Under the hood, the NEST kernel is statically linked into a C++20 engine (no Python required at runtime) that steps the circuit and body together in a closed loop, 1 ms at a time.
 
-> **0.6.2.** Plays on Linux, macOS (Apple Silicon) and Windows. Tell us what broke or confused you in [issues](https://github.com/blackmetaltech/spikes/issues).
+> **v0.6.2.** Runs on Linux, macOS (Apple Silicon), and Windows. Report bugs or feedback in [issues](https://github.com/blackmetaltech/spikes/issues).
 
 ![A lamprey swimming on a half-centre oscillator](docs/readme/lamprey.png)
 
@@ -25,7 +25,7 @@ The front-end is a **Godot 4.7** game drawn as a 19th-century histology plate: I
 
 **Three modes.** **Guided** (recipe in the brief, free hints, at most two stars), **Standard** (the recipe costs the third star) and **Researcher** (no recipe, no hints, a pass needs all five seeds under physiological noise, and earns a seal kept apart from the stars). One star is a pass, the second needs CHECK to pass all five worlds, the third is a per-level challenge shown on the level card. Modes change tolerance and noise, never the circuit.
 
-**Honest by design.** Every level checks the mechanism it teaches through the circuit's structure, so a cheap trick that happens to hit the numbers fails. Verdicts and early hints carry no numbers. Each level has a table of cheap circuits that must fail, in the test suite. Citations are checked against PubMed with DOIs. A **What is real** page in [the docs](docs/WHAT-IS-REAL.md) says what is NEST, what was tuned and what is illustrative.
+**No cheesing the grader.** Every level checks the structural mechanism it's teaching, not just raw output metrics, and the test suite includes naive shortcut circuits that must fail. Verdicts and early hints explain what your circuit is doing without spoiling target numbers. Paper citations are verified against PubMed DOIs, and [docs/WHAT-IS-REAL.md](docs/WHAT-IS-REAL.md) documents which layers use unmodified NEST models versus simplified physiology.
 
 ## Screenshots
 
