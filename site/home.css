@@ -18,8 +18,7 @@
 .lede { font-size: clamp(1.1rem, 1rem + .35vw, 1.28rem); line-height: 1.55; max-width: 36rem; margin-bottom: .8rem; }
 .lede2 { color: var(--soft); max-width: 36rem; }
 .cta { display: flex; flex-wrap: wrap; gap: 14px 16px; margin: 1.6rem 0 1.2rem; }
-.alpha { font-size: .95rem; color: var(--soft); max-width: 34rem; }
-.alpha b { display: inline-block; font: 700 .7rem/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--vermilion); border: 1.5px solid var(--vermilion); padding: .3em .5em .25em; margin-right: .5em; transform: rotate(-2deg); vertical-align: .1em; }
+.platforms { font-size: .95rem; color: var(--soft); max-width: 34rem; }
 .hero-fig { margin: 0; }
 .hero-fig .frame { padding: 8px; }
 .facts { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin: clamp(32px, 5vw, 64px) 0 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); }
